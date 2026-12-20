@@ -226,6 +226,7 @@ public final class MainActivity extends Activity {
     /** macOS desktop overlay around the panel: floating IME keyboard + Mac modifier bar. */
     private android.view.View withMacControls(PanelView panel) {
         android.widget.FrameLayout all = new android.widget.FrameLayout(this);
+        all.setMotionEventSplittingEnabled(false);
         macRoot = all;
         all.addView(panel);
         macExternal = new MacExternalDisplay(this, panel,
@@ -961,7 +962,7 @@ public final class MainActivity extends Activity {
     private void syncPerformanceOverlay(boolean inPip) {
         if (performance == null) return;
         boolean hidden = !resumed || inPip
-                || (macControls != null && macControls.isBarOpen());
+                || (macControls != null && (macControls.isBarOpen() || macControls.isBlackedOut()));
         performance.sync(hidden);
     }
     @Override
@@ -1011,6 +1012,10 @@ public final class MainActivity extends Activity {
     }
 
     private void applyPanelBrightness() {
+        if (macControls != null && macControls.isBlackedOut()) {
+            WindowBrightness.setBlackout(this, true);
+            return;
+        }
         if (panel != null) panel.applyBrightness(this);
         else WindowBrightness.apply(this);
     }
