@@ -4,6 +4,7 @@
 
 #include <cstdio>
 #include <fcntl.h>
+#include <sched.h>
 #include <sys/mman.h>
 #include <sys/resource.h>
 #include <sys/sysinfo.h>
@@ -14,6 +15,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cstring>
+#include <mutex>
 #include <vector>
 
 #include "identity.h"
@@ -219,28 +221,165 @@ void processor_load(uint32_t* ticks, int count) {
     return;
   }
   // Android apps often cannot read /proc/stat. cpuidle exposes aggregate
-  // idle residency in microseconds, but cannot split busy time by privilege.
-  timespec ts{};
-  clock_gettime(CLOCK_MONOTONIC, &ts);
-  uint64_t elapsed = ts.tv_sec * 1000000ull + ts.tv_nsec / 1000;
-  for (int cpu = 0; cpu < count; ++cpu) {
-    uint64_t idle = 0;
+  // idle residency in microseconds, but only commits a core's current sleep
+  // duration when that core exits idle (NO_HZ_IDLE). While a core stays
+  // continuously asleep, raw idle time stays frozen and (elapsed - idle)
+  // falsely grows at 100% of wall-clock time.
+  auto read_u64 = [](const char* path, uint64_t* out) -> bool {
+    int fd = ::open(path, O_RDONLY | O_CLOEXEC);
+    if (fd < 0) return false;
+    char buf[64] = {};
+    ssize_t n = ::read(fd, buf, sizeof(buf) - 1);
+    ::close(fd);
+    if (n <= 0) return false;
+    unsigned long long v = 0;
+    if (sscanf(buf, "%llu", &v) != 1) return false;
+    *out = static_cast<uint64_t>(v);
+    return true;
+  };
+  auto read_cpuidle = [&](int cpu, uint64_t* idle_out, uint64_t* usage_out) -> bool {
+    uint64_t idle = 0, usage = 0;
     int state = 0;
     for (;; ++state) {
       char path[128];
       snprintf(path, sizeof path, "/sys/devices/system/cpu/cpu%d/cpuidle/state%d/time", cpu, state);
-      FILE* f = fopen(path, "re");
-      if (!f) break;
-      unsigned long long us;
-      int got = fscanf(f, "%llu", &us);
-      fclose(f);
-      if (got != 1) break;
+      uint64_t us = 0;
+      if (!read_u64(path, &us)) break;
       idle += us;
+      snprintf(path, sizeof path, "/sys/devices/system/cpu/cpu%d/cpuidle/state%d/usage", cpu, state);
+      uint64_t cnt = 0;
+      if (read_u64(path, &cnt)) usage += cnt;
     }
-    if (state && idle <= elapsed) {
-      ticks[cpu * 4] = (elapsed - idle) / 10000;
-      ticks[cpu * 4 + 2] = idle / 10000;
+    *idle_out = idle;
+    *usage_out = usage;
+    return state > 0;
+  };
+  auto cpu_is_offline = [&](int cpu) -> bool {
+    char path[96];
+    snprintf(path, sizeof path, "/sys/devices/system/cpu/cpu%d/online", cpu);
+    uint64_t online = 1;
+    return read_u64(path, &online) && online == 0;
+  };
+  auto cpu_at_min_freq = [&](int cpu) -> bool {
+    char path[128];
+    uint64_t cur = 0, min_f = 0, max_f = 0;
+    snprintf(path, sizeof path, "/sys/devices/system/cpu/cpu%d/cpufreq/scaling_cur_freq", cpu);
+    if (!read_u64(path, &cur)) return false;
+    snprintf(path, sizeof path, "/sys/devices/system/cpu/cpu%d/cpufreq/cpuinfo_min_freq", cpu);
+    if (!read_u64(path, &min_f)) return false;
+    snprintf(path, sizeof path, "/sys/devices/system/cpu/cpu%d/cpufreq/cpuinfo_max_freq", cpu);
+    if (!read_u64(path, &max_f) || max_f <= min_f) return false;
+    return cur <= min_f + (max_f - min_f) / 10;
+  };
+  auto nudge_cpu = [](int cpu, int total_cpus) -> bool {
+    if (cpu < 0 || total_cpus <= 0) return false;
+    int set_cpus = std::max(total_cpus, cpu + 1);
+    size_t sz = CPU_ALLOC_SIZE(set_cpus);
+    cpu_set_t* orig = CPU_ALLOC(set_cpus);
+    cpu_set_t* one = CPU_ALLOC(set_cpus);
+    if (!orig || !one) {
+      if (orig) CPU_FREE(orig);
+      if (one) CPU_FREE(one);
+      return false;
     }
+    bool nudged = false;
+    CPU_ZERO_S(sz, orig);
+    if (sched_getaffinity(0, sz, orig) == 0 && CPU_ISSET_S(cpu, sz, orig)) {
+      CPU_ZERO_S(sz, one);
+      CPU_SET_S(cpu, sz, one);
+      if (sched_setaffinity(0, sz, one) == 0) {
+        sched_yield();
+        sched_setaffinity(0, sz, orig);
+        nudged = true;
+      }
+    }
+    CPU_FREE(orig);
+    CPU_FREE(one);
+    return nudged;
+  };
+
+  struct CpuIdleTrack {
+    bool init = false;
+    uint64_t prev_elapsed = 0;
+    uint64_t prev_raw_idle = 0;
+    uint64_t prev_raw_usage = 0;
+    uint64_t virtual_idle = 0;
+    uint64_t acc_busy = 0;
+    uint64_t acc_idle = 0;
+  };
+  static std::mutex s_mu;
+  static pid_t s_pid = 0;
+  static std::vector<CpuIdleTrack> s_track;
+
+  timespec ts{};
+  clock_gettime(CLOCK_MONOTONIC, &ts);
+  uint64_t elapsed = static_cast<uint64_t>(ts.tv_sec) * 1000000ull + static_cast<uint64_t>(ts.tv_nsec) / 1000;
+
+  std::lock_guard<std::mutex> lk(s_mu);
+  pid_t me = getpid();
+  if (s_pid != me || static_cast<int>(s_track.size()) != count) {
+    s_pid = me;
+    s_track.assign(static_cast<size_t>(count), CpuIdleTrack{});
+  }
+  for (int cpu = 0; cpu < count; ++cpu) {
+    uint64_t raw_idle = 0, raw_usage = 0;
+    if (!read_cpuidle(cpu, &raw_idle, &raw_usage)) continue;
+    auto& tr = s_track[static_cast<size_t>(cpu)];
+    if (!tr.init) {
+      tr.init = true;
+      tr.prev_elapsed = elapsed;
+      tr.prev_raw_idle = raw_idle;
+      tr.prev_raw_usage = raw_usage;
+      tr.virtual_idle = 0;
+      tr.acc_busy = elapsed > raw_idle ? (elapsed - raw_idle) : 0;
+      tr.acc_idle = raw_idle;
+    } else {
+      uint64_t dt = elapsed >= tr.prev_elapsed ? (elapsed - tr.prev_elapsed) : 0;
+      uint64_t net_idle = 0;
+      if (dt > 0) {
+        if (cpu_is_offline(cpu)) {
+          net_idle = dt;
+          tr.virtual_idle += dt;
+        } else if (raw_idle == tr.prev_raw_idle && raw_usage == tr.prev_raw_usage) {
+          if (cpu_at_min_freq(cpu)) {
+            // Core's cluster is at minimum frequency: assume deep idle without waking it.
+            net_idle = dt;
+            tr.virtual_idle += dt;
+          } else {
+            // Cluster frequency is elevated: briefly nudge this core to flush deferred cpuidle.
+            if (nudge_cpu(cpu, count)) {
+              read_cpuidle(cpu, &raw_idle, &raw_usage);
+            }
+            uint64_t d_raw = raw_idle >= tr.prev_raw_idle ? (raw_idle - tr.prev_raw_idle) : 0;
+            if (d_raw >= tr.virtual_idle) {
+              net_idle = d_raw - tr.virtual_idle;
+              tr.virtual_idle = 0;
+            } else {
+              tr.virtual_idle -= d_raw;
+              net_idle = 0;
+            }
+            if (net_idle > dt) net_idle = dt;
+          }
+        } else {
+          uint64_t d_raw = raw_idle >= tr.prev_raw_idle ? (raw_idle - tr.prev_raw_idle) : 0;
+          if (d_raw >= tr.virtual_idle) {
+            net_idle = d_raw - tr.virtual_idle;
+            tr.virtual_idle = 0;
+          } else {
+            tr.virtual_idle -= d_raw;
+            net_idle = 0;
+          }
+          if (net_idle > dt) net_idle = dt;
+        }
+        tr.acc_idle += net_idle;
+        tr.acc_busy += (dt - net_idle);
+      }
+      tr.prev_elapsed = elapsed;
+      tr.prev_raw_idle = raw_idle;
+      tr.prev_raw_usage = raw_usage;
+    }
+    ticks[cpu * 4] = static_cast<uint32_t>(tr.acc_busy / 10000);
+    ticks[cpu * 4 + 2] = static_cast<uint32_t>(tr.acc_idle / 10000);
   }
 }
 uint64_t memsize() {
