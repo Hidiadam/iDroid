@@ -211,6 +211,7 @@ struct CpuIdleTrack {
   uint64_t prev_raw_usage = 0;
   uint64_t virtual_idle = 0;  // idle credited ahead of deferred cpuidle residency
   uint64_t excess_idle = 0;   // confirmed cpuidle residency carried over past one dt window
+  uint64_t credited_busy = 0;  // busy time observed since baseline that excess_idle may reclaim
   uint64_t acc_busy = 0;
   uint64_t acc_idle = 0;
 };
@@ -331,8 +332,10 @@ void processor_load(uint32_t* ticks, int count) {
       avail_idle = 0;
     }
     if (avail_idle > dt) {
-      // Carry over confirmed residency that spanned an earlier interval, capped to bound clock skew.
-      tr.excess_idle = std::min<uint64_t>(avail_idle - dt, 10'000'000ull);
+      // Carry over only confirmed residency bounded by busy time observed since the baseline
+      // (so residency predating monitoring cannot hide subsequent CPU load).
+      tr.excess_idle = std::min<uint64_t>({avail_idle - dt, tr.credited_busy, 10'000'000ull});
+      tr.credited_busy -= tr.excess_idle;
       return dt;
     }
     tr.excess_idle = 0;
@@ -373,6 +376,7 @@ void processor_load(uint32_t* ticks, int count) {
       tr.prev_raw_usage = raw_usage;
       tr.virtual_idle = 0;
       tr.excess_idle = 0;
+      tr.credited_busy = 0;
       tr.acc_busy = elapsed > raw_idle ? (elapsed - raw_idle) : 0;
       tr.acc_idle = raw_idle;
     } else if (tr.was_offline) {
@@ -385,6 +389,7 @@ void processor_load(uint32_t* ticks, int count) {
       tr.prev_raw_usage = raw_usage;
       tr.virtual_idle = 0;
       tr.excess_idle = 0;
+      tr.credited_busy = 0;
     } else {
       uint64_t dt = elapsed >= tr.prev_elapsed ? (elapsed - tr.prev_elapsed) : 0;
       uint64_t net_idle = 0;
@@ -413,6 +418,7 @@ void processor_load(uint32_t* ticks, int count) {
         }
         tr.acc_idle += net_idle;
         tr.acc_busy += (dt - net_idle);
+        tr.credited_busy += (dt - net_idle);
       }
       tr.prev_elapsed = elapsed;
       tr.prev_raw_idle = raw_idle;
