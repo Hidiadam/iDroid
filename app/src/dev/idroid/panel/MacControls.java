@@ -353,6 +353,7 @@ final class MacControls extends FrameLayout {
         if (externalDisplayActive) {
             scheduleBlackout();
         } else {
+            phoneTouchActive = false;
             removeCallbacks(enterBlackout);
             setBlackout(false);
         }
@@ -513,23 +514,24 @@ final class MacControls extends FrameLayout {
         requestApplyInsets();
     }
 
-    @Override
-    public boolean dispatchTouchEvent(MotionEvent ev) {
-        boolean wakeAfter = false;
-        if (externalDisplayActive && ev.isFromSource(InputDevice.SOURCE_TOUCHSCREEN)) {
-            int action = ev.getActionMasked();
-            if (action == MotionEvent.ACTION_DOWN) {
-                phoneTouchActive = true;
-                removeCallbacks(enterBlackout);
-                wakeAfter = blackedOut;
-            } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
-                phoneTouchActive = false;
-                scheduleBlackout();
-            }
+    /** Called from MainActivity.dispatchTouchEvent so UP/CANCEL are always observed even when PanelView consumes the gesture. */
+    boolean onPhoneTouchBeforeDispatch(MotionEvent ev) {
+        if (!externalDisplayActive || !ev.isFromSource(InputDevice.SOURCE_TOUCHSCREEN)) return false;
+        int action = ev.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN) {
+            phoneTouchActive = true;
+            removeCallbacks(enterBlackout);
+            return blackedOut;
         }
-        boolean handled = super.dispatchTouchEvent(ev);
-        if (wakeAfter) setBlackout(false);
-        return handled;
+        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+            phoneTouchActive = false;
+            scheduleBlackout();
+        }
+        return false;
+    }
+
+    void wakeFromBlackout() {
+        setBlackout(false);
     }
 
     @Override
@@ -539,6 +541,7 @@ final class MacControls extends FrameLayout {
             requestApplyInsets();
             scheduleBlackout();
         } else {
+            phoneTouchActive = false;
             removeCallbacks(enterBlackout);
             setBlackout(false);
         }
@@ -585,6 +588,7 @@ final class MacControls extends FrameLayout {
         releaseAllKeys();
         panelPrefs.unregisterOnSharedPreferenceChangeListener(panelPrefChanged);
         removeCallbacks(autoCloseBar);
+        phoneTouchActive = false;
         removeCallbacks(enterBlackout);
         setBlackout(false);
         super.onDetachedFromWindow();
