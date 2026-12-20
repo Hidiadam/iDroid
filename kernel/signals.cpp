@@ -645,7 +645,12 @@ int thread_suspend_port(uint32_t port) {
     logf("ikernel: thread_suspend: no thread of port %#x", port);
     return 4;  // KERN_INVALID_ARGUMENT
   }
-  if (th == g_tls_th) return 4;  // suspending oneself: nothing would resume it here
+  if (th == g_tls_th) {
+    // Match XNU: a thread may suspend itself (e.g. HIServices HIExceptions.m);
+    // call_leave() parks it on syscall return until resumed or terminated.
+    __atomic_fetch_add(&th->suspend_count, 1, __ATOMIC_SEQ_CST);
+    return 0;
+  }
   if (__atomic_fetch_add(&th->suspend_count, 1, __ATOMIC_SEQ_CST) > 0) return 0;
   for (int tries = 0; tries < 500; ++tries) {
     if (load(&th->stopped)) return 0;

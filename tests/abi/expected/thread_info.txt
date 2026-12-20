@@ -23,6 +23,7 @@ extended peer: kr=0 count=28
 extended peer timeshare and name terminated: 1
 basic peer suspended: suspend=0 kr=0 suspend_count=1
 basic peer resumed: resume=0 kr=0 suspend_count=0
+self suspend: seen=1 parked=1 resume=0 self_kr=0 resumed=1
 basic short count: kr=4
 identifier short count: kr=4
 extended short count: kr=4

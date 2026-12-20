@@ -5,8 +5,11 @@
 // unknown-flavor errors on both the calling thread and a live peer thread.
 #include <mach/mach.h>
 #include <pthread.h>
+#include <sched.h>
+#include <stdatomic.h>
 #include <stdint.h>
 #include <string.h>
+#include <unistd.h>
 
 #include "abi.h"
 
@@ -28,6 +31,24 @@ static void* peer_main(void* arg) {
   pthread_cond_signal(&p->cv);
   while (!p->stop) pthread_cond_wait(&p->cv, &p->lock);
   pthread_mutex_unlock(&p->lock);
+  return NULL;
+}
+
+struct SelfSuspendPeer {
+  _Atomic int ready;
+  _Atomic int resumed;
+  mach_port_t port;
+  kern_return_t kr;
+};
+
+static void* self_suspend_main(void* arg) {
+  struct SelfSuspendPeer* p = (struct SelfSuspendPeer*)arg;
+  mach_port_t me = mach_thread_self();
+  p->port = me;
+  atomic_store_explicit(&p->ready, 1, memory_order_release);
+  p->kr = thread_suspend(me);
+  atomic_store_explicit(&p->resumed, 1, memory_order_release);
+  mach_port_deallocate(mach_task_self(), me);
   return NULL;
 }
 
@@ -171,6 +192,32 @@ int main(void) {
   }
   pthread_cond_destroy(&peer.cv);
   pthread_mutex_destroy(&peer.lock);
+
+  // Self-suspension: a thread calling thread_suspend(mach_thread_self()) must park
+  // with suspend_count == 1 and return KERN_SUCCESS once resumed by another thread.
+  struct SelfSuspendPeer sp = {0, 0, MACH_PORT_NULL, -1};
+  pthread_t spt;
+  if (pthread_create(&spt, NULL, self_suspend_main, &sp) == 0) {
+    while (!atomic_load_explicit(&sp.ready, memory_order_acquire)) sched_yield();
+    thread_basic_info_data_t sbi;
+    int seen_suspended = 0;
+    for (int i = 0; i < 2000; ++i) {
+      memset(&sbi, 0, sizeof sbi);
+      cnt = THREAD_BASIC_INFO_COUNT;
+      if (thread_info(sp.port, THREAD_BASIC_INFO, (thread_info_t)&sbi, &cnt) == KERN_SUCCESS &&
+          sbi.suspend_count == 1) {
+        seen_suspended = 1;
+        break;
+      }
+      usleep(1000);
+    }
+    int still_parked = !atomic_load_explicit(&sp.resumed, memory_order_acquire);
+    kern_return_t srkr = thread_resume(sp.port);
+    pthread_join(spt, NULL);
+    REC("self suspend", "seen=%d parked=%d resume=%d self_kr=%d resumed=%d",
+        seen_suspended, still_parked, srkr, sp.kr,
+        atomic_load_explicit(&sp.resumed, memory_order_acquire));
+  }
 
   // Short counts and unknown flavor.
   cnt = THREAD_BASIC_INFO_COUNT - 1;
