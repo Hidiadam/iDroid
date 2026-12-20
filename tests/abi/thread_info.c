@@ -195,6 +195,7 @@ int main(void) {
 
   // Self-suspension: a thread calling thread_suspend(mach_thread_self()) must park
   // with suspend_count == 1 and return KERN_SUCCESS once resumed by another thread.
+  alarm(15);
   struct SelfSuspendPeer sp = {0, 0, MACH_PORT_NULL, -1};
   pthread_t spt;
   if (pthread_create(&spt, NULL, self_suspend_main, &sp) == 0) {
@@ -212,12 +213,19 @@ int main(void) {
       usleep(1000);
     }
     int still_parked = !atomic_load_explicit(&sp.resumed, memory_order_acquire);
-    kern_return_t srkr = thread_resume(sp.port);
+    kern_return_t srkr = seen_suspended ? thread_resume(sp.port) : KERN_FAILURE;
+    if (!seen_suspended || srkr != KERN_SUCCESS) {
+      REC("self suspend", "seen=%d parked=%d resume=%d self_kr=%d resumed=%d",
+          seen_suspended, still_parked, srkr, sp.kr,
+          atomic_load_explicit(&sp.resumed, memory_order_acquire));
+      return 1;
+    }
     pthread_join(spt, NULL);
     REC("self suspend", "seen=%d parked=%d resume=%d self_kr=%d resumed=%d",
         seen_suspended, still_parked, srkr, sp.kr,
         atomic_load_explicit(&sp.resumed, memory_order_acquire));
   }
+  alarm(0);
 
   // Short counts and unknown flavor.
   cnt = THREAD_BASIC_INFO_COUNT - 1;
