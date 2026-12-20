@@ -203,6 +203,20 @@ int ncpu() {
 
 // mach/processor_info.h and mach/machine.h: four cumulative natural_t
 // counters per processor, in user, system, idle, nice order.
+struct CpuIdleTrack {
+  bool init = false;
+  bool was_offline = false;
+  uint64_t prev_elapsed = 0;
+  uint64_t prev_raw_idle = 0;
+  uint64_t prev_raw_usage = 0;
+  uint64_t virtual_idle = 0;  // idle credited ahead of deferred cpuidle residency
+  uint64_t excess_idle = 0;   // confirmed cpuidle residency carried over past one dt window
+  uint64_t acc_busy = 0;
+  uint64_t acc_idle = 0;
+};
+std::mutex g_cpuidle_mu;
+std::vector<CpuIdleTrack> g_cpuidle_track;
+
 void processor_load(uint32_t* ticks, int count) {
   if (FILE* stat = fopen("/proc/stat", "re")) {
     char line[512];
@@ -298,78 +312,104 @@ void processor_load(uint32_t* ticks, int count) {
     return nudged;
   };
 
-  struct CpuIdleTrack {
-    bool init = false;
-    uint64_t prev_elapsed = 0;
-    uint64_t prev_raw_idle = 0;
-    uint64_t prev_raw_usage = 0;
-    uint64_t virtual_idle = 0;
-    uint64_t acc_busy = 0;
-    uint64_t acc_idle = 0;
-  };
-  static std::mutex s_mu;
-  static pid_t s_pid = 0;
-  static std::vector<CpuIdleTrack> s_track;
-
+  std::lock_guard<std::mutex> lk(g_cpuidle_mu);
   timespec ts{};
   clock_gettime(CLOCK_MONOTONIC, &ts);
-  uint64_t elapsed = static_cast<uint64_t>(ts.tv_sec) * 1000000ull + static_cast<uint64_t>(ts.tv_nsec) / 1000;
+  uint64_t elapsed =
+      static_cast<uint64_t>(ts.tv_sec) * 1000000ull + static_cast<uint64_t>(ts.tv_nsec) / 1000;
 
-  std::lock_guard<std::mutex> lk(s_mu);
-  pid_t me = getpid();
-  if (s_pid != me || static_cast<int>(s_track.size()) != count) {
-    s_pid = me;
-    s_track.assign(static_cast<size_t>(count), CpuIdleTrack{});
+  if (static_cast<int>(g_cpuidle_track.size()) != count) {
+    g_cpuidle_track.assign(static_cast<size_t>(count), CpuIdleTrack{});
   }
+  auto apply_confirmed_idle = [](CpuIdleTrack& tr, uint64_t dt, uint64_t d_raw) -> uint64_t {
+    uint64_t avail_idle = tr.excess_idle + d_raw;
+    if (avail_idle >= tr.virtual_idle) {
+      avail_idle -= tr.virtual_idle;
+      tr.virtual_idle = 0;
+    } else {
+      tr.virtual_idle -= avail_idle;
+      avail_idle = 0;
+    }
+    if (avail_idle > dt) {
+      // Carry over confirmed residency that spanned an earlier interval, capped to bound clock skew.
+      tr.excess_idle = std::min<uint64_t>(avail_idle - dt, 10'000'000ull);
+      return dt;
+    }
+    tr.excess_idle = 0;
+    return avail_idle;
+  };
   for (int cpu = 0; cpu < count; ++cpu) {
+    auto& tr = g_cpuidle_track[static_cast<size_t>(cpu)];
+    if (cpu_is_offline(cpu)) {
+      if (!tr.init) {
+        tr.init = true;
+        tr.was_offline = true;
+        tr.prev_elapsed = elapsed;
+        tr.acc_busy = 0;
+        tr.acc_idle = elapsed;
+      } else {
+        uint64_t dt = elapsed >= tr.prev_elapsed ? (elapsed - tr.prev_elapsed) : 0;
+        tr.acc_idle += dt;
+        tr.was_offline = true;
+        tr.prev_elapsed = elapsed;
+      }
+      ticks[cpu * 4] = static_cast<uint32_t>(tr.acc_busy / 10000);
+      ticks[cpu * 4 + 2] = static_cast<uint32_t>(tr.acc_idle / 10000);
+      continue;
+    }
     uint64_t raw_idle = 0, raw_usage = 0;
-    if (!read_cpuidle(cpu, &raw_idle, &raw_usage)) continue;
-    auto& tr = s_track[static_cast<size_t>(cpu)];
+    if (!read_cpuidle(cpu, &raw_idle, &raw_usage)) {
+      if (tr.init) {
+        ticks[cpu * 4] = static_cast<uint32_t>(tr.acc_busy / 10000);
+        ticks[cpu * 4 + 2] = static_cast<uint32_t>(tr.acc_idle / 10000);
+      }
+      continue;
+    }
     if (!tr.init) {
       tr.init = true;
+      tr.was_offline = false;
       tr.prev_elapsed = elapsed;
       tr.prev_raw_idle = raw_idle;
       tr.prev_raw_usage = raw_usage;
       tr.virtual_idle = 0;
+      tr.excess_idle = 0;
       tr.acc_busy = elapsed > raw_idle ? (elapsed - raw_idle) : 0;
       tr.acc_idle = raw_idle;
+    } else if (tr.was_offline) {
+      // Establish a fresh raw baseline after hotplug reactivation without creating virtual_idle debt.
+      uint64_t dt = elapsed >= tr.prev_elapsed ? (elapsed - tr.prev_elapsed) : 0;
+      tr.acc_idle += dt;
+      tr.was_offline = false;
+      tr.prev_elapsed = elapsed;
+      tr.prev_raw_idle = raw_idle;
+      tr.prev_raw_usage = raw_usage;
+      tr.virtual_idle = 0;
+      tr.excess_idle = 0;
     } else {
       uint64_t dt = elapsed >= tr.prev_elapsed ? (elapsed - tr.prev_elapsed) : 0;
       uint64_t net_idle = 0;
       if (dt > 0) {
-        if (cpu_is_offline(cpu)) {
-          net_idle = dt;
-          tr.virtual_idle += dt;
-        } else if (raw_idle == tr.prev_raw_idle && raw_usage == tr.prev_raw_usage) {
+        if (raw_idle == tr.prev_raw_idle && raw_usage == tr.prev_raw_usage) {
           if (cpu_at_min_freq(cpu)) {
             // Core's cluster is at minimum frequency: assume deep idle without waking it.
             net_idle = dt;
-            tr.virtual_idle += dt;
+            if (tr.excess_idle >= dt) {
+              tr.excess_idle -= dt;
+            } else {
+              tr.virtual_idle += (dt - tr.excess_idle);
+              tr.excess_idle = 0;
+            }
           } else {
             // Cluster frequency is elevated: briefly nudge this core to flush deferred cpuidle.
             if (nudge_cpu(cpu, count)) {
               read_cpuidle(cpu, &raw_idle, &raw_usage);
             }
             uint64_t d_raw = raw_idle >= tr.prev_raw_idle ? (raw_idle - tr.prev_raw_idle) : 0;
-            if (d_raw >= tr.virtual_idle) {
-              net_idle = d_raw - tr.virtual_idle;
-              tr.virtual_idle = 0;
-            } else {
-              tr.virtual_idle -= d_raw;
-              net_idle = 0;
-            }
-            if (net_idle > dt) net_idle = dt;
+            net_idle = apply_confirmed_idle(tr, dt, d_raw);
           }
         } else {
           uint64_t d_raw = raw_idle >= tr.prev_raw_idle ? (raw_idle - tr.prev_raw_idle) : 0;
-          if (d_raw >= tr.virtual_idle) {
-            net_idle = d_raw - tr.virtual_idle;
-            tr.virtual_idle = 0;
-          } else {
-            tr.virtual_idle -= d_raw;
-            net_idle = 0;
-          }
-          if (net_idle > dt) net_idle = dt;
+          net_idle = apply_confirmed_idle(tr, dt, d_raw);
         }
         tr.acc_idle += net_idle;
         tr.acc_busy += (dt - net_idle);
@@ -2095,6 +2135,13 @@ uint64_t serve(trap::Ctx& c, Kobj kind, const Request& rq, uint8_t* out, uint32_
   (void)c;
   (void)KERN_NOT_SUPPORTED;
   return 0;
+}
+
+void before_fork() { g_cpuidle_mu.lock(); }
+
+void after_fork(bool child) {
+  if (child) g_cpuidle_track.clear();
+  g_cpuidle_mu.unlock();
 }
 
 }  // namespace idroid::mig
