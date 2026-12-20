@@ -44,6 +44,19 @@ final class WindowBrightness {
         set(a.getWindow(), followsSystem(p) ? -1 : p.getInt(KEY, 50));
     }
 
+    /** Dims only the phone window to minimum during external-display OLED blackout, or restores it. */
+    static void setBlackout(Activity a, boolean blackout) {
+        if (!blackout) {
+            apply(a);
+            return;
+        }
+        Window w = a.getWindow();
+        WindowManager.LayoutParams p = w.getAttributes();
+        if (p.screenBrightness == 0.01f) return;
+        p.screenBrightness = 0.01f;
+        w.setAttributes(p);
+    }
+
     static Switch controls(Activity a, Window overlay, SeekBar bar) {
         SharedPreferences p = prefs(a);
         bar.setContentDescription(a.getString(R.string.panel_brightness));
