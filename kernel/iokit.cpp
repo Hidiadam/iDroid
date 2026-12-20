@@ -822,7 +822,8 @@ void add_virtual_services() {
                   {"MetalPluginClassName", str("RgfxMetalDevice")},
                   {"IOGLESBundleName", str("AppleMetalGLRenderer")},
                   {"IOGLESMetalBundleName", str("AppleMetalGLRenderer")},
-                  {"IOGLESDefaultUseMetal", flag(true)}};
+                  {"IOGLESDefaultUseMetal", flag(true)},
+                  {"model", str("GPU")}};
   n.id = ++top;
   n.planes = 1;
   n.props.t = Value::kDict;
@@ -1704,6 +1705,39 @@ const Value& node_properties(int node, Value& snapshot, const uint32_t* generati
     // Expose kHidQueueSize (0x10000 - 12 - 28 = 65496) so CoreMotion / locationd CLCompass7
     // sees the same usable ring capacity as IODataQueueMemory::getQueueSize.
     if (is_fastpath) set_prop(snapshot, "QueueSize", make_num(0x10000 - 12 - 28, 32));
+    return snapshot;
+  }
+  if (g_nodes[node].cls == "RgfxAccelerator") {
+    // Expose real hardware GPU utilization from Qualcomm KGSL when readable so
+    // macOS Activity Monitor's GPU History graph renders live load.
+    static std::atomic<uint64_t> last_gpu_util{0};
+    uint64_t util = last_gpu_util.load(std::memory_order_relaxed);
+    if (int fd = ::open("/sys/class/kgsl/kgsl-3d0/gpubusy", O_RDONLY | O_CLOEXEC); fd >= 0) {
+      char buf[64] = {};
+      ssize_t n = ::read(fd, buf, sizeof(buf) - 1);
+      ::close(fd);
+      if (n > 0) {
+        unsigned long long busy = 0, total = 0;
+        if (sscanf(buf, "%llu %llu", &busy, &total) == 2 && total > 0) {
+          util = static_cast<uint64_t>((busy * 100ULL + total / 2ULL) / total);
+          if (util > 100) util = 100;
+          last_gpu_util.store(util, std::memory_order_relaxed);
+        }
+      }
+    }
+    Value stats;
+    stats.t = Value::kDict;
+    auto num = [&](const char* key, uint64_t value) {
+      Value v;
+      v.t = Value::kNumber;
+      v.num = value;
+      stats.dict.emplace_back(key, std::move(v));
+    };
+    num("Device Utilization %", util);
+    num("Renderer Utilization %", util);
+    num("Tiler Utilization %", util);
+    snapshot = props;
+    snapshot.dict.emplace_back("PerformanceStatistics", std::move(stats));
     return snapshot;
   }
   if (g_nodes[node].cls == "IOBlockStorageDriver") {
