@@ -226,7 +226,6 @@ public final class MainActivity extends Activity {
     /** macOS desktop overlay around the panel: floating IME keyboard + Mac modifier bar. */
     private android.view.View withMacControls(PanelView panel) {
         android.widget.FrameLayout all = new android.widget.FrameLayout(this);
-        all.setMotionEventSplittingEnabled(false);
         macRoot = all;
         all.addView(panel);
         macExternal = new MacExternalDisplay(this, panel,
