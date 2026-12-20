@@ -215,9 +215,10 @@ int main(void) {
     int still_parked = !atomic_load_explicit(&sp.resumed, memory_order_acquire);
     kern_return_t srkr = seen_suspended ? thread_resume(sp.port) : KERN_FAILURE;
     if (!seen_suspended || srkr != KERN_SUCCESS) {
+      int resumed_now = atomic_load_explicit(&sp.resumed, memory_order_acquire);
+      kern_return_t self_kr = resumed_now ? sp.kr : -1;
       REC("self suspend", "seen=%d parked=%d resume=%d self_kr=%d resumed=%d",
-          seen_suspended, still_parked, srkr, sp.kr,
-          atomic_load_explicit(&sp.resumed, memory_order_acquire));
+          seen_suspended, still_parked, srkr, self_kr, resumed_now);
       return 1;
     }
     pthread_join(spt, NULL);
