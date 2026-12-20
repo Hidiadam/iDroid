@@ -2481,7 +2481,7 @@ func prepareMacOSData(root string) error {
 	}
 	dockApps := [][2]string{
 		{"Apps", "file:///System/Applications/Apps.app"},
-		{"Safari", "file:///Applications/Safari.app"},
+		{"Safari", "file:///System/Volumes/Preboot/Cryptexes/App/System/Applications/Safari.app"},
 		{"Terminal", "file:///System/Applications/Utilities/Terminal.app"},
 		{"TextEdit", "file:///System/Applications/TextEdit.app"},
 		{"Calculator", "file:///System/Applications/Calculator.app"},

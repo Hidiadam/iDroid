@@ -1704,6 +1704,10 @@ func TestPrepareMacOSDataUmaskAndLaunchAgents(t *testing.T) {
 	if first["file-data"].(map[string]any)["_CFURLString"] != "file:///System/Applications/Apps.app" {
 		t.Errorf("first Dock app: %v", first)
 	}
+	second := tiles[1].(map[string]any)["tile-data"].(map[string]any)
+	if second["file-data"].(map[string]any)["_CFURLString"] != "file:///System/Volumes/Preboot/Cryptexes/App/System/Applications/Safari.app" {
+		t.Errorf("second Dock app: %v", second)
+	}
 	flags := filepath.Join(root, "Library/Preferences/FeatureFlags/Domain/IntelligenceFlow.plist")
 	checkFlags := func(want map[string]any) {
 		t.Helper()
