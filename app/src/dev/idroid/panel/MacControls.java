@@ -388,12 +388,16 @@ final class MacControls extends FrameLayout {
         updateOverlayVisibility();
         InputMethodManager imm = getContext().getSystemService(InputMethodManager.class);
         if (open) {
+            inputSink.setFocusable(true);
+            inputSink.setFocusableInTouchMode(true);
             inputSink.requestFocus();
             if (imm != null) imm.showSoftInput(inputSink, InputMethodManager.SHOW_IMPLICIT);
         } else {
             releaseLatchedModifiers();
             if (imm != null) imm.hideSoftInputFromWindow(inputSink.getWindowToken(), 0);
             inputSink.clearFocus();
+            inputSink.setFocusable(false);
+            inputSink.setFocusableInTouchMode(false);
         }
         if (onBarChange != null) onBarChange.run();
     }
@@ -758,13 +762,15 @@ final class MacControls extends FrameLayout {
 
         InputSink(Context context) {
             super(context);
-            setFocusable(true);
-            setFocusableInTouchMode(true);
+            // Stay non-focusable until the soft keyboard is explicitly opened so Android's
+            // IME never attaches to a physical keyboard session or holds the navigation bar open.
+            setFocusable(false);
+            setFocusableInTouchMode(false);
         }
 
         @Override
         public boolean onCheckIsTextEditor() {
-            return true;
+            return keyboardOpen;
         }
 
         @Override
@@ -778,6 +784,7 @@ final class MacControls extends FrameLayout {
 
         @Override
         public InputConnection onCreateInputConnection(EditorInfo outAttrs) {
+            if (!keyboardOpen) return null;
             boolean composing = unicode;
             outAttrs.inputType = composing ? InputType.TYPE_CLASS_TEXT :
                     InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
