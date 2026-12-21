@@ -11,20 +11,20 @@ Qualcomm Adreno's tile driver can skip a drawless LOAD_OP_LOAD Vulkan render pas
 
 Apple's VectorKit (used by Maps, Weather's map, and MKMapSnapshotter) renders the map into a 4x MSAA colour attachment across earlier passes and then finishes with a Load + MultisampleResolve pass that has zero draws whenever no overlay/pin renders in it.
 
-When a render pass has no draws, no clears, no visibility query, and only Load + MultisampleResolve colour attachments with transfer-compatible images, resolve them directly with vkCmdResolveImage instead of opening an empty render pass.
+When a render pass has no draws, no clears, no visibility query, and only Load + MultisampleResolve colour attachments whose backing Vulkan image formats match their attachment view formats (including copy-out intermediate images), resolve them directly with vkCmdResolveImage instead of opening an empty render pass.
 
 Upstream-Status: Pending
 Signed-off-by: Ádám Hidegkuti <adam.hidegkuti@gmail.com>
 ---
- .../src/render_encoder.rs                     | 134 +++++++++++++++++-
- crates/metal2vulkan-runtime/src/texture.rs    |   6 +-
- 2 files changed, 136 insertions(+), 4 deletions(-)
+ .../src/render_encoder.rs                     | 138 +++++++++++++++++-
+ crates/metal2vulkan-runtime/src/texture.rs    |  21 ++-
+ 2 files changed, 155 insertions(+), 4 deletions(-)
 
 diff --git a/crates/metal2vulkan-runtime/src/render_encoder.rs b/crates/metal2vulkan-runtime/src/render_encoder.rs
-index a1a1743bcfd7cccc07f81e5bc151bd4a9362b20a..73fbede1070ad0e197ae5c097d399358a202274b 100644
+index fe2d9bd6d67d3d38378dc5aa0921f47ae5e78310..16d678afa367275a66738ec93c08849ef6aa76b3 100644
 --- a/crates/metal2vulkan-runtime/src/render_encoder.rs
 +++ b/crates/metal2vulkan-runtime/src/render_encoder.rs
-@@ -7199,12 +7199,144 @@ impl RenderCommandEncoder {
+@@ -7200,12 +7200,148 @@ impl RenderCommandEncoder {
          self.end();
      }
  
@@ -70,8 +70,12 @@ index a1a1743bcfd7cccc07f81e5bc151bd4a9362b20a..73fbede1070ad0e197ae5c097d399358
 +                    || TextureObject::object(&r.texture)
 +                        .image_usage()
 +                        .contains(vk::ImageUsageFlags::TRANSFER_DST));
++            let src_fmt = TextureObject::object(&t.texture).resolve_backing_format(false);
++            let dst_fmt = TextureObject::object(&r.texture).resolve_backing_format(r.copy.is_some());
 +            if !src_ok
 +                || !dst_ok
++                || src_fmt != Some(t.attachment.format)
++                || dst_fmt != Some(r.attachment.format)
 +                || t.attachment.format != r.attachment.format
 +                || t.attachment.image == r.attachment.image
 +            {
@@ -171,10 +175,10 @@ index a1a1743bcfd7cccc07f81e5bc151bd4a9362b20a..73fbede1070ad0e197ae5c097d399358
                  if let Some(building) = self.building.as_mut() {
                      building.record_deferred_error(error);
 diff --git a/crates/metal2vulkan-runtime/src/texture.rs b/crates/metal2vulkan-runtime/src/texture.rs
-index a86f1e81ec83cc6e932902fd903111149b88bb76..d60eac02ea8db9b3420973be3d15dcb89bf1899b 100644
+index 4276dc1c22dec702becd4bcb43b65fbcf8875577..8bccb29be7c99104e592d3dbd28ce0ec63b1fed6 100644
 --- a/crates/metal2vulkan-runtime/src/texture.rs
 +++ b/crates/metal2vulkan-runtime/src/texture.rs
-@@ -7922,10 +7922,10 @@ impl TextureInner {
+@@ -7988,10 +7988,25 @@ impl TextureInner {
          self.imaged().storage.is_some()
      }
  
@@ -185,6 +189,21 @@ index a86f1e81ec83cc6e932902fd903111149b88bb76..d60eac02ea8db9b3420973be3d15dcb8
 -        self.imaged().usage
 +        self.image_of()
 +            .map_or(vk::ImageUsageFlags::empty(), |image| image.usage)
++    }
++
++    /// The backing Vulkan image format used for an explicit `vkCmdResolveImage`:
++    /// the intermediate optimal resolve image's format when `copy_out` is true,
++    /// otherwise the texture's own backing image format.
++    pub(crate) fn resolve_backing_format(&self, copy_out: bool) -> Option<vk::Format> {
++        let image = self.image_of()?;
++        if copy_out {
++            image
++                .resolving
++                .as_deref()
++                .map(|resolving| resolving.made.2.image_format())
++        } else {
++            Some(image.format)
++        }
      }
  
      /// For the device tests: the formats its image lists for views of another format, empty where
