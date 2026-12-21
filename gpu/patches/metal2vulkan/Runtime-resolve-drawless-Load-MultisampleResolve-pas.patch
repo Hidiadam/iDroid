@@ -1,0 +1,190 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?=C3=81d=C3=A1m=20Hidegkuti?= <adam.hidegkuti@gmail.com>
+Date: Mon, 21 Dec 2026 18:53:34 +0100
+Subject: [PATCH] Runtime: resolve drawless Load + MultisampleResolve passes
+ via vkCmdResolveImage
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Qualcomm Adreno's tile driver can skip a drawless LOAD_OP_LOAD Vulkan render pass entirely and drop its hardware MSAA resolve, leaving the resolve target untouched (all zeros or stale frames).
+
+Apple's VectorKit (used by Maps, Weather's map, and MKMapSnapshotter) renders the map into a 4x MSAA colour attachment across earlier passes and then finishes with a Load + MultisampleResolve pass that has zero draws whenever no overlay/pin renders in it.
+
+When a render pass has no draws, no clears, no visibility query, and only Load + MultisampleResolve colour attachments with transfer-compatible images, resolve them directly with vkCmdResolveImage instead of opening an empty render pass.
+
+Upstream-Status: Pending
+Signed-off-by: Ádám Hidegkuti <adam.hidegkuti@gmail.com>
+---
+ .../src/render_encoder.rs                     | 134 +++++++++++++++++-
+ crates/metal2vulkan-runtime/src/texture.rs    |   6 +-
+ 2 files changed, 136 insertions(+), 4 deletions(-)
+
+diff --git a/crates/metal2vulkan-runtime/src/render_encoder.rs b/crates/metal2vulkan-runtime/src/render_encoder.rs
+index a1a1743bcfd7cccc07f81e5bc151bd4a9362b20a..73fbede1070ad0e197ae5c097d399358a202274b 100644
+--- a/crates/metal2vulkan-runtime/src/render_encoder.rs
++++ b/crates/metal2vulkan-runtime/src/render_encoder.rs
+@@ -7199,12 +7199,144 @@ impl RenderCommandEncoder {
+         self.end();
+     }
+ 
++    /// Resolves a drawless pass whose only work is resolving existing MSAA colour attachments
++    /// (`Load` + `MultisampleResolve`) using `vkCmdResolveImage` instead of an empty render pass.
++    ///
++    /// Qualcomm Adreno's tile driver can skip a drawless `LOAD_OP_LOAD` render pass entirely and
++    /// drop its hardware MSAA resolve, leaving the resolve target untouched (for example,
++    /// VectorKit's final resolve pass in Apple Maps and Weather when no overlay draws in it).
++    fn resolve_drawless_images(&mut self) -> bool {
++        if self.begun || !self.pass.resolving || self.pass.clears_any() || self.results.open() {
++            return false;
++        }
++        if self.pass.depth.as_ref().is_some_and(|d| d.resolve.is_some())
++            || self
++                .pass
++                .stencil
++                .as_ref()
++                .is_some_and(|s| s.resolve.is_some())
++        {
++            return false;
++        }
++        let mut any = false;
++        for t in self.pass.colors.iter().flatten() {
++            let Some(r) = t.resolve.as_deref() else {
++                continue;
++            };
++            any = true;
++            let src_ok = t.load == vk::AttachmentLoadOp::LOAD
++                && t.stand_in.is_none()
++                && t.ycbcr.is_none()
++                && t.attachment.word.is_none()
++                && !t.attachment.volume
++                && t.attachment.aspects == vk::ImageAspectFlags::COLOR
++                && TextureObject::object(&t.texture)
++                    .image_usage()
++                    .contains(vk::ImageUsageFlags::TRANSFER_SRC);
++            let dst_ok = r.stand_in.is_none()
++                && r.attachment.word.is_none()
++                && !r.attachment.volume
++                && r.attachment.aspects == vk::ImageAspectFlags::COLOR
++                && (r.copy.is_some()
++                    || TextureObject::object(&r.texture)
++                        .image_usage()
++                        .contains(vk::ImageUsageFlags::TRANSFER_DST));
++            if !src_ok
++                || !dst_ok
++                || t.attachment.format != r.attachment.format
++                || t.attachment.image == r.attachment.image
++            {
++                return false;
++            }
++        }
++        if !any {
++            return false;
++        }
++        let mut to_transfer = InlineBarriers::new();
++        for t in self.pass.colors.iter_mut().flatten() {
++            if t.resolve.is_none() {
++                continue;
++            }
++            let src_layout = if t.layout == vk::ImageLayout::GENERAL {
++                vk::ImageLayout::GENERAL
++            } else {
++                vk::ImageLayout::TRANSFER_SRC_OPTIMAL
++            };
++            if t.layout != src_layout {
++                to_transfer.push(t.barrier(t.layout, src_layout));
++                t.layout = src_layout;
++            }
++            let r = t.resolve.as_deref_mut().expect("checked above");
++            let dst_layout = if r.layout == vk::ImageLayout::GENERAL {
++                vk::ImageLayout::GENERAL
++            } else {
++                vk::ImageLayout::TRANSFER_DST_OPTIMAL
++            };
++            if r.layout != dst_layout {
++                to_transfer.push(r.barrier(r.layout, dst_layout));
++                r.layout = dst_layout;
++            }
++        }
++        let device = &self.core.device;
++        let pre = [memory_barrier(Reach::Commands)];
++        // SAFETY: the command buffer records outside any rendering and keeps every attachment
++        // and resolve image alive until retirement.
++        unsafe {
++            device.cmd_pipeline_barrier2(
++                self.command,
++                &vk::DependencyInfo::default()
++                    .memory_barriers(&pre)
++                    .image_memory_barriers(to_transfer.as_slice()),
++            );
++        }
++        let [width, height] = self.pass.reach;
++        for t in self.pass.colors.iter().flatten() {
++            let Some(r) = t.resolve.as_deref() else {
++                continue;
++            };
++            let region = vk::ImageResolve {
++                src_subresource: vk::ImageSubresourceLayers {
++                    aspect_mask: vk::ImageAspectFlags::COLOR,
++                    mip_level: t.attachment.level,
++                    base_array_layer: t.attachment.layer,
++                    layer_count: t.attachment.layers,
++                },
++                src_offset: vk::Offset3D { x: 0, y: 0, z: 0 },
++                dst_subresource: vk::ImageSubresourceLayers {
++                    aspect_mask: vk::ImageAspectFlags::COLOR,
++                    mip_level: r.attachment.level,
++                    base_array_layer: r.attachment.layer,
++                    layer_count: r.attachment.layers,
++                },
++                dst_offset: vk::Offset3D { x: 0, y: 0, z: 0 },
++                extent: vk::Extent3D {
++                    width,
++                    height,
++                    depth: 1,
++                },
++            };
++            // SAFETY: both images are in transfer-compatible layouts with matching formats and
++            // `reach` fits within both subresources' extents.
++            unsafe {
++                device.cmd_resolve_image(
++                    self.command,
++                    t.attachment.image,
++                    t.layout,
++                    r.attachment.image,
++                    r.layout,
++                    &[region],
++                );
++            }
++        }
++        true
++    }
++
+     fn end(&mut self) {
+         if self.building.is_none() {
+             return;
+         }
+         let owes = self.pass.clears_any() || self.pass.resolving || self.results.open();
+-        if !self.begun && owes {
++        if !self.begun && owes && !self.resolve_drawless_images() {
+             if let Err(error) = self.rendering_final() {
+                 if let Some(building) = self.building.as_mut() {
+                     building.record_deferred_error(error);
+diff --git a/crates/metal2vulkan-runtime/src/texture.rs b/crates/metal2vulkan-runtime/src/texture.rs
+index a86f1e81ec83cc6e932902fd903111149b88bb76..d60eac02ea8db9b3420973be3d15dcb89bf1899b 100644
+--- a/crates/metal2vulkan-runtime/src/texture.rs
++++ b/crates/metal2vulkan-runtime/src/texture.rs
+@@ -7922,10 +7922,10 @@ impl TextureInner {
+         self.imaged().storage.is_some()
+     }
+ 
+-    /// For the device tests: its image's usage.
+-    #[cfg(all(test, any(m2v_gpu, m2v_cpu_icd)))]
++    /// Its image's usage, or empty if the texture has no Vulkan image.
+     pub(crate) fn image_usage(&self) -> vk::ImageUsageFlags {
+-        self.imaged().usage
++        self.image_of()
++            .map_or(vk::ImageUsageFlags::empty(), |image| image.usage)
+     }
+ 
+     /// For the device tests: the formats its image lists for views of another format, empty where
