@@ -59,4 +59,22 @@ void init_panel_power();
 // reported by IOKit. Empty or null keeps the registry's default.
 void set_serial(const char* serial);
 
+// Cached Qualcomm KGSL gpubusy utilization state shared across guest processes.
+struct GpuBusyState {
+  uint64_t last_ns;        // monotonic timestamp of last attempted sample
+  uint64_t last_valid_ns;  // monotonic timestamp of last valid (total > 0) sample
+  uint64_t last_util;      // rounded, clamped 0..100 percentage from last valid sample
+  uint8_t has_sample;      // nonzero once at least one sample has been attempted
+  uint8_t has_valid;       // nonzero once at least one valid sample has been parsed
+};
+
+// Samples or returns cached GPU utilization for `now_ns` (CLOCK_MONOTONIC).
+// When `allow_sample` is true and at least 200 ms have elapsed since the last attempt, invokes
+// `read_sample` to obtain a "busy total" string (returning true on a readable sample). A valid
+// sample (total > 0) refreshes `last_util` and `last_valid_ns`; empty/malformed/failed reads
+// preserve the previous valid sample for a 1-second grace period before expiring to 0.
+uint64_t sample_gpu_utilization(GpuBusyState& state, uint64_t now_ns, bool allow_sample,
+                                bool (*read_sample)(char* buf, size_t size, void* ctx),
+                                void* ctx);
+
 }  // namespace idroid::iokit
