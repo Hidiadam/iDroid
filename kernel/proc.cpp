@@ -796,7 +796,7 @@ int linux_signal_to_darwin(int sig) {
 }
 
 namespace {
-const char* const kSlotNames[8] = {"personas", "audit", "loopback", "ptys", "necp-offers"};
+const char* const kSlotNames[8] = {"personas", "audit", "loopback", "ptys", "necp-offers", "fsevents"};
 }
 
 void* shared_slot(const char* name, size_t size) {

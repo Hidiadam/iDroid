@@ -14,6 +14,9 @@ inline constexpr rlim_t kOpenFiles = 32768;
 bool raise_open_files(rlimit& was, rlimit& now);
 bool is_endpoint(int fd);
 bool is_internal_fd(int fd);
+// Makes fd, opened before the first guest fork, one more endpoint every task inherits: moves it
+// to kPrivate or above, out of the guest's reach. Its number there, or -1 with errno set.
+int add_endpoint(int fd);
 
 // Called once before the first guest fork. Pidfd hosts need no relay.
 void init(bool try_pidfd = true);

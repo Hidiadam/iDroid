@@ -228,7 +228,7 @@ if [ -x "$CXX" ]; then
   # Compile each shared kernel source once in parallel, then build all host tests in parallel.
   # --gc-sections: each test calls into the kernel's own files and drops what it does not use.
   KFLAGS="--target=aarch64-linux-android33 -std=gnu++20 -O2 -fno-exceptions -fno-rtti -ffunction-sections -fdata-sections -pthread"
-  for k in bsd_aio bsd_fd bsd_fs bsd_lock bsd_net bsd_proc cellular commpage counter cred darwin device_id diskimage fileport hostlink \
+  for k in bsd_aio bsd_fd bsd_fs bsd_lock bsd_net bsd_proc cellular commpage counter cred darwin device_id diskimage fileport fsevents hostlink \
            identity iokit iosurface ipc kevent log memobj mig path proc rlimit sandbox scaler sem sensors shm signals \
            sysv_sem sysv_shm torch vm wifi; do
     # shellcheck disable=SC2086
@@ -364,7 +364,7 @@ if [ -x "$CXX" ]; then
   link_test sandboxtest    tests/host/sandboxtest.cpp
   link_test owncontainertest tests/host/owncontainertest.cpp "$OBJ/bsd_fs.o" "$OBJ/sandbox.o" "$OBJ/path.o" "$OBJ/darwin.o" "$OBJ/shm.o" "$OBJ/counter.o" "$OBJ/proc.o" "$OBJ/cred.o" "$OBJ/commpage.o"
   link_test keventactivetest tests/host/keventactivetest.cpp
-  link_test fseventsidtest tests/host/fseventsidtest.cpp
+  link_test fseventsidtest -Wl,--wrap=sendto tests/host/fseventsidtest.cpp "$OBJ/fsevents.o" "$OBJ/shm.o" "$OBJ/counter.o" "$OBJ/darwin.o" "$OBJ/log.o"
   link_test qosnicetest    tests/host/qosnicetest.cpp
   link_test stacklayouttest tests/host/stacklayouttest.cpp
   wait_pool
@@ -759,10 +759,11 @@ if [ "$TARGET" = local ] && [ ! -x build/host/keventactivetest ]; then
     -ffunction-sections -fdata-sections -Wl,--gc-sections \
     tests/host/keventactivetest.cpp -o build/host/keventactivetest
 fi
-# fseventsidtest needs nothing of the kernel beyond its own header.
 if [ "$TARGET" = local ] && [ ! -x build/host/fseventsidtest ]; then
-  "${CXX_HOST:-c++}" -std=gnu++20 -O2 -fno-exceptions -fno-rtti \
-    tests/host/fseventsidtest.cpp -o build/host/fseventsidtest
+  "${CXX_HOST:-c++}" -std=gnu++20 -O2 -fno-exceptions -fno-rtti -static -pthread \
+    -ffunction-sections -fdata-sections -Wl,--gc-sections \
+    -Wl,--wrap=sendto tests/host/fseventsidtest.cpp kernel/fsevents.cpp kernel/shm.cpp kernel/counter.cpp kernel/darwin.cpp kernel/log.cpp \
+    -o build/host/fseventsidtest
 fi
 if [ "$TARGET" = local ] && [ ! -x build/host/qosnicetest ]; then
   "${CXX_HOST:-c++}" -std=gnu++20 -O2 -fno-exceptions -fno-rtti \

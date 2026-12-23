@@ -29,9 +29,11 @@
 #include <unordered_set>
 
 #include "cred.h"
+#include "commpage.h"
 #include "darwin.h"
 #include "diskimage.h"
 #include "download.h"
+#include "fsevents.h"
 #include "kevent.h"
 #include "loader.h"
 #include "log.h"
@@ -1317,6 +1319,47 @@ bool crosses_fold_mount(const char* from, const char* to) {
   if (!g_fold_len) return false;
   const int32_t dev = kMacMounts[std::size(kMacMounts) - 1].fsid;
   return (volume_dev(from) == dev) != (volume_dev(to) == dev);
+}
+
+EventFile::EventFile(int32_t event, const char* host) : type(event) {
+  // A new file is looked at to tell which of the two types it is.
+  if (!fsevents::wanted(type) && (type != fsevents::kCreateFile || !fsevents::wanted(fsevents::kCreateDir))) return;
+  char guest[path::kMax], full[path::kMax + sizeof "/System/Volumes/Data"];
+  if (!path::strip_root(host, guest)) return;  // in /dev, of which XNU tells nothing either
+  // The volume the file is on, and its name there, as XNU gives both without firmlinks.
+  const char* mount = firmlink_mount(guest);
+  snprintf(full, sizeof full, "%s%s", mount ? mount : "", guest);
+  file.cut = strlen(full) >= sizeof file.path;
+  if (file.cut) {
+    full[sizeof file.path] = 0;
+    *strrchr(full, '/') = 0;
+  }
+  strcpy(file.path, full);
+  known = true;
+
+  struct stat st;
+  if (lstat(host, &st) != 0) return;
+  d::apply_guest_mode(st, host, -1, false);
+  file.info = true;
+  file.ino = st.st_ino;
+  file.dev = mount_of(guest).fsid;
+  file.mode = st.st_mode;
+  if (st.st_nlink > 1 && !S_ISDIR(st.st_mode)) file.mode |= fsevents::kModeHardLink;
+  file.uid = st.st_uid;
+  if (type == fsevents::kCreateFile && !(file.mode & fsevents::kModeHardLink)) return;  // new: none yet
+  uint32_t flags, document;
+  if (d::g_macos_ssv && d::read_guest_flags(host, -1, false, &flags, &document) == 0) file.document = document;
+}
+
+void EventFile::post(const EventFile* to) const {
+  if (known && file.info && (!to || to->known))
+    fsevents::post(type, proc::self_pid(), commpage::absolute_time(), file, to ? &to->file : nullptr);
+}
+
+void event_created(const char* host) {
+  EventFile made(fsevents::kCreateFile, host);
+  if (S_ISDIR(made.file.mode)) made.type = fsevents::kCreateDir;
+  made.post();  // nothing if it is gone again already, which its own event tells
 }
 
 // A document ID follows an ordinary move. A safe save instead replaces
@@ -2709,6 +2752,7 @@ bool fs_call(Ctx& c, int n, const uint64_t* a, Sys* out) {
       if (mkdir(hp, want | 0700) != 0) { *out = Sys::fail(d::err(errno)); return true; }
       if ((want & 0700) != 0700) d::set_guest_mode(hp, -1, want);
       d::set_owner(hp, -1, proc::cred().euid, proc::cred().egid, true, true);
+      event_created(hp);
       *out = Sys::ok();
       return true;
     }
@@ -2736,6 +2780,7 @@ bool fs_call(Ctx& c, int n, const uint64_t* a, Sys* out) {
       // Only root keeps the source's owners; anyone else owns the copy.
       e = clone_tree(hp, hp2, (fl & 2) || proc::cred().euid != 0);
       ILOG(kLoad, "clonefile %s -> %s flags %#x: %d", hp, hp2, fl, e);
+      if (!e) event_created(hp2);
       *out = e ? Sys::fail(e) : Sys::ok();
       return true;
     }
@@ -2745,7 +2790,11 @@ bool fs_call(Ctx& c, int n, const uint64_t* a, Sys* out) {
       if (d::is_read_only_host_path(hp)) { *out = Sys::fail(d::EROFS_); return true; }
       if ((e = d::app_bundle_denies(hp, proc::cred().euid, proc::cred().egid, true))) { *out = Sys::fail(e); return true; }
       ILOG(kLoad, "rmdir %s by pid %d", hp, proc::self_pid());
-      *out = holds_fold_mount(hp) ? Sys::fail(d::EBUSY_) : host(rmdir(hp));
+      {
+        const EventFile gone(fsevents::kDelete, hp);
+        *out = holds_fold_mount(hp) ? Sys::fail(d::EBUSY_) : host(rmdir(hp));
+        if (!out->err) gone.post();
+      }
       return true;
     case B_unlink: case B_unlinkat: {
       bool isat = n == B_unlinkat;
@@ -2760,7 +2809,9 @@ bool fs_call(Ctx& c, int n, const uint64_t* a, Sys* out) {
       bool rmd = isat && (a[2] & (d::AT_REMOVEDIR_ | d::AT_REMOVEDIR_DATALESS_));
       if (rmd) ILOG(kLoad, "rmdir %s by pid %d", hp, proc::self_pid());
       if (holds_fold_mount(hp)) { *out = Sys::fail(d::EBUSY_); return true; }
+      const EventFile gone(fsevents::kDelete, hp);
       *out = rmd ? host(rmdir(hp)) : unlink_file(hp);
+      if (!out->err) gone.post();
       // A directory is not unlinked: XNU says EPERM of it, where Linux says EISDIR.
       if (!rmd && out->err == d::EISDIR_) *out = Sys::fail(d::EPERM_);
       return true;
@@ -2788,7 +2839,12 @@ bool fs_call(Ctx& c, int n, const uint64_t* a, Sys* out) {
       // RENAME_SWAP 0x2 / RENAME_EXCL 0x4 -> Linux RENAME_EXCHANGE / RENAME_NOREPLACE
       unsigned lf = (fl & 0x2 ? 2u : 0u) | (fl & 0x4 ? 1u : 0u);
       if (fl & ~(0x6u | 0x10u)) ILOG(kMissing, "renameatx_np flags %#x", fl);
+      const EventFile from(fsevents::kRename, hp), to(fsevents::kRename, hp2);  // to: what it replaces
       *out = rename_files(hp, hp2, lf);
+      if (!out->err) {
+        from.post(&to);
+        if (lf & 2u) to.post(&from);  // XNU tells of a swap as two renames
+      }
       return true;
     }
     case B_symlink: case B_symlinkat: {
@@ -2800,6 +2856,7 @@ bool fs_call(Ctx& c, int n, const uint64_t* a, Sys* out) {
       VolumePlaces places(hp);
       if (d::is_read_only_host_path(hp)) { *out = Sys::fail(d::EROFS_); return true; }
       *out = host(symlink(gpath, hp));
+      if (!out->err) event_created(hp);
       return true;
     }
     case B_link: case B_linkat: {
@@ -2832,6 +2889,7 @@ bool fs_call(Ctx& c, int n, const uint64_t* a, Sys* out) {
         e = path::link_fallback(hp, hp2, errno);
         *out = e ? Sys::fail(d::err(e)) : Sys::ok();
       }
+      if (!out->err) event_created(hp2);
       return true;
     }
     case B_chmod_extended: {
@@ -3247,6 +3305,7 @@ bool fs_call(Ctx& c, int n, const uint64_t* a, Sys* out) {
       VolumePlaces places(hp);
       if (d::is_read_only_host_path(hp)) { *out = Sys::fail(d::EROFS_); return true; }
       *out = host(mkfifo(hp, static_cast<mode_t>(a[isat ? 2 : n == B_mkfifo_extended ? 3 : 1])));
+      if (!out->err) event_created(hp);
       return true;
     }
     case B_pathconf: case B_fpathconf: {

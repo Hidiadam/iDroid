@@ -26,6 +26,7 @@
 #include "device_id.h"
 #include "diskimage.h"
 #include "fileport.h"
+#include "fsevents.h"
 #include "sensors.h"
 #include "gpu.h"
 #include "home_cores.h"
@@ -389,6 +390,7 @@ int main(int argc, char** argv) {
   sysv_shm::init();
   proc::load_tweak_daemons();
   fileport::init();
+  fsevents::init();
   if (darwin::g_macos_ssv) tcp_endpoints::init();
   memobj::init();
   if (first_pid == 1) memobj::start_collector();

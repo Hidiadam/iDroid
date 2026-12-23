@@ -1028,7 +1028,15 @@ Sys do_open(ThreadHost* th, int64_t dirfd, uint64_t p, int dflags, int mode) {
     return host(hostlink::audio_open(lflags & O_CLOEXEC));
   }
   if (!strcmp(host_path, hostlink::kVolumeDevice)) return host(hostlink::volume_open(lflags & O_CLOEXEC));
-  if (!strcmp(host_path, "/dev/fsevents")) return host(open("/dev/null", O_RDONLY | (lflags & O_CLOEXEC)));
+  if (!strcmp(host_path, "/dev/fsevents")) {
+    if (proc::cred().euid) return Sys::fail(d::EPERM_);
+    int fd = open("/dev/null", O_RDONLY | (lflags & O_CLOEXEC));
+    if (fd >= 0 && !fsevents::note(fd)) {
+      close(fd);
+      return Sys::fail(d::EMFILE_);
+    }
+    return host(fd);
+  }
   if (!strcmp(host_path, torch::kDevice))
     return host(torch::open_device(lflags & O_ACCMODE, (lflags & O_CLOEXEC) != 0,
                                    (lflags & O_NONBLOCK) != 0));
@@ -1050,6 +1058,7 @@ Sys do_open(ThreadHost* th, int64_t dirfd, uint64_t p, int dflags, int mode) {
   }
   if (fd >= 0 && narrow && creating) d::set_guest_mode(nullptr, fd, want);
   if (fd >= 0 && creating) d::set_owner(host_path, fd, proc::cred().euid, proc::cred().egid, true, true);
+  if (fd >= 0 && creating) event_created(host_path);
   // A new pair: its number may be one a closed pair had, whose grant is not this one's.
   if (unsigned ptn = 0; fd >= 0 && !strcmp(host_path, "/dev/ptmx") && ioctl(fd, 0x80045430u, &ptn) == 0)
     proc::forget_pty_owner(ptn);
@@ -1374,17 +1383,21 @@ bool anonymous_pipe(int fd) {
 }
 
 // Guest exec replaces the image without a host execve. Host helpers also
-// own CLOEXEC pipes, so remember only guest markings. A slot may be closed,
+// own CLOEXEC pipes, so remember only guest markings, of pipes and of FSEvents
+// watchers (whose places are few). A slot may be closed,
 // reused or unmarked before exec: recheck the pipe identity and flag then.
 // Serialize the marking syscall and registration together with fork.
 Lock g_pipe_exec_lock;
 std::unordered_map<int, ino_t> g_exec_pipes;
 std::vector<int> g_pending_pipe_dups;
 
+bool closes_on_exec(int fd, const struct stat& st) {
+  return S_ISFIFO(st.st_mode) ? anonymous_pipe(fd) : S_ISSOCK(st.st_mode) && fsevents::watcher(fd);
+}
+
 void note_exec_pipe(int fd) {
   struct stat st;
-  if (fd >= 0 && !fstat(fd, &st) && S_ISFIFO(st.st_mode) && anonymous_pipe(fd))
-    g_exec_pipes[fd] = st.st_ino;
+  if (fd >= 0 && !fstat(fd, &st) && closes_on_exec(fd, st)) g_exec_pipes[fd] = st.st_ino;
 }
 
 int set_fd_flags(int fd, int flags) {
@@ -2653,7 +2666,11 @@ int spawn_open(const char* name, int flags, unsigned mode) {
       errno = pin.err;
       return -1;
     }
-    if (pin.fd >= 0) return checked_write_open(pin.name, flags, mode, created);
+    if (pin.fd >= 0) {
+      const int fd = checked_write_open(pin.name, flags, mode, created);
+      if (fd >= 0 && created) event_created(name);
+      return fd;
+    }
     if (d::is_read_only_host_path(name)) {
       errno = EROFS;
       return -1;
@@ -2664,7 +2681,9 @@ int spawn_open(const char* name, int flags, unsigned mode) {
     errno = EBUSY;
     return -1;
   }
-  return checked_write_open(name, flags, mode, created);
+  const int fd = checked_write_open(name, flags, mode, created);
+  if (fd >= 0 && created) event_created(name);
+  return fd;
 }
 
 Sys checked_truncate(const char* name, int64_t length) {
@@ -2797,8 +2816,8 @@ void close_exec_pipes() {
   // The only surviving guest thread, after spawn actions and queue reset.
   for (auto [fd, ino] : g_exec_pipes) {
     struct stat st;
-    if (fd == kLogFd || fstat(fd, &st) || st.st_ino != ino || !S_ISFIFO(st.st_mode) ||
-        !anonymous_pipe(fd) || fileport::is_internal_fd(fd)) continue;
+    if (fd == kLogFd || fstat(fd, &st) || st.st_ino != ino || !closes_on_exec(fd, st) ||
+        fileport::is_internal_fd(fd)) continue;
     int flags = fcntl(fd, F_GETFD);
     if (flags >= 0 && (flags & FD_CLOEXEC)) {
       fsevents::forget(fd);
@@ -3196,6 +3215,60 @@ static bool takes_fd(int n) {
   }
 }
 
+// The ioctls of /dev/fsevents and of a watcher. Apart from bsd() for the size of its stack.
+__attribute__((noinline)) static Sys fsevents_ioctl(int fd, uint32_t req, uint64_t arg) {
+  if (req == fsevents::kClone) {
+    struct { uint64_t list; int32_t count, depth; uint64_t fd; } args;  // fsevent_clone_args
+    int8_t list[fsevents::kMaxListed];
+    if (!fsevents::is_device(fd)) return Sys::fail(d::ENOTTY_);
+    if (!copy_in(&args, arg, sizeof args)) return Sys::fail(d::EFAULT_);
+    if (args.count <= 0 || args.count > fsevents::kMaxListed) return Sys::fail(d::EINVAL_);
+    if (!copy_in(list, args.list, static_cast<size_t>(args.count))) return Sys::fail(d::EFAULT_);
+    int e = 0;
+    const int32_t made = fsevents::clone(list, args.count, args.depth, &e);
+    if (made < 0) return Sys::fail(e);
+    if (copy_out(args.fd, &made, sizeof made)) return Sys::ok();
+    close_guest_slot(made);
+    return Sys::fail(d::EFAULT_);
+  }
+  const uint64_t watcher = fsevents::watcher(fd);
+  if (!watcher) return Sys::fail(d::ENOTTY_);
+  int e = 0;
+  if (req == fsevents::kGetCurrentId) {
+    uint64_t id;
+    if (!(e = fsevents::current_id(watcher, &id)) && !copy_out(arg, &id, sizeof id)) e = d::EFAULT_;
+  } else if (req == fsevents::kDeviceFilter) {
+    uint32_t count;  // fsevent_dev_filter_args, packed to 4: { count, int32_t *devices }
+    uint64_t from;
+    int32_t devices[fsevents::kMaxDevices];
+    uint8_t args[sizeof count + sizeof from];
+    if (!copy_in(args, arg, sizeof args)) return Sys::fail(d::EFAULT_);
+    memcpy(&count, args, sizeof count);
+    memcpy(&from, args + sizeof count, sizeof from);
+    if (count > fsevents::kMaxDevices) return Sys::fail(d::EINVAL_);
+    if (count && !copy_in(devices, from, count * sizeof *devices)) return Sys::fail(d::EFAULT_);
+    e = fsevents::filter_devices(watcher, devices, count);
+  } else {
+    e = fsevents::want(watcher, req);
+  }
+  return e ? Sys::fail(e) : Sys::ok();
+}
+
+__attribute__((noinline)) static Sys read_watcher(uint64_t watcher, int fd, uint64_t addr, size_t len) {
+  int e;
+  // The doorbell is left for settle, so two readers waiting both look.
+  auto wait = [](int f) {
+    char bell;
+    return recv(f, &bell, sizeof bell, MSG_PEEK) < 0 ? errno : 0;
+  };
+  auto settle = [](uint64_t w, int f, bool lost) {
+    Hold slot(fd_slot(f));
+    fsevents::settle(w, f, lost);
+  };
+  const long n = fsevents::read_events(watcher, fd, addr, len, &e, wait, copy_out, settle);
+  return n < 0 ? Sys::fail(e) : Sys::ok(static_cast<uint64_t>(n));
+}
+
 Sys bsd(Ctx& c, int n, const uint64_t* a) {
   if (static_cast<int>(a[0]) >= fileport::kPrivate && takes_fd(n) &&
       (is_open_receiver(a[0]) || gpu::is_host_pidfd(static_cast<int>(a[0]))))
@@ -3206,6 +3279,7 @@ Sys bsd(Ctx& c, int n, const uint64_t* a) {
       if (a[2] && !vm::range_in_guest(a[1], a[2])) return Sys::fail(d::EFAULT_);
       const int fd = static_cast<int>(a[0]);
       threads::BlockingGuard bg(threads::fd_may_block(fd));
+      if (const uint64_t watcher = fsevents::watcher(fd)) return read_watcher(watcher, fd, a[1], a[2]);
       ssize_t r = read(fd, gp<void>(a[1]), a[2]);
       if (r < 0 && errno == EFAULT && memobj::prepare_write(a[1], a[2]))
         r = read(fd, gp<void>(a[1]), a[2]);
@@ -3294,6 +3368,9 @@ Sys bsd(Ctx& c, int n, const uint64_t* a) {
       iovec iovs[1024];
       if (int e = copy_guest_iovecs(a[1], cnt, iovs, 1024)) return Sys::fail(e);
       threads::BlockingGuard bg(threads::fd_may_block(fd));
+      if (const uint64_t watcher = fsevents::watcher(fd))
+        // Into the first part alone: a short read, which any read of events may be.
+        return read_watcher(watcher, fd, reinterpret_cast<uint64_t>(iovs[0].iov_base), iovs[0].iov_len);
       ssize_t r = readv(fd, iovs, cnt);
       if (r < 0 && errno == EFAULT) {
         bool hit = false;
@@ -3797,32 +3874,9 @@ Sys bsd(Ctx& c, int n, const uint64_t* a) {
           uint32_t id = !strncmp(name, "com.apple.network.statistics", sizeof name) ? 2u : 1u;
           return copy_out(a[2], &id, sizeof id) ? Sys::ok() : Sys::fail(d::EFAULT_);
         }
-        case 0x80187301u: {  // FSEVENTS_CLONE: struct fsevent_clone_args { list, n, depth, int32_t *fd }
-          uint64_t out_fd_ptr = 0;
-          if (!a[2] || a[2] > UINT64_MAX - 24 || !copy_in(&out_fd_ptr, a[2] + 16, sizeof out_fd_ptr))
-            return Sys::fail(d::EFAULT_);
-          if (!out_fd_ptr) return Sys::fail(d::EINVAL_);
-          int pfd[2];
-          if (pipe2(pfd, O_CLOEXEC) != 0) return Sys::fail(d::err(errno));
-          int32_t rfd = pfd[0];
-          if (!copy_out(out_fd_ptr, &rfd, sizeof rfd)) {
-            close(pfd[0]);
-            close(pfd[1]);
-            return Sys::fail(d::EFAULT_);
-          }
-          // Keep the write end open so the fsevents reader thread blocks idle instead of spinning on EOF.
-          static int g_fsevents_wr[8];
-          static int g_fsevents_n = 0;
-          if (g_fsevents_n < 8) g_fsevents_wr[g_fsevents_n++] = pfd[1];
-          fsevents::note(rfd);  // the descriptor the guest reads events from is a watcher
-          return Sys::ok();
-        }
-        case fsevents::kGetCurrentId: {  // FSEVENTS_GET_CURRENT_ID: the id of the descriptor's last event
-          // Only the descriptors FSEVENTS_CLONE handed out are watchers, so every other
-          // descriptor keeps the ENOTTY it had before.
-          if (int e = fsevents::current_id(static_cast<int>(a[0]), a[2], copy_out)) return Sys::fail(e);
-          return Sys::ok();
-        }
+        case fsevents::kClone: case fsevents::kWantCompact: case fsevents::kWantExtended:
+        case fsevents::kDeviceFilter: case fsevents::kGetCurrentId:
+          return fsevents_ioctl(fd, req, a[2]);
         case 0x8004667eu: {  // FIONBIO
           int fd = static_cast<int>(a[0]), on = 0;
           if (!copy_in(&on, a[2], sizeof on)) return Sys::fail(d::EFAULT_);

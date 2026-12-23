@@ -70,6 +70,7 @@ bool private_pair(int& first, int& second, int minimum = kPrivate) {
 // the descriptor sent with SCM_RIGHTS. Every child inherits only the request
 // endpoint. A private reply socket keeps concurrent callers' replies separate.
 int client = -1, server = -1;
+int added = -1;  // add_endpoint's
 std::mutex server_lock;
 struct Held {
   uint64_t key;
@@ -273,7 +274,7 @@ bool raise_open_files(rlimit& was, rlimit& now) {
 // reserve descriptors actually allocated, not the entire high range.
 bool is_endpoint(int fd) {
   if (fd < kPrivate) return false;
-  if (fd == client || fd == server) return true;
+  if (fd == client || fd == server || fd == added) return true;
   for (unsigned i = 0; i < nshared; ++i)
     if (fd == shared[i].send || fd == shared[i].receive) return true;
   return false;
@@ -293,6 +294,14 @@ bool is_internal_fd(int fd) {
       if (h.key && h.fd == fd) return true;
   }
   return false;
+}
+
+int add_endpoint(int fd) {
+  added = fcntl(fd, F_DUPFD_CLOEXEC, kPrivate);
+  const int error = errno;
+  close(fd);
+  errno = error;
+  return added;
 }
 
 void init(bool try_pidfd) {

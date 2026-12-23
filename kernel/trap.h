@@ -12,6 +12,8 @@
 #include <cstdint>
 #include <ucontext.h>
 
+#include "fsevents.h"
+
 namespace idroid {
 struct ThreadHost;
 }
@@ -228,6 +230,19 @@ Sys rename_files(const char* from, const char* to, unsigned flags);
 bool volume_root(const char* guest);
 // Prefix for the physical spelling of a Mac firmlink, or nullptr.
 const char* firmlink_mount(const char* guest);
+
+// The FSEvents (fsevents.h) of a call that changes what is at a host path. For a file about to
+// be removed or renamed this is made before the call, and posted after it if it succeeded. It
+// looks nothing up unless a watcher wants the event.
+struct EventFile {
+  int32_t type;
+  bool known = false;
+  fsevents::File file;
+  EventFile(int32_t event, const char* host);
+  void post(const EventFile* to = nullptr) const;  // to: a rename's destination, before it
+};
+// After a file or directory was made at host.
+void event_created(const char* host);
 
 // The audit user id (auid) for an audit session id (bsd_misc.cpp), or -1 (AU_DEFAUDITID).
 int32_t audit_auid_of(int32_t asid);

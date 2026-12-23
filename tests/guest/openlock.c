@@ -367,7 +367,8 @@ static pid_t exec_probe(const char *program, int fd) {
 #define GET_CURRENT_ID _IOR('s', 103, uint64_t)
 static void watcher_exec(const char *program) {
   int device = open("/dev/fsevents", O_RDONLY), watcher = -1;
-  struct clone_args { int8_t *list; int count, depth; int *fd; } args = {NULL, 0, 1, &watcher};
+  int8_t list[1] = {0};
+  struct clone_args { int8_t *list; int count, depth; int *fd; } args = {list, 1, 1, &watcher};
   assert(device >= 0 && !ioctl(device, _IOW('s', 1, struct clone_args), &args));
   int copy = fcntl(watcher, F_DUPFD_CLOEXEC, 42);
   uint64_t id;

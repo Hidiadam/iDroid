@@ -2,6 +2,7 @@
 
 // Interrupt a real SCM_RIGHTS handoff while a simulated decoder owns
 // the buffer. The next pool user overwrites both planes on return.
+#include "../../kernel/fsevents.h"
 #include "../../kernel/video_surface.h"
 #include "../../kernel/fileport.h"
 #include "../../kernel/trap.h"
@@ -16,6 +17,9 @@
 #include <thread>
 
 using namespace idroid::avc;
+
+// fsevents.cpp's: no descriptor here is a watcher.
+uint64_t idroid::fsevents::watcher(int) { return 0; }
 
 enum class End { Normal, BeforeClaim, BetweenPlanes, Timeout, Fork };
 
