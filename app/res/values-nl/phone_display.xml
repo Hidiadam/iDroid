@@ -1,0 +1,24 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="phone_display">Beeldscherm</string>
+    <string name="display_next_boot">Wordt toegepast bij de volgende herstart van de iPhone.</string>
+    <string name="phone_zoom">Interfacegrootte</string>
+    <string name="phone_quality">Renderingkwaliteit</string>
+    <string name="phone_quality_no_clock">geen klok in de statusbalk</string>
+    <string name="phone_pixel_perfect">Pixel-perfecte weergave</string>
+    <string name="phone_pixel_perfect_detail">Centreert het iPhone-scherm op 1:1 met zwarte balken wanneer het past. Schaalt het omlaag om in kleinere vensters te passen.</string>
+    <string name="phone_points">%1$d pt breed · minder punten vergroten de interface</string>
+    <string name="phone_points_native">%1$d pt breed · komt overeen met de resolutie van dit scherm op 3×</string>
+    <string name="phone_points_auto">Auto · %1$d pt (%2$s op %3$d×, past op scherm)</string>
+    <string name="phone_points_auto_native">Auto · %1$d pt (%2$s op %3$d×, native 1:1)</string>
+    <string name="phone_points_auto_min">Auto · %1$d pt (%2$s op %3$d×, kleinste breedte)</string>
+    <string name="phone_points_auto_fallback">Auto · %1$d pt (%2$s op %3$d×)</string>
+    <string name="phone_points_auto_cpu">Auto · bij gebruik van CPU, %1$d pt (%2$s op 2×)</string>
+    <string name="phone_next_boot">Opgeslagen. Stop iDroid geforceerd in de Android-app-instellingen en open de app opnieuw om dit toe te passen. Standaard is 390 pt op 3×.</string>
+    <string name="phone_quality_auto">Auto · 2× met Android Batterijbesparing bij opstarten, anders 3×</string>
+    <string name="settings_dynamic_island">Dynamic Island</string>
+    <string name="settings_dynamic_island_off">Uit</string>
+    <string name="settings_dynamic_island_activities">Met Live Activiteiten</string>
+    <string name="settings_dynamic_island_always">Altijd</string>
+    <string name="settings_dynamic_island_detail">iOS toont zijn eigen Dynamic Island waar de iPhone 14 zijn inkeping heeft, aangepast aan de interface. Met Live Activiteiten verschijnt het eiland alleen wanneer er een actief is; Altijd toont de pil ook in rust, net als op een iPhone. Wordt toegepast bij de volgende herstart van de iPhone.</string>
+</resources>

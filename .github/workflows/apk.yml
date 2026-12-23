@@ -70,6 +70,7 @@ jobs:
           INPUTS=$(git ls-files -s -- guest site/idroid-logo.svg scripts/build-camera.sh scripts/build-airplay.sh \
             scripts/build-audio.sh scripts/build-gamepad.sh scripts/build-installer.sh scripts/build-dns.sh \
             scripts/build-location.sh \
+            scripts/test-ftvc.sh tests/host/FtvcEncoderTest.m tests/host/ftvctimingtest.c \
             scripts/build-gpu.sh gpu/env.sh gpu/sources.lock gpu/patches/reims-vgpu gpu/bundle)
           [ -n "$INPUTS" ]
           echo "key=ios-xcode-${XCODE_VERSION}-$(printf '%s\n' "$INPUTS" | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
@@ -113,6 +114,8 @@ jobs:
           scripts/build-installer.sh
           scripts/build-dns.sh
           scripts/build-location.sh
+      - name: CarPlay display encoder tests
+        run: scripts/test-ftvc.sh
       - name: Metal bundles
         if: steps.bundle.outputs.cache-hit != 'true'
         run: |
@@ -332,6 +335,8 @@ jobs:
           scripts/build-apk.sh | tee build/apk.log
           # Every part is in it: build-apk.sh only warns about a missing one.
           if grep '^build-apk.sh: no' build/apk.log; then exit 1; fi
+          unzip -p build/apk/idroid.apk assets/airplay/H264H7.videoencoder |
+            cmp - build/guest-airplay/H264H7.videoencoder
           unzip -l build/apk/idroid.apk > build/apk-contents.txt
           for lib in libidroid_vulkan.so libvulkan_freedreno.so libvulkan_panfrost.so; do
             grep -q "lib/arm64-v8a/$lib\$" build/apk-contents.txt ||
@@ -353,12 +358,21 @@ jobs:
             java -cp "build/hid-tests:$CP" "dev.idroid.panel.${test}Test"
           done
 
-      - name: GPU driver selection
+      - name: GPU driver selection and guest failure diagnostics
         run: |
           CP="build/apk/classes:$ANDROID_HOME/platforms/android-37.0/android.jar"
-          mkdir -p build/gpu-tests
-          javac --release 8 -Xlint:-options -cp "$CP" -d build/gpu-tests tests/android/GpuDriverTest.java
-          java -cp "build/gpu-tests:$CP" dev.idroid.panel.GpuDriverTest
+          mkdir -p build/panel-tests
+          for test in GpuDriver ExitArchive; do
+            javac --release 8 -Xlint:-options -cp "$CP" -d build/panel-tests "tests/android/${test}Test.java"
+            java -cp "build/panel-tests:$CP" "dev.idroid.panel.${test}Test"
+          done
+
+      - name: TV remote
+        run: |
+          CP="build/apk/classes:$ANDROID_HOME/platforms/android-37.0/android.jar"
+          mkdir -p build/tv-tests
+          javac --release 8 -Xlint:-options -cp "$CP" -d build/tv-tests tests/android/TvRemoteTest.java
+          java -cp "build/tv-tests:$CP" dev.idroid.panel.TvRemoteTest
 
       - uses: actions/upload-artifact@v7
         with:

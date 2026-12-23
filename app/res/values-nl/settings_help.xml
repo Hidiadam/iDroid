@@ -1,0 +1,12 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="settings_advanced_graphics">Geavanceerde graphics</string>
+    <string name="settings_developer_diagnostics">Diagnose voor ontwikkelaars</string>
+    <string name="settings_help_button">Hulp voor %1$s</string>
+    <string name="settings_mac_resolution_help">Beperkt de renderresolutie van macOS op het ingebouwde scherm van dit apparaat met behoud van de beeldverhouding. Externe monitoren en Bureaublad op een computer worden niet beïnvloed. Verlagen vermindert de GPU- en geheugenbelasting op tablets met hoge resolutie en middenklasse GPU\'s. Wijzigingen worden van kracht bij de volgende start van macOS.</string>
+    <string name="settings_refresh_help">Auto volgt de verversingssnelheid die Android toestaat. Een limiet van 60 Hz of 30 Hz kan stroom besparen, maar bewegingen minder vloeiend maken. Wijzigingen worden van kracht bij de volgende start van het gastsysteem.</string>
+    <string name="settings_turnip_help">Deze instelling is alleen van toepassing wanneer iDroid het Turnip-stuurprogramma gebruikt. Als je zwarte stippen of vervormde graphics ziet, kies dan Veilig (geen UBWC) en herstart het gastsysteem.</string>
+    <string name="settings_logs_help">Tik op Logboeken delen om een ZIP-bestand op dit apparaat te maken en te kiezen waar je het wilt delen. Het bestand kan apparaatgegevens, bestandsnamen en crashrapporten bevatten. Controleer op persoonlijke gegevens voordat je het openbaar plaatst. Het ZIP-bestand kan de laatste 64 KiB van het vorige opstartlogboek bevatten.</string>
+    <string name="rebuild_icons">App-pictogrammen opnieuw opbouwen</string>
+    <string name="rebuild_icons_detail">Voor lege of onjuiste pictogrammen. Bij de volgende volledige GPU-start wist het systeem de pictogramcache en tekent het pictogrammen eenmalig opnieuw op de CPU. Reken op enkele minuten. Apps en hun gegevens blijven behouden.</string>
+</resources>

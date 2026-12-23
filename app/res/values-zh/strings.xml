@@ -70,6 +70,7 @@
     <string name="phantom_step1">第 1 步（共 2 步）：显示开发者选项</string>
     <string name="phantom_step2">第 2 步（共 2 步）：打开开关</string>
     <string name="phantom_step_next">现在进行</string>
+    <string name="phantom_step_skip">已能看到开发者选项，跳过</string>
     <string name="phantom_step_done">已完成</string>
     <string name="phantom_other_way">没有这个开关，或已经用电脑操作过了？</string>
     <string name="phantom_how_settings">点击下方按钮。在列表很靠下的位置打开<b>停止限制子进程</b>（Disable child process restrictions），然后回到这里。</string>
@@ -180,6 +181,8 @@
     <string name="ipa_phone_only">App 只能安装到 iPhone 或 iPad：请先在设置中切换。</string>
     <string name="ipa_read_failed">无法读取 %1$s。</string>
 
+    <string name="homeview_zoom_guest">将双指手势交给 HomeView</string>
+    <string name="homeview_zoom_panel">用双指缩放 HomeView 屏幕</string>
     <string name="pad_zoom_guest">将双指手势交给 iPadOS</string>
     <string name="pad_zoom_panel">用双指缩放 iPad 屏幕</string>
     <string name="settings_pad_zoom">面板缩放</string>
@@ -213,6 +216,8 @@
     <string name="theme_system">跟随系统</string>
     <string name="theme_light">浅色</string>
     <string name="theme_dark">深色</string>
+    <string name="settings_color_style">动态取色（Monet）</string>
+    <string name="settings_color_style_detail">关闭时使用默认绿色主题，开启后跟随壁纸取色</string>
     <string name="settings_device">设备</string>
     <string name="settings_cat_display">显示与图形</string>
     <string name="settings_cat_controls">导航与输入</string>
@@ -234,12 +239,27 @@
     <string name="settings_status_room">为安卓状态栏下拉留出空间</string>
     <string name="settings_status_room_on">顶部留出一条给安卓，从 iOS 顶部边缘开始的滑动和点按更不容易被安卓抢走</string>
     <string name="settings_status_room_off">画面铺满到顶部边缘；安卓的状态栏下拉可能抢走那里的滑动和点按</string>
+    <string name="settings_bottom_room">为安卓底部手势留出空间</string>
+    <string name="settings_bottom_room_on">安卓导航栏隐藏时，底部留出一条黑边给安卓，从 iOS 底部边缘上滑不会触发安卓的回到桌面</string>
+    <string name="settings_bottom_room_off">画面铺满到底部边缘；安卓的回到桌面手势可能抢走那里的上滑</string>
+    <string name="settings_right_edge_home">右边缘返回手势回到主屏幕</string>
+    <string name="settings_right_edge_home_on">从安卓右边缘向内滑动会回到 iOS 主屏幕，不会传给 iOS</string>
+    <string name="settings_right_edge_home_off">右边缘的滑动不触发安卓返回，直接交给 iOS</string>
+    <string name="settings_pin_screen">固定屏幕以阻止安卓手势</string>
+    <string name="settings_pin_screen_on">打开时请求安卓固定屏幕，阻止安卓的回到桌面、最近任务和通知栏下拉手势</string>
+    <string name="settings_pin_screen_off">安卓系统手势在顶部和底部边缘仍然有效</string>
     <string name="location_access">Android 定位权限</string>
     <string name="location_allowed">已允许。还需在客体系统中为各应用授权。</string>
     <string name="location_denied">未允许。如需在地图中定位，请点按此处，进入“权限 → 位置信息”，允许仅在使用 iDroid 时访问。</string>
     <string name="settings_audio_effects">系统音效</string>
     <string name="settings_audio_effects_on">让客体音频走普通混音路径，使设备有机会应用系统音效（如杜比全景声 / 空间音频，视设备与耳机支持而定），可能提升音质；若发现铃声与振动不同步可关闭</string>
     <string name="settings_audio_effects_off">低延迟路径（默认），保持铃声与振动同步</string>
+    <string name="settings_background_audio">后台播放</string>
+    <string name="settings_background_audio_detail">离开 iDroid 或锁屏后，iOS 继续播放声音，并可用通知栏和耳机控制。</string>
+    <string name="media_play">播放</string>
+    <string name="media_pause">暂停</string>
+    <string name="media_next">下一首</string>
+    <string name="media_previous">上一首</string>
     <string name="settings_camera">iPhone 相机</string>
     <string name="settings_camera_detail">不使用相机时可关闭此功能，减少内存和 GPU 占用。下次启动 iOS 时生效。</string>
     <string name="bluetooth_permission_off">要在 iOS 中发现蓝牙设备，请在 Android 的 iDroid 应用权限中允许访问「附近的设备」，然后在 iOS 中重新打开蓝牙。</string>

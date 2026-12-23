@@ -1,0 +1,4 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="update_rate_limited">GitHub уже обробив максимальну кількість перевірок із цієї мережі за годину (вона спільна для багатьох користувачів за однією адресою, як-от через VPN). Спробуйте пізніше.</string>
+</resources>

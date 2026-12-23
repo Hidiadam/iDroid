@@ -1,0 +1,7 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="safe_start">Starten in veilige modus</string>
+    <string name="safe_detail">Sla eerst je werk op. Deze start gebruikt CPU-rendering, slaat camera-instellingen over en negeert aangepaste kernelargumenten en opstartopdrachten. De volgende herstart gebruikt je normale instellingen.</string>
+    <string name="safe_failed">Kan veilige modus niet starten.</string>
+    <string name="safe_setup">Voltooi eerst de iDroid-instelling voordat je in veilige modus start.</string>
+</resources>

@@ -1,0 +1,126 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="settings_mac_mouse">Дотик як миша</string>
+    <string name="settings_mac_mouse_detail">У режимі «Дотик як миша» торкайтеся, щоб клацнути, або ведіть пальцем, щоб перетягувати. Торкніться двома пальцями для правої кнопки миші або проведіть ними для прокручування. Утримуйте кнопку вказівника на панелі клавіш, щоб вибрати режим.</string>
+    <string name="mac_command_key">Command і комбінації Mac</string>
+    <string name="mac_shortcut_undo">Скасувати</string>
+    <string name="mac_shortcut_redo">Повторити</string>
+    <string name="mac_shortcut_find">Знайти</string>
+    <string name="mac_shortcut_save">Зберегти</string>
+    <string name="mac_shortcut_full_screen">На весь екран</string>
+    <string name="mac_unicode_input">Вводьте за допомогою методу введення Android. Тимчасово використовуйте Unicode Hex Input на Mac.</string>
+    <string name="mac_unicode_unavailable">Введення Unicode недоступне. Увійдіть у систему Mac і повторіть спробу.</string>
+    <string name="mac_unicode_modifier">Нічого не надіслано. Відпустіть клавіші-модифікатори перед введенням тексту.</string>
+    <string name="mac_unicode_unsupported">Нічого не надіслано. Цей текст містить непідтримувані символи. Скористайтеся буфером обміну, щоб скопіювати його на Mac.</string>
+    <string name="mac_unicode_retry">Текст не надіслано. Дочекайтеся завершення введення, потім спробуйте до 256 символів за раз.</string>
+    <string name="mac_desktop_title">Робочий стіл на комп’ютері</string>
+    <string name="mac_desktop_summary_off">Використовуйте macOS на весь екран на комп’ютері через scrcpy або зовнішній дисплей</string>
+    <string name="mac_desktop_summary_on">Готово · %1$s</string>
+    <string name="mac_desktop_summary_connected">Дисплей підключено · %1$s</string>
+
+    <string name="mac_desktop_status_heading">Перевірка середовища</string>
+    <string name="mac_desktop_check_android">Android і введення UHID</string>
+    <string name="mac_desktop_check_android_uhid">Android %1$s (API %2$d): підтримується віртуальний дисплей + миша й клавіатура UHID</string>
+    <string name="mac_desktop_check_android_mirror">Android %1$s (API %2$d): рекомендовано дзеркалювання + UHID або зовнішній дисплей (для миші UHID на віртуальному дисплеї потрібен Android 15+)</string>
+    <string name="mac_desktop_check_android_sdk">Android %1$s (API %2$d): віртуальний дисплей SDK або режим зовнішнього дисплея (для UHID та аудіо потрібен Android 11+)</string>
+    <string name="mac_desktop_check_android_mirror_sdk">Android %1$s (API %2$d): дзеркалювання (SDK) або режим зовнішнього дисплея (для віртуального дисплея потрібен Android 10+, для UHID та аудіо — Android 11+)</string>
+    <string name="mac_desktop_check_dev">Параметри розробника</string>
+    <string name="mac_desktop_check_dev_on">Увімкнено</string>
+    <string name="mac_desktop_check_dev_off">Вимкнено: увімкніть у розділі «Про телефон» (натисніть «Номер збірки» 7 разів), щоб використовувати ADB і scrcpy</string>
+    <string name="mac_desktop_check_adb">Налагодження по USB</string>
+    <string name="mac_desktop_check_adb_on">Увімкнено</string>
+    <string name="mac_desktop_check_adb_off">Вимкнено: увімкніть налагодження по USB у «Параметрах розробника», щоб scrcpy міг підключитися з комп’ютера</string>
+    <string name="mac_desktop_check_display">Зовнішній дисплей</string>
+    <string name="mac_desktop_check_display_found">Підключено: %1$s</string>
+    <string name="mac_desktop_check_display_none">Ще не підключено — під’єднайте USB-C HDMI/DP або запустіть scrcpy на комп’ютері</string>
+
+    <string name="mac_desktop_setup_heading">Налаштування комп’ютера (scrcpy)</string>
+    <string name="mac_desktop_setup_body">Установіть scrcpy (рекомендовано v3.3 або новішу) та ADB на комп’ютер, потім підключіть телефон через USB або бездротовий ADB. Увімкніть «Робочий стіл на комп’ютері» або натисніть «Запустити» перед виконанням команди з власною роздільною здатністю. Виберіть ОС комп’ютера в правому верхньому куті блоку команди:</string>
+    <string name="mac_desktop_setup_install_label">Установити scrcpy</string>
+    <string name="mac_desktop_setup_linux_note">Якщо у вашому дистрибутиві Linux постачається старіша версія scrcpy (&lt; 3.3), завантажте останній випуск із GitHub.</string>
+    <string name="mac_desktop_setup_releases">Відкрити випуски scrcpy</string>
+    <string name="mac_desktop_setup_done">Я встановив scrcpy</string>
+    <string name="mac_desktop_setup_reopen">Посібник із налаштування комп’ютера</string>
+    <string name="mac_desktop_setup_reopen_detail">Інструкції зі встановлення scrcpy та ADB (натисніть, щоб переглянути знову)</string>
+
+    <string name="mac_desktop_launch_heading">Запуск і команда</string>
+    <string name="mac_desktop_launch_cmd_label">Команда запуску</string>
+    <string name="mac_desktop_launch_tip_macos">Використовує правий Option як власну клавішу швидкого доступу scrcpy, щоб Cmd, Ctrl і лівий Option передавалися в macOS. Якщо scrcpy повідомляє про кілька пристроїв ADB (наприклад, USB + бездротовий), додайте -d (USB) або -e (бездротовий).</string>
+    <string name="mac_desktop_launch_tip_pc">Використовує правий Ctrl як власну клавішу швидкого доступу scrcpy, щоб Ctrl, Alt і Super/Win передавалися в macOS. Якщо scrcpy повідомляє про кілька пристроїв ADB (наприклад, USB + бездротовий), додайте -d (USB) або -e (бездротовий).</string>
+    <string name="mac_desktop_launch_external_note">Підключіть монітор USB-C HDMI/DP або ввімкніть DeX / режим робочого столу, а потім натисніть «Запустити». macOS автоматично перемкнеться на зовнішній дисплей і перетворить екран цього телефону на трекпад.</string>
+    <string name="mac_desktop_copy">Копіювати</string>
+    <string name="mac_desktop_copied">Скопійовано</string>
+    <string name="mac_desktop_share">Поділитися</string>
+    <string name="mac_desktop_share_title">Поділитися командою scrcpy</string>
+    <string name="mac_desktop_start">Запустити</string>
+    <string name="mac_desktop_restarting">Перезапуск macOS…</string>
+
+    <string name="mac_desktop_options_heading">Дисплей і введення</string>
+    <string name="mac_desktop_enable">Увімкнути «Робочий стіл на комп’ютері»</string>
+    <string name="mac_desktop_enable_on">Використовує налаштування роздільної здатності та введення нижче під час завантаження macOS</string>
+    <string name="mac_desktop_enable_off">Вимкнено: використовує стандартні параметри екрана або зовнішнього дисплея</string>
+    <string name="mac_desktop_resolution">Роздільна здатність і співвідношення сторін</string>
+    <string name="mac_desktop_resolution_auto_detail">Авто · відповідає цільовому дисплею (%1$s)</string>
+    <string name="mac_desktop_resolution_custom_detail">Власна · %1$s</string>
+    <string name="mac_desktop_custom_title">Власна роздільна здатність</string>
+    <string name="mac_desktop_custom_hint">Пікселі в альбомній орієнтації (ширина 640–3840, висота 480–2560, округлення до парних значень)</string>
+    <string name="mac_desktop_custom_width">Ширина (пкс)</string>
+    <string name="mac_desktop_custom_height">Висота (пкс)</string>
+
+    <string name="mac_desktop_mode">Режим підключення</string>
+    <string name="mac_desktop_mode_virtual_uhid">Віртуальний дисплей + UHID</string>
+    <string name="mac_desktop_mode_virtual_uhid_desc">Повноекранне вікно на комп’ютері з точним співвідношенням сторін та апаратною клавіатурою й мишею UHID (Android 15+)</string>
+    <string name="mac_desktop_mode_mirror_uhid">Дзеркалювання + UHID</string>
+    <string name="mac_desktop_mode_mirror_uhid_desc">Повноцінна клавіатура й миша UHID на Android 11–14 (вимикає екран телефону)</string>
+    <string name="mac_desktop_mode_virtual_sdk">Віртуальний дисплей (SDK)</string>
+    <string name="mac_desktop_mode_virtual_sdk_desc">Віртуальне вікно на комп’ютері з мишею та клавіатурою SDK (Android 10–14)</string>
+    <string name="mac_desktop_mode_mirror_sdk">Дзеркалювання (SDK)</string>
+    <string name="mac_desktop_mode_mirror_sdk_desc">Сумісне дзеркалювання екрана з введенням SDK для Android 8.0–9</string>
+    <string name="mac_desktop_mode_external">Зовнішній дисплей / DeX</string>
+    <string name="mac_desktop_mode_external_desc">Пряме підключення USB-C HDMI/DP, DeX або робочий стіл розробника без scrcpy</string>
+
+    <string name="mac_desktop_video_codec">Відеокодек</string>
+    <string name="mac_desktop_video_codec_h265">H.265 (HEVC)</string>
+    <string name="mac_desktop_video_codec_h265_desc">Вища ефективність стиснення для чіткішого тексту й градієнтів (рекомендовано за підтримки)</string>
+    <string name="mac_desktop_video_codec_h264">H.264 (AVC)</string>
+    <string name="mac_desktop_video_codec_h264_desc">Найширша сумісність кодувальників для старіших пристроїв</string>
+    <string name="mac_desktop_video_codec_av1">AV1</string>
+    <string name="mac_desktop_video_codec_av1_desc">Найвища ефективність стиснення на пристроях з апаратним кодувальником AV1</string>
+
+    <string name="mac_desktop_video_bitrate">Бітрейт відео</string>
+    <string name="mac_desktop_video_bitrate_24">24 Мбіт/с</string>
+    <string name="mac_desktop_video_bitrate_24_desc">Менша пропускна здатність — добре для бездротового ADB</string>
+    <string name="mac_desktop_video_bitrate_40">40 Мбіт/с</string>
+    <string name="mac_desktop_video_bitrate_40_desc">Збалансована деталізація та чіткість кольорів (рекомендовано)</string>
+    <string name="mac_desktop_video_bitrate_60">60 Мбіт/с</string>
+    <string name="mac_desktop_video_bitrate_60_desc">Висока якість для QHD / WQXGA через USB</string>
+    <string name="mac_desktop_video_bitrate_80">80 Мбіт/с</string>
+    <string name="mac_desktop_video_bitrate_80_desc">Максимальна якість через USB</string>
+
+    <string name="mac_desktop_full_range_color">Повний діапазон кольорів BT.709</string>
+    <string name="mac_desktop_full_range_color_on">Запитує повний діапазон 0–255 BT.709, щоб зменшити блідість кольорів (color-range=1, color-standard=1)</string>
+    <string name="mac_desktop_full_range_color_off">Використовує стандартний діапазон і матрицю кольорів кодувальника</string>
+
+    <string name="mac_desktop_swap_alt_cmd">Поміняти місцями Alt ↔ Cmd</string>
+    <string name="mac_desktop_swap_alt_cmd_on">Alt працює як Command (⌘), а Meta/Win — як Option (⌥): зручно для клавіатур Windows/Linux</string>
+    <string name="mac_desktop_swap_alt_cmd_off">Стандартна розкладка: Alt → Option (⌥), Meta/Win/Cmd → Command (⌘)</string>
+    <string name="mac_desktop_natural_scroll">Природне прокручування</string>
+    <string name="mac_desktop_natural_scroll_on">Напрямок прокручування відповідає руху пальців на трекпаді</string>
+    <string name="mac_desktop_natural_scroll_off">Звичайний напрямок прокручування колесом комп’ютерної миші</string>
+    <string name="mac_desktop_hide_overlay">Приховати екранну кнопку клавіатури</string>
+    <string name="mac_desktop_hide_overlay_on">Приховує плаваючу кнопку ⌨, поки підключено фізичну клавіатуру</string>
+    <string name="mac_desktop_hide_overlay_off">Залишає плаваючу кнопку ⌨ на екрані, якщо її ввімкнено в Налаштуваннях</string>
+    <string name="mac_desktop_forward_audio">Передавати звук на комп’ютер</string>
+    <string name="mac_desktop_forward_audio_on">Транслює звук macOS через scrcpy на динаміки комп’ютера</string>
+    <string name="mac_desktop_forward_audio_off">Залишає звук на телефоні (--no-audio)</string>
+    <string name="mac_desktop_turn_screen_off">Вимикати екран телефону</string>
+    <string name="mac_desktop_turn_screen_off_on">Вимикає екран телефону під час дзеркалювання (--turn-screen-off)</string>
+    <string name="mac_desktop_turn_screen_off_off">Залишає екран телефону ввімкненим під час дзеркалювання</string>
+    <string name="mac_desktop_footer">Роздільна здатність і співвідношення сторін застосовуються під час запуску або перезапуску macOS.</string>
+
+    <string name="mac_desktop_restart_title">Перезапустити macOS з %1$s?</string>
+    <string name="mac_desktop_restart_body">macOS зараз працює з роздільною здатністю %1$s. Перезапустити зараз, щоб застосувати нову роздільну здатність і співвідношення сторін?</string>
+    <string name="mac_desktop_restart_body_unknown">macOS уже працює з попереднього сеансу. Перезапустити зараз, щоб застосувати %1$s?</string>
+    <string name="mac_desktop_restart_now">Перезапустити й почати</string>
+    <string name="mac_desktop_open_without_restart">Відкрити поточний сеанс</string>
+</resources>

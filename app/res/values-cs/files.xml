@@ -1,0 +1,35 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- iOS's files in Android's Files app (IosFiles), and files sent each way (SendActivity, SendToAndroid). -->
+<resources>
+    <string name="files_root_files">Na mém iPhonu</string>
+    <string name="files_mac_downloads">Stahování na Macu</string>
+    <string name="files_mac_downloads_summary">Složka Stahování ve Finderu</string>
+    <string name="mac_downloads_detail">Otevřete Stahování v aplikaci Soubory v Androidu pro přesun souborů mezi Androidem a Finderem</string>
+    <string name="mac_downloads_help">Po nastavení macOS otevřete seznam umístění v aplikaci Soubory v Androidu a vyberte Stahování na Macu.</string>
+    <string name="mac_dmg">Rozbalit aplikace z DMG</string>
+    <string name="mac_dmg_detail">Vyberte obraz disku ve složce Stahování na Macu. Aplikace se rozbalí do nové složky vedle obrazu.</string>
+    <string name="mac_dmg_pick">Vyberte obraz k rozbalení. Aplikace zůstanou ve složce Stahování, dokud je nepřesunete nebo neotevřete ve Finderu.</string>
+    <string name="mac_dmg_none">Uložte soubor .dmg do složky Stahování na Macu nebo jej zkopírujte do Stahování na Macu v aplikaci Soubory v Androidu.</string>
+    <string name="mac_dmg_busy">Obraz disku se právě rozbaluje. Zkuste to znovu po dokončení.</string>
+    <string name="mac_dmg_working">Rozbalování aplikací z %1$s…</string>
+    <string name="mac_dmg_done">Otevřete Stahování › %1$s ve Finderu a poklepáním spusťte aplikaci.</string>
+    <string name="mac_dmg_exists">Složka Stahování již obsahuje „%1$s“. Přejmenujte obraz disku nebo přesuňte existující položku a zkuste to znovu.</string>
+    <string name="mac_dmg_no_apps">V kořenové úrovni tohoto obrazu disku nejsou žádné složky .app. Instalační balíčky nejsou podporovány.</string>
+    <string name="mac_dmg_unsupported">Tento obraz nebo některý z jeho souborů není podporován. Vyberte nešifrovaný obraz disku HFS+ nebo APFS s balíčky aplikací v kořenové úrovni.</string>
+    <string name="mac_dmg_space">Nedostatek úložiště pro rozbalení aplikací. Uvolněte místo v Androidu a zkuste to znovu.</string>
+    <string name="mac_dmg_failed">Aplikace se nepodařilo rozbalit. Zkontrolujte, zda bylo stahování dokončeno a obraz disku není poškozen.</string>
+    <string name="files_root_files_summary">Úložiště aplikace Soubory v iOS</string>
+    <string name="files_root_mobile">Uživatelská složka iOS</string>
+    <string name="files_root_mobile_summary">Veškerá uživatelská data iOS: upravujte opatrně</string>
+    <string name="send_target">Odeslat do iOS</string>
+    <string name="send_no_files_app">Nejprve jednou otevřete aplikaci Soubory v iOS a poté odešlete znovu.</string>
+    <string name="send_folder">Z Androidu</string>
+    <plurals name="send_files_done">
+        <item quantity="one">%1$d z %2$d souboru v Na mém iPhonu › Z Androidu</item>
+        <item quantity="few">%1$d z %2$d souborů v Na mém iPhonu › Z Androidu</item>
+        <item quantity="many">%1$d z %2$d souboru v Na mém iPhonu › Z Androidu</item>
+        <item quantity="other">%1$d z %2$d souborů v Na mém iPhonu › Z Androidu</item>
+    </plurals>
+    <string name="send_to_android_channel">Soubory z iOS</string>
+    <string name="send_to_android_received">Přijato z iOS (Download/iOS)</string>
+</resources>

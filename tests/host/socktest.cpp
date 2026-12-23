@@ -22,6 +22,7 @@
 #include <sys/mman.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
+#include <sys/uio.h>
 #include <sys/un.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -50,6 +51,7 @@
 #include "../../kernel/tcp_endpoints.h"
 #include "../../kernel/trap.h"
 #include "../../kernel/vm.h"
+#include "../../kernel/wifi.h"
 
 static std::string test_root = "/";
 static uint32_t route_addr;  // the IPv4 source address, 0 when there is no route
@@ -108,6 +110,16 @@ bool is_inherited_writable(int) { return false; }
 bool is_writable_fd(int) { return false; }
 }  // namespace torch
 namespace wifi {
+CarPlayLink active;
+int binds;
+BindResult bind_result;
+bool allow_watch = true;
+CarPlayLink carplay_link() { return active; }
+BindResult bind_carplay_socket(int, const CarPlayLink& link) {
+  ++binds;
+  return active == link ? bind_result : BindResult::kNotSent;
+}
+bool watch_carplay_socket(int, const CarPlayLink& link, int) { return allow_watch && active == link; }
 bool enabled() { return false; }
 int open_kev_socket() { return -1; }
 void on_fd_closed(int) {}
@@ -158,6 +170,8 @@ int snapshot_net(NetSnapshot* out, int max_out) {
 
 namespace idroid::trap {
 static int pending_receiver = -1;
+bool stale_carplay_socket(int fd);
+int carplay_socket_alias(int closing, dev_t dev, ino_t ino);
 bool entitlement(const char*, const char*, char*, size_t) { return false; }
 bool is_open_receiver(int fd) { return fd >= 0 && fd == pending_receiver; }
 bool net_call(int n, const uint64_t* a, Sys* out);
@@ -179,14 +193,18 @@ uint32_t net_ipv4_source() {
   return route_addr;
 }
 bool copy_in(void* dst, uint64_t src, size_t n) {
+  if (!n) return true;
   if (!vm::range_in_guest(src, n)) return false;
-  memcpy(dst, reinterpret_cast<void*>(src), n);
-  return true;
+  iovec local{dst, n};
+  iovec remote{reinterpret_cast<void*>(src), n};
+  return process_vm_readv(getpid(), &local, 1, &remote, 1, 0) == static_cast<ssize_t>(n);
 }
 bool copy_out(uint64_t dst, const void* src, size_t n) {
+  if (!n) return true;
   if (!vm::range_in_guest(dst, n)) return false;
-  memcpy(reinterpret_cast<void*>(dst), src, n);
-  return true;
+  iovec local{const_cast<void*>(src), n};
+  iovec remote{reinterpret_cast<void*>(dst), n};
+  return process_vm_writev(getpid(), &local, 1, &remote, 1, 0) == static_cast<ssize_t>(n);
 }
 }
 
@@ -247,6 +265,148 @@ static void darwin_in(size_t off, uint16_t port, uint32_t addr) {
 static bool readable(int fd, int ms = 0) {
   pollfd p{fd, POLLIN, 0};
   return poll(&p, 1, ms) == 1 && (p.revents & POLLIN);
+}
+
+// Simulate Network.bindSocket with loopback only. No test traffic leaves
+// the machine. The real Wi-Fi link rejects loopback addresses (wifitest).
+static void carplay_callbacks() {
+  auto close_socket = [](int fd) {
+    trap::net_fd_closed(fd);
+    close(fd);
+  };
+  auto open = [](int type) { return static_cast<int>(call(B_socket, {2, uint64_t(type), 0}).v0); };
+  auto bind_zero = [](int fd) {
+    darwin_in(kAddr, 0, 0);
+    return call(B_bind, {uint64_t(fd), G(kAddr), 16});
+  };
+  const uint32_t ip = htonl(INADDR_LOOPBACK);
+  wifi::active = {ip, htonl(0xff000000), ip, 7, 1};
+  int ordinary = open(SOCK_STREAM);
+  check("other service cannot bind to the display", !bind_zero(ordinary).err && !wifi::binds);
+  close_socket(ordinary);
+  strcpy(g_exe_path, "/usr/libexec/airplayd");
+  const int unreachable = darwin::err(ENETUNREACH);
+  for (bool acknowledged : {false, true}) {
+    wifi::bind_result = acknowledged ? wifi::BindResult::kConfirmed : wifi::BindResult::kUnconfirmed;
+    wifi::allow_watch = !acknowledged;
+    int denied = open(SOCK_STREAM);
+    int alias = dup(denied);
+    if (alias >= 0) trap::necp_duplicated(denied, alias);
+    check("unconfirmed binding or watcher failure refuses the request", bind_zero(denied).err == unreachable);
+    int attempts = wifi::binds;
+    wifi::allow_watch = true;
+    wifi::bind_result = wifi::BindResult::kConfirmed;
+    check("no retry on an uncertain socket", bind_zero(denied).err == unreachable && wifi::binds == attempts);
+    close_socket(denied);
+    ++wifi::active.epoch;
+    check("new session cannot inherit failed binding through dup",
+          alias >= 0 && call(B_listen, {uint64_t(alias), 1}).err == unreachable);
+    if (alias >= 0) close_socket(alias);
+  }
+  wifi::binds = 0;
+  wifi::bind_result = wifi::BindResult::kNotSent;
+
+  int listener = open(SOCK_STREAM);
+  check("allow retry only before descriptor transfer", bind_zero(listener).err == unreachable);
+  wifi::bind_result = wifi::BindResult::kConfirmed;
+  auto r = bind_zero(listener);
+  check("scoped ephemeral bind", !r.err && wifi::binds == 2);
+  if (!r.err) {
+    sockaddr_in local{};
+    socklen_t len = sizeof local;
+    check("callback bound to one local IPv4", !getsockname(listener, reinterpret_cast<sockaddr*>(&local), &len) &&
+          local.sin_addr.s_addr == ip && local.sin_port);
+    check("scoped callback listen", !call(B_listen, {uint64_t(listener), 2}).err);
+    for (int attempt = 0; attempt < 3; ++attempt) {
+      int peer = socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC | SOCK_NONBLOCK, 0);
+      bool started = !connect(peer, reinterpret_cast<sockaddr*>(&local), len) || errno == EINPROGRESS;
+      bool arrived = started && readable(listener, 1000);
+      check("callback arrived on loopback", arrived);
+      if (arrived) {
+        if (attempt == 1) wifi::active.peer = htonl(0x7f000002);
+        if (attempt == 2) ++wifi::active.epoch;
+        auto accepted = call(B_accept, {uint64_t(listener), 0, 0});
+        check(attempt == 0 ? "accept current display" :
+              attempt == 1 ? "refuse queued callback from another peer" : "refuse callback from old session",
+              attempt ? accepted.err == darwin::err(ECONNABORTED) : !accepted.err);
+        wifi::active.peer = ip;
+        if (!accepted.err) {
+          int live = static_cast<int>(accepted.v0);
+          int alias = dup(live);
+          if (alias >= 0) trap::necp_duplicated(live, alias);
+          struct stat st{};
+          check("identify accepted callback", alias >= 0 && !fstat(live, &st));
+          close_socket(live);
+          check("surviving callback alias retains scope", alias >= 0 && !trap::stale_carplay_socket(alias) &&
+                trap::carplay_socket_alias(live, st.st_dev, st.st_ino) == alias);
+          ++wifi::active.epoch;
+          check("callback alias stops accepting writes on session rollover", trap::stale_carplay_socket(alias) &&
+                call(B_sendto, {uint64_t(alias), G(kData), 1, 0, 0, 0}).err == unreachable);
+          --wifi::active.epoch;
+          if (alias >= 0) close_socket(alias);
+          check("last close drops the callback", trap::carplay_socket_alias(live, st.st_dev, st.st_ino) < 0);
+        }
+      }
+      close(peer);
+    }
+  }
+  close_socket(listener);
+  int udp = open(SOCK_DGRAM);
+  int before_bind = dup(udp);
+  if (before_bind >= 0) trap::necp_duplicated(udp, before_bind);
+  darwin_in(kAddr, htons(5353), htonl(0x7f000002));
+  auto connect_udp = [&] { return call(B_connect, {uint64_t(udp), G(kAddr), 16}); };
+  check("same prefix is not a display route", !connect_udp().err && wifi::binds == 2);
+  darwin_in(kAddr, htons(50116), ip);
+  check("clock socket follows peer", !connect_udp().err && wifi::binds == 3);
+  darwin_in(kAddr, htons(50116), htonl(0x7f000002));
+  check("bound clock socket cannot reach a different peer", connect_udp().err == darwin::err(ENETUNREACH));
+  darwin_in(kAddr, htons(50116), ip);
+  wifi::active = {};
+  check("expired clock socket stays off the default route", connect_udp().err == darwin::err(ENETUNREACH));
+  close_socket(udp);
+  struct stat clock_socket{};
+  check("clock alias predating bind is revocable", before_bind >= 0 && !fstat(before_bind, &clock_socket) &&
+        trap::stale_carplay_socket(before_bind) &&
+        trap::carplay_socket_alias(udp, clock_socket.st_dev, clock_socket.st_ino) == before_bind);
+  if (before_bind >= 0) close_socket(before_bind);
+  // A simulated loopback display has no physical interface for mDNS.
+  // An explicit response must fail instead of using an unrelated uplink.
+  strcpy(g_exe_path, "/usr/sbin/mDNSResponder");
+  wifi::active = {ip, htonl(0xff000000), ip, 8, 3};
+  int mdns = open(SOCK_DGRAM);
+  darwin_in(kAddr, htons(5353), ip);
+  auto reply = call(B_sendto, {uint64_t(mdns), G(kData), 1, 0, G(kAddr), 16});
+  check("mDNS requires the matching interface", reply.err == darwin::err(ENETUNREACH) && wifi::binds == 3);
+  // The same mDNSResponder socket also sends on lo0. Model a different
+  // display address with no backing interface, keeping all traffic local.
+  wifi::active.local = htonl(0x7f000002);
+  auto send_mdns = [&](uint32_t index, uint32_t source) {
+    struct Header {
+      uint64_t name;
+      uint32_t name_len, pad0;
+      iovec* iov;
+      int32_t count, pad1;
+      uint64_t control;
+      uint32_t control_len, flags;
+    };
+    const uint32_t pkt[] = {24, IPPROTO_IP, 26 /* Darwin IP_PKTINFO */, index, source, 0};
+    memcpy(gmem + kData + 16, pkt, sizeof pkt);
+    *P<iovec>(kPeer) = {gmem + kData, 1};
+    *P<Header>(kLen) = {G(kAddr), 16, 0, P<iovec>(kPeer), 1, 0, G(kData + 16), sizeof pkt, 0};
+    return call(B_sendmsg, {uint64_t(mdns), G(kLen), 0});
+  };
+  check("mDNS keeps an explicit source address", !send_mdns(0, ip).err);
+  check("mDNS keeps an explicit loopback interface", !send_mdns(1, 0).err);
+  check("mDNS with empty packet info still needs the display", send_mdns(0, 0).err == unreachable);
+  check("mDNS with display source still needs its interface", send_mdns(0, wifi::active.local).err == unreachable);
+  int ttl = 0;
+  darwin_in(kAddr, htons(5353), htonl(0xe00000fb));
+  check("multicast mDNS keeps lo0 during a display session",
+        !setsockopt(mdns, IPPROTO_IP, IP_MULTICAST_TTL, &ttl, sizeof ttl) && !send_mdns(1, ip).err);
+  close_socket(mdns);
+  wifi::active = {};
+  strcpy(g_exe_path, "/data/local/tmp/idroid/socktest");
 }
 
 // Stop the old owner between the stale probe and unlink. Give the replacement
@@ -906,6 +1066,8 @@ int main() {
   ipv4_control_prefix();
   rights_control_truncation();
   socket_buffer_sizes();
+
+  carplay_callbacks();
 
   // Exercise the Mac socket snapshots with a private table.
   static tcp_endpoints::Bucket buckets[tcp_endpoints::kBuckets]{};
@@ -2492,6 +2654,269 @@ int main() {
         close(native_pair[0]);
         close(native_pair[1]);
       }
+    }
+  }
+
+  {
+    auto count_open_fds = []() -> int {
+      int n = 0;
+      for (int fd = 0; fd < 1024; ++fd) {
+        if (fcntl(fd, F_GETFD) >= 0) ++n;
+      }
+      return n;
+    };
+    const size_t pg = static_cast<size_t>(sysconf(_SC_PAGESIZE));
+    uint8_t* noacc = nullptr;
+    uint8_t* ro = nullptr;
+    const uint64_t hints[] = {vm::kGuestLo + (4ull << 20), vm::kGuestLo + (1ull << 32) + (4ull << 20),
+                              vm::kGuestLo + (1ull << 33) + (4ull << 20)};
+    for (uint64_t hint : hints) {
+      void* p = mmap(reinterpret_cast<void*>(hint), 2 * pg, PROT_READ | PROT_WRITE,
+                     MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
+      if (p != MAP_FAILED) {
+        noacc = static_cast<uint8_t*>(p);
+        ro = noacc + pg;
+        break;
+      }
+    }
+    check("bad guest pointer test pages mapped", noacc != nullptr && ro != nullptr);
+    if (noacc && ro) {
+      // Seed valid lengths/headers into the page before protecting it read-only.
+      struct MsgHeader {
+        uint64_t name;
+        uint32_t name_len;
+        iovec* iov;
+        int32_t count;
+        uint64_t control;
+        uint32_t control_len, flags;
+      };
+      // ro+0: socklen_t/uint32_t = 128
+      uint32_t seed_len = 128;
+      memcpy(ro + 0, &seed_len, sizeof seed_len);
+      // ro+16: valid sockaddr_in for 127.0.0.1:0 (16 bytes)
+      ro[16] = 16;
+      ro[17] = 2;
+      ro[20] = 127;
+      ro[23] = 1;
+      // ro+64: valid MsgHeader pointing to ro+16 (name) and ro+128 (iov)
+      // ro+128: 1 iovec pointing to writable gmem+kData
+      auto* ro_iov = reinterpret_cast<iovec*>(ro + 128);
+      ro_iov[0].iov_base = gmem + kData;
+      ro_iov[0].iov_len = 16;
+      MsgHeader ro_hdr{};
+      ro_hdr.name = reinterpret_cast<uint64_t>(ro + 16);
+      ro_hdr.name_len = 16;
+      ro_hdr.iov = ro_iov;
+      ro_hdr.count = 1;
+      memcpy(ro + 64, &ro_hdr, sizeof ro_hdr);
+      // ro+192: socklen_t = 16 (for uuid_policy / timeval)
+      uint32_t seed16 = 16;
+      memcpy(ro + 192, &seed16, sizeof seed16);
+      // ro+256: uint32_t = 4 (for necp COPY_INTERFACE id)
+      uint32_t seed_if4 = 4;
+      memcpy(ro + 256, &seed_if4, sizeof seed_if4);
+      // ro+320: valid non-zero Endpoints for connectx (127.0.0.1:9)
+      struct Endpoints {
+        uint32_t srcif;
+        uint64_t src;
+        uint32_t src_len;
+        uint64_t dst;
+        uint32_t dst_len;
+      };
+      // ro+384: sockaddr_in 127.0.0.1:9
+      ro[384] = 16;
+      ro[385] = 2;
+      ro[386] = 0;
+      ro[387] = 9;
+      ro[388] = 127;
+      ro[391] = 1;
+      Endpoints ep{};
+      ep.dst = reinterpret_cast<uint64_t>(ro + 384);
+      ep.dst_len = 16;
+      memcpy(ro + 320, &ep, sizeof ep);
+
+      check("mprotect bad guest pages",
+            mprotect(noacc, pg, PROT_NONE) == 0 && mprotect(ro, pg, PROT_READ) == 0);
+
+      const uint64_t kNoAcc = reinterpret_cast<uint64_t>(noacc);
+      const uint64_t kRo = reinterpret_cast<uint64_t>(ro);
+
+      // 1. socketpair: PROT_NONE / PROT_READ output pair returns EFAULT and leaks no fds.
+      const int fds_before_sp = count_open_fds();
+      check("socketpair PROT_NONE returns EFAULT",
+            call(B_socketpair, {1, SOCK_STREAM, 0, kNoAcc}).err == darwin::EFAULT_);
+      check("socketpair PROT_READ returns EFAULT",
+            call(B_socketpair, {1, SOCK_STREAM, 0, kRo}).err == darwin::EFAULT_);
+      check("socketpair EFAULT leaks no fds", count_open_fds() == fds_before_sp);
+
+      // 2. bind / connect with PROT_NONE sockaddr.
+      auto s_tcp = call(B_socket, {2, SOCK_STREAM, 0});
+      if (!s_tcp.err) {
+        int fd = static_cast<int>(s_tcp.v0);
+        check("bind PROT_NONE returns EFAULT",
+              call(B_bind, {uint64_t(fd), kNoAcc, 16}).err == darwin::EFAULT_);
+        check("connect PROT_NONE returns EFAULT",
+              call(B_connect, {uint64_t(fd), kNoAcc, 16}).err == darwin::EFAULT_);
+        check("connectx PROT_NONE endpoints returns EFAULT",
+              call(B_connectx, {uint64_t(fd), kNoAcc, 0, 0, 0, 0, 0, 0}).err == darwin::EFAULT_);
+
+        // 3. getsockname / getpeername with PROT_NONE / PROT_READ.
+        check("getsockname PROT_NONE len returns EFAULT",
+              call(B_getsockname, {uint64_t(fd), G(kPeer), kNoAcc}).err == darwin::EFAULT_);
+        *P<uint32_t>(kLen) = 16;
+        check("getsockname PROT_READ dst returns EFAULT",
+              call(B_getsockname, {uint64_t(fd), kRo + 16, G(kLen)}).err == darwin::EFAULT_);
+        check("getsockname PROT_READ len returns EFAULT",
+              call(B_getsockname, {uint64_t(fd), G(kPeer), kRo}).err == darwin::EFAULT_);
+
+        // 4. setsockopt / getsockopt paths (SO_RCVTIMEO, SO_REUSEADDR, SO_NOSIGPIPE, SO_NECP_CLIENTUUID, IP_MULTICAST_TTL, MCAST_JOIN_GROUP).
+        check("setsockopt SO_RCVTIMEO PROT_NONE returns EFAULT",
+              call(B_setsockopt, {uint64_t(fd), 0xffff, 0x1006, kNoAcc, 16}).err == darwin::EFAULT_);
+        check("getsockopt SO_RCVTIMEO PROT_READ len returns EFAULT",
+              call(B_getsockopt, {uint64_t(fd), 0xffff, 0x1006, G(kData), kRo + 192}).err == darwin::EFAULT_);
+        check("getsockopt SO_RCVTIMEO PROT_READ val returns EFAULT",
+              call(B_getsockopt, {uint64_t(fd), 0xffff, 0x1006, kRo, G(kLen)}).err == darwin::EFAULT_);
+        check("setsockopt SO_REUSEADDR PROT_NONE returns EFAULT",
+              call(B_setsockopt, {uint64_t(fd), 0xffff, 0x0004, kNoAcc, 4}).err == darwin::EFAULT_);
+        check("getsockopt SO_REUSEADDR PROT_READ len returns EFAULT",
+              call(B_getsockopt, {uint64_t(fd), 0xffff, 0x0004, G(kData), kRo}).err == darwin::EFAULT_);
+        *P<uint32_t>(kLen) = 4;
+        check("getsockopt SO_REUSEADDR PROT_READ val returns EFAULT",
+              call(B_getsockopt, {uint64_t(fd), 0xffff, 0x0004, kRo, G(kLen)}).err == darwin::EFAULT_);
+        *P<uint32_t>(kLen) = 16;
+        check("getsockopt SO_NOSIGPIPE PROT_READ val returns EFAULT",
+              call(B_getsockopt, {uint64_t(fd), 0xffff, 0x1022, kRo, G(kLen)}).err == darwin::EFAULT_);
+        check("setsockopt SO_NECP_CLIENTUUID PROT_NONE returns EFAULT",
+              call(B_setsockopt, {uint64_t(fd), 0xffff, 0x1111, kNoAcc, 16}).err == darwin::EFAULT_);
+        *P<uint32_t>(kLen) = 16;
+        check("getsockopt SO_NECP_CLIENTUUID PROT_READ val returns EFAULT",
+              call(B_getsockopt, {uint64_t(fd), 0xffff, 0x1111, kRo, G(kLen)}).err == darwin::EFAULT_);
+        check("setsockopt IP_MULTICAST_TTL PROT_NONE returns EFAULT",
+              call(B_setsockopt, {uint64_t(fd), IPPROTO_IP, 10, kNoAcc, 1}).err == darwin::EFAULT_);
+        check("setsockopt MCAST_JOIN_GROUP PROT_NONE returns EFAULT",
+              call(B_setsockopt, {uint64_t(fd), IPPROTO_IP, 80, kNoAcc, 132}).err == darwin::EFAULT_);
+
+        // 5. sendmsg / recvmsg with PROT_NONE Header / iov / control.
+        check("sendmsg PROT_NONE header returns EFAULT",
+              call(B_sendmsg, {uint64_t(fd), kNoAcc, 0}).err == darwin::EFAULT_);
+        check("recvmsg PROT_NONE header returns EFAULT",
+              call(B_recvmsg, {uint64_t(fd), kNoAcc, 0}).err == darwin::EFAULT_);
+        MsgHeader bad_iov{};
+        bad_iov.iov = reinterpret_cast<iovec*>(noacc);
+        bad_iov.count = 1;
+        memcpy(gmem + kData, &bad_iov, sizeof bad_iov);
+        check("sendmsg PROT_NONE iov returns EFAULT",
+              call(B_sendmsg, {uint64_t(fd), G(kData), 0}).err == darwin::EFAULT_);
+        MsgHeader bad_ctl{};
+        bad_ctl.control = kNoAcc;
+        bad_ctl.control_len = 16;
+        memcpy(gmem + kData, &bad_ctl, sizeof bad_ctl);
+        check("sendmsg PROT_NONE control returns EFAULT",
+              call(B_sendmsg, {uint64_t(fd), G(kData), 0}).err == darwin::EFAULT_);
+
+        // 6. recvmsg with PROT_READ header / name on a real loopback UDP socket (peer address populated).
+        auto u_rx_s = call(B_socket, {2, SOCK_DGRAM, 0});
+        auto u_tx_s = call(B_socket, {2, SOCK_DGRAM, 0});
+        if (!u_rx_s.err && !u_tx_s.err) {
+          int urx = static_cast<int>(u_rx_s.v0);
+          int utx = static_cast<int>(u_tx_s.v0);
+          darwin_in(kAddr, 0, htonl(INADDR_LOOPBACK));
+          if (!call(B_bind, {uint64_t(urx), G(kAddr), 16}).err) {
+            *P<uint32_t>(kLen) = 16;
+            if (!call(B_getsockname, {uint64_t(urx), G(kPeer), G(kLen)}).err) {
+              uint16_t uport = 0;
+              memcpy(&uport, gmem + kPeer + 2, 2);
+              sockaddr_in dst_in{};
+              dst_in.sin_family = AF_INET;
+              dst_in.sin_port = uport;
+              dst_in.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+              const char msg_byte = 'x';
+              (void)sendto(utx, &msg_byte, 1, 0, reinterpret_cast<sockaddr*>(&dst_in), sizeof dst_in);
+              check("recvmsg PROT_READ header returns EFAULT",
+                    call(B_recvmsg, {uint64_t(urx), kRo + 64, MSG_DONTWAIT}).err == darwin::EFAULT_);
+              (void)sendto(utx, &msg_byte, 1, 0, reinterpret_cast<sockaddr*>(&dst_in), sizeof dst_in);
+              iovec wi{gmem + kData + 256, 16};
+              memcpy(gmem + kData + 128, &wi, sizeof wi);
+              MsgHeader ro_name_hdr{};
+              ro_name_hdr.name = kRo + 16;
+              ro_name_hdr.name_len = 16;
+              ro_name_hdr.iov = reinterpret_cast<iovec*>(gmem + kData + 128);
+              ro_name_hdr.count = 1;
+              memcpy(gmem + kData, &ro_name_hdr, sizeof ro_name_hdr);
+              check("recvmsg PROT_READ msg_name returns EFAULT",
+                    call(B_recvmsg, {uint64_t(urx), G(kData), MSG_DONTWAIT}).err == darwin::EFAULT_);
+            }
+          }
+          trap::net_fd_closed(utx);
+          trap::net_fd_closed(urx);
+          close(utx);
+          close(urx);
+        }
+
+        trap::net_fd_closed(fd);
+        close(fd);
+      }
+
+      // 7. accept with PROT_READ peer dst returns EFAULT and closes accepted fd.
+      auto s_srv = call(B_socket, {2, SOCK_STREAM, 0});
+      auto s_cli = call(B_socket, {2, SOCK_STREAM, 0});
+      if (!s_srv.err && !s_cli.err) {
+        int srv = static_cast<int>(s_srv.v0);
+        int cli = static_cast<int>(s_cli.v0);
+        darwin_in(kAddr, 0, htonl(INADDR_LOOPBACK));
+        if (!call(B_bind, {uint64_t(srv), G(kAddr), 16}).err &&
+            !call(B_listen, {uint64_t(srv), 4}).err) {
+          *P<uint32_t>(kLen) = 16;
+          if (!call(B_getsockname, {uint64_t(srv), G(kPeer), G(kLen)}).err) {
+            uint16_t port = 0;
+            memcpy(&port, gmem + kPeer + 2, 2);
+            darwin_in(kAddr, port, htonl(INADDR_LOOPBACK));
+            // connectx with PROT_READ bytes_sent returns EFAULT.
+            Endpoints cep{};
+            cep.dst = G(kAddr);
+            cep.dst_len = 16;
+            memcpy(gmem + kData, &cep, sizeof cep);
+            check("connectx PROT_READ bytes_sent returns EFAULT",
+                  call(B_connectx, {uint64_t(cli), G(kData), 0, 0, 0, 0, kRo, 0}).err == darwin::EFAULT_);
+            const int fds_before_acc = count_open_fds();
+            *P<uint32_t>(kLen) = 16;
+            check("accept PROT_READ peer returns EFAULT",
+                  call(B_accept, {uint64_t(srv), kRo + 16, G(kLen)}).err == darwin::EFAULT_);
+            check("accept EFAULT closes accepted fd", count_open_fds() == fds_before_acc);
+          }
+        }
+        trap::net_fd_closed(cli);
+        trap::net_fd_closed(srv);
+        close(cli);
+        close(srv);
+      }
+
+      // 8. NECP client action: PROT_NONE / PROT_READ id and buf return EFAULT without leaking state.
+      auto necp = call(B_necp_open, {});
+      if (!necp.err) {
+        int nfd = static_cast<int>(necp.v0);
+        check("necp COPY_INTERFACE PROT_NONE id returns EFAULT",
+              call(B_necp_client_action, {uint64_t(nfd), 9, kNoAcc, 4, G(2048), 48}).err == darwin::EFAULT_);
+        check("necp COPY_INTERFACE PROT_READ buf returns EFAULT",
+              call(B_necp_client_action, {uint64_t(nfd), 9, kRo + 256, 4, kRo, 48}).err == darwin::EFAULT_);
+        memset(gmem + kData, 0, 16);
+        check("necp ADD PROT_READ id_out returns EFAULT",
+              call(B_necp_client_action, {uint64_t(nfd), 1, kRo, 16, G(kData), 9}).err == darwin::EFAULT_);
+        // No leaked client from failed ADD: wildcard COPY_RESULT must return ENOENT.
+        check("necp ADD EFAULT does not commit client",
+              call(B_necp_client_action, {uint64_t(nfd), 4, 0, 0, G(2048), 256}).err == darwin::ENOENT_);
+        // Real ADD succeeds, then COPY_RESULT to PROT_READ fails without consuming unread result.
+        if (!call(B_necp_client_action, {uint64_t(nfd), 1, G(kAddr), 16, G(kData), 9}).err) {
+          check("necp COPY_RESULT PROT_READ buf returns EFAULT",
+                call(B_necp_client_action, {uint64_t(nfd), 4, G(kAddr), 16, kRo, 256}).err == darwin::EFAULT_);
+          auto ok_res = call(B_necp_client_action, {uint64_t(nfd), 16, G(kAddr), 16, G(2048), 256});
+          check("necp COPY_RESULT EFAULT preserves unread result", !ok_res.err && ok_res.v0 > 0);
+        }
+        trap::net_fd_closed(nfd);
+        close(nfd);
+      }
+
+      munmap(noacc, 2 * pg);
     }
   }
 

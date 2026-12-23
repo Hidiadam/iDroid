@@ -55,11 +55,35 @@ final class BootStats {
     // values take. The input-device options (--keyboard, --mouse, --gamepad) take six values.
     static int optionWidth(String arg) {
         if ("--keyboard".equals(arg) || "--mouse".equals(arg) || "--gamepad".equals(arg)) return 7;
-        if ("--direct-lookup".equals(arg)) return 1;
+        if ("--direct-lookup".equals(arg) || "--carplay-bluetooth".equals(arg) || "--carplay".equals(arg)) return 1;
         return "--no-qos-nice".equals(arg) || "--sileo".equals(arg)
                 || "--tweaks".equals(arg) || decoderFlag(arg) || "--pacga-trap".equals(arg)
                 || "--home-cores".equals(arg) || "--adaptive-phase".equals(arg)
                 || "--no-frame-pace".equals(arg) ? 1 : 2;
+    }
+
+    // Only an explicit boot option can start the RFCOMM listener. An
+    // option's value and the guest program's arguments are opaque.
+    static boolean takeCarPlayBluetooth(java.util.List<String> args) {
+        return takeFlag(args, "--carplay-bluetooth");
+    }
+
+    static boolean takeCarPlay(java.util.List<String> args) {
+        return takeFlag(args, "--carplay");
+    }
+
+    private static boolean takeFlag(java.util.List<String> args, String flag) {
+        boolean enabled = false;
+        int i = 0;
+        while (i < args.size()) {
+            String option = args.get(i);
+            if (!option.startsWith("-") || "--".equals(option)) return false;
+            if (flag.equals(option)) {
+                args.remove(i);
+                enabled = true;
+            } else i += optionWidth(option);
+        }
+        return enabled && i == args.size();
     }
 
     /** Keep developer arguments intact while excluding iPhone-only flags on other guests. */

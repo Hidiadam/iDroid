@@ -16,6 +16,10 @@ bad() { printf 'FAIL %s\n' "$1"; fail=1; }
 cat >"$tmp/sample.log" <<'SAMPLE'
 ikernel: guest fault (/x/Foo pid 12): signal 11 code 1 pc 0x1234 lr 0x1000 sp 0x2000 fault 0x0
 ikernel: guest fault (/x/NullJump pid 13): signal 11 code 1 pc 0 lr 0x1000 sp 0x2000 fault 0
+ikernel: host fault signal 11 pc 0 lr 0 addr 0x1234 (/x/MobileSafari)
+ikernel: host fault signal 11 pc 0 lr 0x42 addr 0 (/x/MobileSafari)
+ikernel: host fault signal 7 pc 0x123 lr 0 addr 0 (/x/App With Spaces)
+  helper's message: ikernel: host fault signal 11 pc 0 lr 0 addr 0 (/x/MobileSafari)
   libsystem_c.dylib's message: abort() called
   libsystem_c.dylib's message: helper ended without notice: host signal 9
   libsystem_c.dylib's message: ikernel: pid 54 (/usr/libexec/helper, host 122) ended by pid 31 (gone): signal 9
@@ -58,6 +62,10 @@ if "$TRIAGE" "$tmp/sample.log" >"$tmp/sample.out" 2>&1; then
 else
   bad "sample log: should exit 0"
 fi
+[ "$(section_lines 'host faults (program, signal, pc)' "$tmp/sample.out")" = 2 ] &&
+  grep -Eq '^ *2 /x/MobileSafari  signal 11  pc 0$' "$tmp/sample.out" &&
+  grep -Eq '^ *1 /x/App With Spaces  signal 7  pc 0x123$' "$tmp/sample.out" &&
+  ok "host faults grouped separately by program, signal and pc" || bad "host fault groups"
 # Line endings must not change counts, descriptions or grouping.
 for format in crlf mixed; do
   awk -v format="$format" '{ printf "%s%s\n", $0, (format == "crlf" || NR % 2 ? "\r" : "") }' \

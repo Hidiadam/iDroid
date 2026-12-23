@@ -246,6 +246,8 @@
   defs.style.cssText = "position:absolute;width:0;height:0;overflow:hidden;pointer-events:none";
   defs.innerHTML = "<defs>" + DEFS + "</defs>";
   document.body.appendChild(defs);
+  // The other systems' small demos (demos.js) are drawn with the same icons, wallpapers and words.
+  window.idroidArt = { art: ART, glyph: ic, walls: WALLS, tiles: TILES, clock: clockFace, strings: STR };
   var lenses = {};
   // A displacement map for a rounded rectangle w x h with corner radius r: near the rim each
   // pixel samples from further inside, along the rim's normal, so the backdrop bends inward.

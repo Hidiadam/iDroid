@@ -1,0 +1,7 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="panel_brightness">Kecerahan iDroid</string>
+    <string name="panel_brightness_follow">Ikut kecerahan sistem</string>
+    <string name="panel_guest">Guna kecerahan tetamu</string>
+    <string name="panel_guest_detail">Gunakan peluncur Control Center dan bukannya tetapan di atas semasa tetamu sedang berjalan. Hanya menjejaskan tetingkap ini.</string>
+</resources>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="panel_brightness">iDroid ब्राइटनेस</string>
+    <string name="panel_brightness_follow">सिस्टम ब्राइटनेस का पालन करें</string>
+    <string name="panel_guest">गेस्ट ब्राइटनेस का उपयोग करें</string>
+    <string name="panel_guest_detail">गेस्ट के चलते समय ऊपर की सेटिंग्स के बजाय Control Center स्लाइडर का उपयोग करें। केवल इस विंडो को प्रभावित करता है।</string>
+</resources>

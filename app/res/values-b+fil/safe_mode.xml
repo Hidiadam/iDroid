@@ -1,0 +1,7 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="safe_start">Magsimula sa safe mode</string>
+    <string name="safe_detail">I-save muna ang iyong ginagawa. Gumagamit ang boot na ito ng CPU rendering, nilalaktawan ang pag-set up ng camera at binabalewala ang mga custom na kernel argument at startup command. Gagamitin sa susunod na restart ang iyong normal na mga setting.</string>
+    <string name="safe_failed">Hindi masimulan ang safe mode.</string>
+    <string name="safe_setup">Tapusin muna ang pag-set up ng iDroid bago magsimula sa safe mode.</string>
+</resources>

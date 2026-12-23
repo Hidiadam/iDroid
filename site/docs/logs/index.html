@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<!--#head-->
+<title><span class="en">Share iDroid logs and report a problem</span><span class="zh">导出 iDroid 日志并反馈问题</span></title>
+<meta name="description" content="How to share iDroid's logs from an Android phone, what they contain, and how to report a problem so it can be fixed." data-zh-content="如何在安卓手机上导出 iDroid 日志，日志里有什么，以及怎样反馈问题才便于修复。">
+</head>
+<body>
+<!--#nav-->
+<main class="page docs">
+  <div class="wrap">
+<!--#docs-->
+  <article>
+    <!--#crumbs-->
+    <h1><span class="en">Share logs and report a problem</span><span class="zh">导出日志与反馈</span></h1>
+    <p class="lede"><span class="en">The logs show what happened inside iOS. A bug report without them is closed until they are added.</span><span class="zh">日志记录了 iOS 内部发生的事情。没有附日志的问题反馈会先被关闭，补上后再重新打开。</span></p>
+
+    <div class="callout">
+      <p><span class="en"><b>Do it right after the problem, before you open iDroid again.</b> Each start overwrites the log, and only a short end of the previous one is kept.</span><span class="zh"><b>请在出问题后立刻导出，不要先重新打开 iDroid。</b>每次启动都会覆盖日志，上一次的只保留末尾一小段。</span></p>
+    </div>
+    <h2><span class="en">Share the logs</span><span class="zh">导出日志</span></h2>
+    <ol class="steps-list">
+      <li><span class="en">Go to Android's home screen and long-press the iDroid icon.</span><span class="zh">回到 Android 桌面，长按 iDroid 图标。</span></li>
+      <li><span class="en">Choose <b>Settings</b>, then <b>Feedback and diagnostics</b>. This does not start iOS.</span><span class="zh">选择<b>设置</b>，再进入<b>反馈与诊断</b>。这样不会启动 iOS。</span></li>
+      <li><span class="en">Tap <b>Share logs</b> and wait for the ZIP file to be made.</span><span class="zh">点击<b>分享日志</b>，等待生成 ZIP 文件。</span></li>
+      <li><span class="en">Choose where it goes. To keep it on the phone, pick a file manager or a cloud drive in the share menu.</span><span class="zh">选择分享目标。想保存在手机上，可以在分享菜单里选择文件管理器或网盘。</span></li>
+    </ol>
+    <p class="shot"><img class="en" src="/docs/img/support-en.webp" width="720" height="533" loading="lazy" alt="Share logs, on the Feedback and diagnostics page"><img class="zh" src="/docs/img/support-zh.webp" width="720" height="553" loading="lazy" alt="“反馈与诊断”页中的“分享日志”"></p>
+    <p><span class="en">The file is named <code>idroid-logs-….zip</code>. If a site refuses ZIP files, use <b>Logs as text</b> on the same page.</span><span class="zh">文件名为 <code>idroid-logs-….zip</code>。如果网站不接受 ZIP 文件，可以使用同一页的<b>文本日志</b>。</span></p>
+    <h2 id="contents"><span class="en">What is in the file</span><span class="zh">日志里有什么</span></h2>
+    <ul>
+      <li><span class="en">Your phone's model, Android version, GPU driver and temperature state</span><span class="zh">手机型号、Android 版本、GPU 驱动和温控状态</span></li>
+      <li><span class="en">The logs of iOS, of the GPU and of the setup</span><span class="zh">iOS、GPU 和安装过程的日志</span></li>
+      <li><span class="en">iDroid's own Android log and iOS's crash reports</span><span class="zh">iDroid 自身的 Android 日志和 iOS 的崩溃报告</span></li>
+      <li><span class="en">A list of files in iDroid's folder</span><span class="zh">iDroid 目录下的文件列表</span></li>
+    </ul>
+    <p><span class="en">It may contain file names, app names and other personal details. Reports on GitHub are public, so open the ZIP and check it first. Nothing is sent until you choose where to share it.</span><span class="zh">其中可能包含文件名、App 名称和其他个人信息。GitHub 上的反馈是公开的，请先打开 ZIP 检查。在你选择分享目标之前，不会发送任何内容。</span></p>
+    <h2 id="report"><span class="en">Report the problem</span><span class="zh">反馈问题</span></h2>
+    <ol class="steps-list">
+      <li><span class="en">Read the <a href="https://github.com/tiann/iDroid/blob/main/KNOWN-ISSUES.md">known issues</a> and <a href="https://github.com/tiann/iDroid/issues?q=is%3Aissue">search the reports</a>, closed ones too. If yours is there, add your logs to it.</span><span class="zh">先看<a href="https://github.com/tiann/iDroid/blob/main/KNOWN-ISSUES.md">已知问题</a>，并<a href="https://github.com/tiann/iDroid/issues?q=is%3Aissue">搜索已有反馈</a>，包括已关闭的。如果已经有相同的问题，把日志附到那里。</span></li>
+      <li><span class="en">Otherwise <a href="https://github.com/tiann/iDroid/issues/new/choose">open a bug report</a> and attach the ZIP file.</span><span class="zh">没有的话，<a href="https://github.com/tiann/iDroid/issues/new/choose">提交问题反馈</a>并附上 ZIP 文件。</span></li>
+      <li><span class="en">Say what you did, what you saw and what you expected. Add a screenshot or a recording if you can.</span><span class="zh">写清楚你做了什么、看到了什么、期望的结果是什么。最好附上截图或录屏。</span></li>
+    </ol>
+    <h3><span class="en">An example</span><span class="zh">示例</span></h3>
+    <pre class="en"><code>iDroid 0.11.0, Pixel 9a, Android 16
+What I did: opened Camera and switched to the front lens.
+What happened: the picture froze; the Home gesture still worked.
+How often: every time, also after restarting iOS.</code></pre>
+    <pre class="zh"><code>iDroid 0.11.0，Pixel 9a，Android 16
+操作：打开相机，切换到前置镜头。
+现象：画面卡住，但仍可以回到主屏幕。
+频率：每次都会出现，重启 iOS 后也一样。</code></pre>
+    <h2><span class="en">Questions and ideas</span><span class="zh">提问和建议</span></h2>
+    <p><span class="en">Questions, ideas and requests for a device go to <a href="https://github.com/tiann/iDroid/discussions">Discussions</a>, not to bug reports. Report a security problem <a href="https://github.com/tiann/iDroid/security/advisories/new">privately</a>.</span><span class="zh">提问、建议和设备支持请求请发到<a href="https://github.com/tiann/iDroid/discussions">讨论区</a>，不要提交为问题反馈。安全漏洞请<a href="https://github.com/tiann/iDroid/security/advisories/new">私密报告</a>。</span></p>
+  </article>
+  </div>
+</main>
+<!--#footer-->
+</body>
+</html>

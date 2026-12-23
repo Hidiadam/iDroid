@@ -36,7 +36,8 @@ static_assert(sizeof(GuestState) == 68 * 4, "ARM_THREAD_STATE64_COUNT words");
 
 // Publishes a guest thread's port before returning, or returns a host pthread error.
 // `suspended`: the thread waits for thread_resume before it runs guest code (PTHREAD_START_SUSPENDED).
-int spawn(const GuestRegs& r, uint32_t thread_port, bool suspended = false, uint32_t initial_qos = 0);
+int spawn(const GuestRegs& r, uint32_t thread_port, bool suspended = false,
+          uint32_t initial_policy_state = 0);
 // thread_create_running: a thread of no pthread, starting at the state given (TSD base 0, as
 // XNU leaves TPIDRRO_EL0 of a thread it makes). Same contract as spawn.
 int spawn_state(const GuestState& st, uint32_t thread_port);
@@ -52,12 +53,12 @@ void kill_others();
 // The replacement image has provided its worker entry points.
 void registered();
 
-// iOS QoS and real-time policy mapped to host niceness (--no-qos-nice: off): RT -6,
-// user-interactive -4, user-initiated -2, default 0, utility +2, background/maintenance/+BG +6.
-// Host display, touch, and audio threads stay strictly ahead at -8.
+// iOS QoS, fixed/precedence, and real-time policy mapped to host niceness (--no-qos-nice: off):
+// RT -6, high priority (48..63) -5, user-interactive -4, user-initiated -2, default 0,
+// utility +2, background/maintenance/+BG +6. Host display, touch, and audio stay strictly ahead at -8.
 extern bool g_qos_nice;
 void qos_nice_init();
-void qos_nice_reset_self();
+void qos_nice_reset_self(uint32_t initial_qos = 0);
 void qos_nice_apply(uint32_t qos);
 void qos_nice_background(bool background);
 void qos_nice_set_self(qos_nice::SetSelfAction act);

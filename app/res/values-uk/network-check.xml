@@ -1,0 +1,30 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="net_lan">Локальна мережа</string>
+    <string name="net_lan_on">Дозволено · Керуйте доступом у налаштуваннях Android</string>
+    <string name="net_lan_off">Дозволити гостьовим застосункам підключатися до пристроїв у вашій локальній мережі</string>
+    <string name="net_check">Діагностика мережі</string>
+    <string name="net_check_detail">Перевірка підключення Android, DNS і HTTPS у гостьовій системі</string>
+    <string name="net_host">Android · %s</string>
+    <string name="net_validated">Інтернет підтверджено</string>
+    <string name="net_unverified">Інтернет не підтверджено</string>
+    <string name="net_unknown">Стан невідомий</string>
+    <string name="net_offline">Немає активної мережі</string>
+    <string name="net_consent">Гостьову мережу ще не перевірено. Виконати перевірку всередині %1$s? Вона перевірить інтерфейс, розв’яже example.com і надішле HTTPS HEAD-запит на https://example.com/ без файлів cookie, облікових даних чи файлів. Сайт побачить вашу публічну IP-адресу.</string>
+    <string name="net_run">Запустити перевірку</string>
+    <string name="net_not_running">Гостьову систему не перевірено. Запустіть вибрану систему та повторіть спробу.</string>
+    <string name="net_unavailable">Немає результату від гостьової системи. Переконайтеся, що в ній працює актуальна версія помічника iDroid.</string>
+    <string name="net_in_progress">Перевірка %s…</string>
+    <string name="net_busy">Попередня перевірка ще триває в %s. Спробуйте пізніше.</string>
+    <string name="net_previous">Попередня перевірка\n\n%s</string>
+    <string name="net_report">%1$s · example.com\nІнтерфейс (en0 IPv4) · %2$s\nDNS · %3$s\nHTTPS · %4$s</string>
+    <string name="net_ok">Успішно</string>
+    <string name="net_failed">Помилка</string>
+    <string name="net_timeout">Час очікування вичерпано</string>
+    <string name="net_skipped">Не перевірено</string>
+    <string name="net_http">Підключено, сервер повернув статус, відмінний від 2xx</string>
+    <string name="net_tls">Помилка TLS або сертифіката</string>
+    <string name="net_context">VPN · %1$s\nПриватний DNS · %2$s</string>
+    <string name="net_enabled">Увімкнено</string>
+    <string name="net_disabled">Вимкнено</string>
+</resources>

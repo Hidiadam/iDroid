@@ -1,0 +1,7 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="panel_brightness">Luminozitate iDroid</string>
+    <string name="panel_brightness_follow">Urmează luminozitatea sistemului</string>
+    <string name="panel_guest">Folosește luminozitatea sistemului oaspete</string>
+    <string name="panel_guest_detail">Folosește glisorul din Control Center în locul setărilor de mai sus cât timp sistemul oaspete rulează. Afectează doar această fereastră.</string>
+</resources>

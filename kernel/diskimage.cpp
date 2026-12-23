@@ -26,6 +26,7 @@
 #include <vector>
 
 #include "darwin.h"
+#include "iokit.h"
 #include "log.h"
 #include "path.h"
 #include "proc.h"
@@ -260,7 +261,11 @@ int unpack(const char* image, const char* dest, std::string* name, uint64_t* siz
   close(pfd[0]);
   if (!ended) {
     int st;
-    if (waitpid(pid, &st, 0) == pid) status = st;
+    pid_t w;
+    do {
+      w = waitpid(pid, &st, 0);
+    } while (w < 0 && errno == EINTR);
+    if (w == pid) status = st;
   }
   // Its records, a line each: "capacity TOTAL FREE", "volume NAME" (the rest of the line).
   bool named = false;
@@ -589,8 +594,12 @@ const char* g_fwprep = nullptr;
   // A name of this process's taken by an eject an earlier process of this pid left (killed
   // before it deleted its folder): the next one.
   for (int tries = 0; tries < 64; ++tries) {
-    snprintf(slash + 1, room, "%s%d-%u", kDetachPrefix, static_cast<int>(getpid()),
-             detaches.fetch_add(1, std::memory_order_relaxed));
+    int n = snprintf(slash + 1, room, "%s%d-%u", kDetachPrefix, static_cast<int>(getpid()),
+                     detaches.fetch_add(1, std::memory_order_relaxed));
+    if (n < 0 || static_cast<size_t>(n) >= room) {
+      e = ENAMETOOLONG;
+      break;
+    }
     e = rename(host, gone) == 0 ? 0 : errno;
     if (e != EEXIST && e != ENOTEMPTY && e != ENOTDIR) break;
   }
@@ -673,8 +682,31 @@ std::string info(bool plist) {
   return out;
 }
 
+// diskarbitrationd's probes of the internal disk's APFS volumes, which no tool here can read
+// (there is no /dev/rdisk): "apfs.util -p disk0s1s1 removable readonly" (the volume's name,
+// FSUR_RECOGNIZED), "apfs.util -k disk0s1s1" (its UUID, FSUR_IO_SUCCESS) and "fsck_apfs -q
+// /dev/rdisk0s1s1" (clean). The verb is the option; the target, the BSD name.
+const char* apfs_probe(const char* exe, const char* const* argv) {
+  const char* base = strrchr(exe, '/');
+  base = base ? base + 1 : exe;
+  bool util = strcmp(base, "apfs.util") == 0, fsck = strcmp(base, "fsck_apfs") == 0;
+  if (!(util || fsck) || !argv[0] || !argv[1] || !argv[2]) return nullptr;
+  if (util ? strcmp(argv[1], "-p") && strcmp(argv[1], "-k") : strcmp(argv[1], "-q") || argv[3]) return nullptr;
+  const char* dev = argv[2];
+  if (!strncmp(dev, "/dev/", 5)) dev += 5;
+  if (!strncmp(dev, "rdisk", 5)) ++dev;
+  return iokit::apfs_volume(dev, nullptr, nullptr) ? dev : nullptr;
+}
+
 [[gnu::noinline]] bool plan_exec(const char* exe, const char* const* argv, ExecRequest& request) {
-  if (!d::g_macos_ssv || strcmp(exe, "/usr/bin/hdiutil") != 0) return false;
+  if (!d::g_macos_ssv) return false;
+  if (const char* dev = apfs_probe(exe, argv)) {
+    request = {};
+    request.verb = argv[1];
+    request.target = dev;
+    return true;
+  }
+  if (strcmp(exe, "/usr/bin/hdiutil") != 0) return false;
   if (!argv[0] || !argv[1]) return false;
   std::string verb = argv[1];
   bool attaching = verb == "attach" || verb == "mount";
@@ -719,6 +751,13 @@ std::string info(bool plist) {
 [[gnu::noinline]] char** run_exec(const ExecRequest& request) {
   auto [verb, target, mount_point, mount_root, attaching, plist, quiet, browse, force] = request;
   if (strcmp(verb, "info") == 0) return answer(info(plist), "", 0, nullptr);
+  if (verb[0] == '-') {  // apfs_probe
+    std::string name, uuid;
+    iokit::apfs_volume(target, &name, &uuid);
+    if (strcmp(verb, "-p") == 0) return answer(name, "", 255, nullptr);  // FSUR_RECOGNIZED (-1)
+    if (strcmp(verb, "-k") == 0) return answer(uuid, "", 253, nullptr);  // FSUR_IO_SUCCESS (-3)
+    return answer("", "", 0, nullptr);
+  }
   std::string out, err;
   int code = 0;
   const char* notice = nullptr;
@@ -765,10 +804,12 @@ std::string info(bool plist) {
     // By device (/dev/disk4, disk4s1: what attach printed) or by mount point.
     int dn = -1;
     if (sscanf(target, "/dev/disk%d", &dn) == 1 || sscanf(target, "disk%d", &dn) == 1) {
-      std::vector<trap::AttachedVolume> vols(kMaxListed);
-      int count = trap::list_volumes(vols.data(), kMaxListed);
-      for (int i = 0; i < count; ++i)
-        if (4 + (vols[i].fsid - 0x1000010) == dn) snprintf(canonical, sizeof canonical, "%s", vols[i].on);
+      if (dn >= 0) {
+        std::vector<trap::AttachedVolume> vols(kMaxListed);
+        int count = trap::list_volumes(vols.data(), kMaxListed);
+        for (int i = 0; i < count; ++i)
+          if (4 + (vols[i].fsid - 0x1000010) == dn) snprintf(canonical, sizeof canonical, "%s", vols[i].on);
+      }
     } else if (path::resolve(target, false, host, canonical) != 0) {
       canonical[0] = 0;
     }
@@ -794,7 +835,8 @@ std::string info(bool plist) {
   // A sparse bundle is a folder: its open, or that of a file in it, is the bundle's.
   char bundle[path::kMax];
   if (const char* b = strstr(host_path, ".sparsebundle"); b && (b[13] == 0 || b[13] == '/')) {
-    snprintf(bundle, sizeof bundle, "%.*s", static_cast<int>(b + 13 - host_path), host_path);
+    int blen = snprintf(bundle, sizeof bundle, "%.*s", static_cast<int>(b + 13 - host_path), host_path);
+    if (blen < 0 || static_cast<size_t>(blen) >= sizeof bundle) return;
     host_path = bundle;
   }
   if (!image_name(host_path)) return;

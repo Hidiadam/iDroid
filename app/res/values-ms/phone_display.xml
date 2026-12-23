@@ -1,0 +1,24 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="phone_display">Paparan</string>
+    <string name="display_next_boot">Berkuat kuasa pada but iPhone seterusnya.</string>
+    <string name="phone_zoom">Saiz antara muka</string>
+    <string name="phone_quality">Kualiti pemaparan</string>
+    <string name="phone_quality_no_clock">tiada jam pada bar status</string>
+    <string name="phone_pixel_perfect">Paparan tepat piksel</string>
+    <string name="phone_pixel_perfect_detail">Menengahkan paparan iPhone pada 1:1 dengan jalur hitam apabila muat. Mengecilkannya agar muat pada tetingkap yang lebih kecil.</string>
+    <string name="phone_points">Lebar %1$d pt · lebih sedikit titik membesarkan antara muka</string>
+    <string name="phone_points_native">Lebar %1$d pt · sepadan dengan resolusi skrin ini pada 3×</string>
+    <string name="phone_points_auto">Auto · %1$d pt (%2$s pada %3$d×, muat skrin)</string>
+    <string name="phone_points_auto_native">Auto · %1$d pt (%2$s pada %3$d×, asli 1:1)</string>
+    <string name="phone_points_auto_min">Auto · %1$d pt (%2$s pada %3$d×, lebar terkecil)</string>
+    <string name="phone_points_auto_fallback">Auto · %1$d pt (%2$s pada %3$d×)</string>
+    <string name="phone_points_auto_cpu">Auto · jika menggunakan CPU, %1$d pt (%2$s pada 2×)</string>
+    <string name="phone_next_boot">Disimpan. Henti paksa iDroid dalam tetapan aplikasi Android dan buka semula untuk digunakan. Lalai ialah 390 pt pada 3×.</string>
+    <string name="phone_quality_auto">Auto · 2× dengan Penjimat Bateri Android semasa but, sebaliknya 3×</string>
+    <string name="settings_dynamic_island">Dynamic Island</string>
+    <string name="settings_dynamic_island_off">Mati</string>
+    <string name="settings_dynamic_island_activities">Dengan Live Activities</string>
+    <string name="settings_dynamic_island_always">Sentiasa</string>
+    <string name="settings_dynamic_island_detail">iOS memaparkan Dynamic Island sendiri di tempat takuk iPhone 14, bersaiz mengikut antara muka. Dengan Live Activities, island hanya muncul semasa satu aktiviti berjalan; Sentiasa turut memaparkan bentuk pilnya semasa melahu, seperti pada iPhone. Berkuat kuasa pada but iPhone seterusnya.</string>
+</resources>

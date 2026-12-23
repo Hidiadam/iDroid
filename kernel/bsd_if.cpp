@@ -204,11 +204,33 @@ void interface_stats(uint8_t* data, bool wide, bool loopback) {
 Sys net_rt_iflist(int af, int op, int idx_filter, uint64_t oldp, uint64_t oldlenp) {
   if (!oldlenp) return oldp ? Sys::fail(d::EFAULT_) : Sys::ok();
   const NetIfInfo info = net_if_info();
+  const auto link = wifi::carplay_link();
   const uint8_t* en0_mac = device_id::mac_wifi();
   const std::vector<In6Addr> en0_v6 = (af == 0 || af == 30) ? en0_ipv6() : std::vector<In6Addr>{};
 
   std::vector<uint8_t> out;
   out.reserve(512);
+  auto append_ipv4_addr = [&](uint16_t index, uint32_t ip_be, uint32_t mask_be, bool has_brd) {
+    // RTM_NEWADDR: ifa_msghdr then its sockaddrs in RTA bit order.
+    // configd reads the destination on loopback as well as the broadcast
+    // address on Ethernet. Both occupy the RTA_BRD slot in RTM_NEWADDR.
+    constexpr size_t amsg_len = 20 + 3 * 16;
+    size_t abase = out.size();
+    out.resize(abase + amsg_len, 0);
+    uint8_t* a = out.data() + abase;
+    uint16_t alen16 = static_cast<uint16_t>(amsg_len);
+    memcpy(a + 0, &alen16, 2);
+    a[2] = 5;     // RTM_VERSION
+    a[3] = 0x0c;  // RTM_NEWADDR
+    int32_t aaddrs = 0x04 | 0x20 | 0x80;  // RTA_NETMASK | RTA_IFA | RTA_BRD
+    memcpy(a + 4, &aaddrs, 4);
+    int32_t aflags = 0;
+    memcpy(a + 8, &aflags, 4);
+    memcpy(a + 12, &index, 2);
+    put_sin(a + 20, mask_be);
+    put_sin(a + 36, ip_be);
+    put_sin(a + 52, has_brd ? ip_be | ~mask_be : ip_be);
+  };
   auto append_if = [&](uint16_t index, const char* ifname, uint8_t iftype, int32_t flags,
                        uint32_t mtu, const uint8_t* mac, uint8_t mac_len, bool has_ipv4,
                        uint32_t ip_be, uint32_t mask_be, bool has_brd) {
@@ -249,26 +271,16 @@ Sys net_rt_iflist(int af, int op, int idx_filter, uint64_t oldp, uint64_t oldlen
     memcpy(sdl + 8, ifname, nlen);
     if (mac && mac_len) memcpy(sdl + 8 + nlen, mac, mac_len);
 
-    if (has_ipv4 && (af == 0 || af == 2)) {  // AF_UNSPEC or AF_INET
-      // RTM_NEWADDR: ifa_msghdr then its sockaddrs in RTA bit order.
-      // configd reads the destination on loopback as well as the broadcast
-      // address on Ethernet. Both occupy the RTA_BRD slot in RTM_NEWADDR.
-      constexpr size_t amsg_len = 20 + 3 * 16;
-      size_t abase = out.size();
-      out.resize(abase + amsg_len, 0);
-      uint8_t* a = out.data() + abase;
-      uint16_t alen16 = static_cast<uint16_t>(amsg_len);
-      memcpy(a + 0, &alen16, 2);
-      a[2] = 5;     // RTM_VERSION
-      a[3] = 0x0c;  // RTM_NEWADDR
-      int32_t aaddrs = 0x04 | 0x20 | 0x80;  // RTA_NETMASK | RTA_IFA | RTA_BRD
-      memcpy(a + 4, &aaddrs, 4);
-      int32_t aflags = 0;
-      memcpy(a + 8, &aflags, 4);
-      memcpy(a + 12, &index, 2);
-      put_sin(a + 20, mask_be);
-      put_sin(a + 36, ip_be);
-      put_sin(a + 52, has_brd ? ip_be | ~mask_be : ip_be);
+    if (af == 0 || af == 2) {  // AF_UNSPEC or AF_INET
+      // When a scoped Wireless CarPlay Wi-Fi link is active beside cellular, expose its
+      // IPv4 address on en0 first so CoreUtils SocketGetInterfaceInfo matches sockets bound
+      // to wlan0, while preserving the default route's address for cellular sockets.
+      if (index == kEn0Index && link) {
+        append_ipv4_addr(index, link.local, link.mask, link.mask != UINT32_MAX);
+        if (has_ipv4 && ip_be != link.local) append_ipv4_addr(index, ip_be, mask_be, has_brd);
+      } else if (has_ipv4) {
+        append_ipv4_addr(index, ip_be, mask_be, has_brd);
+      }
     }
     // en0's IPv6 addresses are the host interface's: guest sockets use them as their
     // source, and callers look a socket's local address up here (CoreUtils'
@@ -428,12 +440,23 @@ Sys interface_list(uint64_t arg) {
   if (!copy_in(&conf, arg, sizeof conf)) return Sys::fail(d::EFAULT_);
   if (conf.size < 0) return Sys::fail(d::EINVAL_);
   NetIfInfo en = net_if_info();
-  uint8_t entries[2][32] = {};
-  memcpy(entries[0], "lo0", 3);
-  put_sin(entries[0] + 16, htonl(0x7f000001));
-  memcpy(entries[1], "en0", 3);
-  put_sin(entries[1] + 16, en.addr);
-  int32_t len = en.addr ? 64 : 32;
+  const auto link = wifi::carplay_link();
+  uint8_t entries[3][32] = {};
+  int count = 0;
+  memcpy(entries[count], "lo0", 3);
+  put_sin(entries[count] + 16, htonl(0x7f000001));
+  count++;
+  if (link) {
+    memcpy(entries[count], "en0", 3);
+    put_sin(entries[count] + 16, link.local);
+    count++;
+  }
+  if (en.addr && en.addr != link.local) {
+    memcpy(entries[count], "en0", 3);
+    put_sin(entries[count] + 16, en.addr);
+    count++;
+  }
+  int32_t len = count * 32;
   if (conf.buf) {
     len = std::min(len, conf.size / 32 * 32);
     if (len && !copy_out(conf.buf, entries, len)) return Sys::fail(d::EFAULT_);
@@ -574,6 +597,10 @@ bool net_ioctl(int fd, uint32_t cmd, uint64_t arg, Sys* out) {
     case 0xc0206923u:  // SIOCGIFBRDADDR
     case 0xc0206925u: {  // SIOCGIFNETMASK
       NetIfInfo info = lo ? NetIfInfo{htonl(0x7f000001), htonl(0xff000000), 0} : net_if_info();
+      if (auto link = wifi::carplay_link(); !lo && link) {
+        info.addr = link.local;
+        info.mask = link.mask;
+      }
       if (!info.addr || (lo && cmd == 0xc0206923u)) {
         *out = Sys::fail(d::EADDRNOTAVAIL_);
         return true;
@@ -589,9 +616,9 @@ bool net_ioctl(int fd, uint32_t cmd, uint64_t arg, Sys* out) {
     }
     case 0xc020695bu:  // SIOCGIFCAP
     case 0xc020698eu: return answer(uint64_t{0});  // SIOCGIFEFLAGS
-    case 0xc020698au: return answer(lo || net_if_info().addr ? 100 : -2);  // SIOCGIFLINKQUALITYMETRIC
+    case 0xc020698au: return answer(lo || net_if_info().addr || wifi::carplay_link() ? 100 : -2);  // SIOCGIFLINKQUALITYMETRIC
     case 0xc02069d9u: return answer(uint64_t{1});  // SIOCGIFGENERATIONID
-    case 0xc02069a0u: return answer(uint32_t{!lo && network_route().expensive()});  // SIOCGIFEXPENSIVE
+    case 0xc02069a0u: return answer(uint32_t{!lo && !wifi::carplay_link() && network_route().expensive()});  // SIOCGIFEXPENSIVE
     case 0xc020699fu: {  // SIOCGIFTYPE: IFT, family, subfamily (WIFI=3 when Wi-Fi bridge enabled)
       uint32_t sub = (!lo && wifi::enabled()) ? 3u : 0u;
       uint32_t kind[] = {lo ? 24u : 6u, lo ? 1u : 2u, sub};
@@ -599,7 +626,11 @@ bool net_ioctl(int fd, uint32_t cmd, uint64_t arg, Sys* out) {
     }
     // The functional classification is the one Network.framework already gets
     // from NECP COPY_INTERFACE. It is independent of the Ethernet medium.
-    case 0xc02069adu: return answer(lo ? 1u : network_route().functional_type());  // SIOCGIFFUNCTIONALTYPE
+    case 0xc02069adu: {  // SIOCGIFFUNCTIONALTYPE
+      if (lo) return answer(1u);
+      if (wifi::carplay_link()) return answer(3u);  // IFRTYPE_FUNCTIONAL_WIFI_INFRA
+      return answer(network_route().functional_type());
+    }
     case 0xc02c6938u:  // SIOCGIFMEDIA
     case 0xc02c6948u: {  // SIOCGIFXMEDIA
       if (lo) { *out = Sys::fail(d::ENXIO_); return true; }
@@ -610,12 +641,13 @@ bool net_ioctl(int fd, uint32_t cmd, uint64_t arg, Sys* out) {
         return true;
       }
       const auto route = network_route();
-      const int32_t media = route.media(wifi::enabled());
+      const auto link = wifi::carplay_link();
+      const int32_t media = link ? 0x80 : route.media(wifi::enabled());
       if (count > 0 && list && !copy_out(list, &media, sizeof media)) {
         *out = Sys::fail(d::EFAULT_);
         return true;
       }
-      bool up = route.addr != 0 || (wifi::enabled() && wifi::associated());
+      bool up = link || route.addr != 0 || (wifi::enabled() && wifi::associated());
       int32_t result[] = {media, 0, up ? 3 : 1, up ? media : 0, 1};
       return answer(result);
     }

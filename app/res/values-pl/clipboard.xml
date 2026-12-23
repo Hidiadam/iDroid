@@ -1,0 +1,13 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="clip_send">Wyślij tekst do iOS</string>
+    <string name="clip_get">Kopiuj tekst z iOS</string>
+    <string name="clip_send_mac">Kopiuj tekst z Androida do schowka Mac</string>
+    <string name="clip_get_mac">Kopiuj tekst z Mac do schowka Androida</string>
+    <string name="clip_ok">Skopiowano tekst</string>
+    <string name="clip_failed">Brak tekstu lub schowek jest niedostępny</string>
+    <string name="clip_long">Tekst przekracza 4087 bajtów UTF-8</string>
+    <string name="clip_long_mac">Tekst przekracza 65 534 bajty UTF-8</string>
+    <string name="clip_title">Schowek</string>
+    <string name="clip_detail">Przesyłaj zwykły tekst przez iDroid Assistant</string>
+</resources>

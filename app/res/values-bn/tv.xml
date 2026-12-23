@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="tv_remote">রিমোট</string>
+    <string name="tv_remote_hint">সরাতে সোয়াইপ করুন · নির্বাচন করতে ট্যাপ করুন</string>
+    <string name="tv_show_here">এই ডিভাইসে দেখান</string>
+    <string name="tv_show_external">%1$s-এ দেখান</string>
+    <string name="tv_external_unnamed">এক্সটার্নাল ডিসপ্লে</string>
+    <string name="tv_back">ফিরে যান</string>
+    <string name="tv_home">হোম</string>
+</resources>

@@ -1,0 +1,33 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="ipa_history">ประวัติการติดตั้ง IPA</string>
+    <string name="ipa_history_detail">ความคืบหน้า การลงทะเบียน และผลการย้อนกลับ</string>
+    <string name="ipa_status_error">ไม่สามารถบันทึกสถานะการติดตั้งได้</string>
+    <string name="ipa_none">ยังไม่มีการติดตั้งในสภาพแวดล้อมนี้</string>
+    <string name="ipa_note">การลงทะเบียนไม่ได้ยืนยันการเปิดใช้งานครั้งแรก คุณสามารถปิดแผงนี้ได้ขณะกำลังติดตั้ง</string>
+    <string name="ipa_queued_job">อยู่ในคิว</string>
+    <string name="ipa_unpacking">กำลังแตกไฟล์</string>
+    <string name="ipa_waiting">กำลังรอ iOS</string>
+    <string name="ipa_checking">กำลังตรวจสอบแอป</string>
+    <string name="ipa_moving">กำลังแทนที่แอปบันเดิล</string>
+    <string name="ipa_registering">กำลังลงทะเบียนกับ iOS</string>
+    <string name="ipa_installed">ลงทะเบียนใน iOS แล้ว</string>
+    <string name="ipa_restoring">กำลังกู้คืนเวอร์ชันก่อนหน้า</string>
+    <string name="ipa_restored">อัปเดตไม่สำเร็จ · กู้คืนเวอร์ชันก่อนหน้าแล้ว</string>
+    <string name="ipa_recovery">รอกู้คืน · รีสตาร์ท iOS เพื่อลองอีกครั้ง</string>
+    <string name="ipa_invalid">การตรวจสอบความถูกต้องของแอปไม่สำเร็จ</string>
+    <string name="ipa_failed">การติดตั้งไม่สำเร็จ</string>
+    <string name="ipa_unpack_failed">การแตกไฟล์ไม่สำเร็จ</string>
+    <string name="ipa_interrupted">การแตกไฟล์ถูกขัดจังหวะ · เลือกไฟล์ IPA อีกครั้ง</string>
+    <string name="ipa_unpacked">แตกไฟล์ %1$s แล้ว</string>
+    <string name="ipa_result_unknown">กำลังรอผลการติดตั้ง</string>
+    <string name="ipa_move_reason">ย้ายแอปบันเดิลไม่สำเร็จ</string>
+    <string name="ipa_register_reason">LaunchServices ลงทะเบียนแอปไม่สำเร็จ</string>
+    <string name="ipa_interrupted_reason">การติดตั้งถูกขัดจังหวะ</string>
+    <string name="ipa_bad_executable">ไม่พบไฟล์ปฏิบัติการของแอปหรือไฟล์ไม่สมบูรณ์</string>
+    <string name="ipa_no_arm64">แอปนี้ไม่รองรับ arm64 โปรดเลือกบิลด์ arm64</string>
+    <string name="ipa_store_encrypted">App Store เข้ารหัสแอปนี้ไว้ โปรดเลือกบิลด์ที่ไม่เข้ารหัสจากนักพัฒนา</string>
+    <string name="ipa_bad_info">ข้อมูลเมตาของแอปใน Info.plist สูญหายหรือไม่ถูกต้อง</string>
+    <string name="ipa_bad_payload">Payload ต้องมีแอปเพียงแอปเดียวเท่านั้น</string>
+    <string name="ipa_no_receipt">ไม่มีผลการติดตั้ง โปรดตรวจสอบหน้าจอโฮม</string>
+</resources>

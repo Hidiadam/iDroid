@@ -1,0 +1,19 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="gpu_required">iOS are nevoie de un GPU capabil să randeze pentru el, iar GPU-ul acestui dispozitiv nu poate. Datele instalate sunt păstrate.</string>
+    <string name="gpu_unsupported">GPU-ul nu poate randa pentru iOS: acest dispozitiv nu este acceptat.</string>
+    <string name="gpu_start_failed">Randarea GPU pentru iOS nu a putut porni. Aplicațiile și datele instalate sunt păstrate.</string>
+    <string name="gpu_check_failed">Verificarea GPU nu s-a putut finaliza. Încearcă să verifici din nou.</string>
+    <string name="gpu_required_before">Versiunile anterioare randau iOS pe procesor fără să întrebe. Acum aceasta este alegerea ta, în partea de jos a acestei pagini. Datele instalate sunt păstrate.</string>
+    <string name="gpu_required_android">Randarea hardware necesită Android 11 sau o versiune ulterioară: acest dispozitiv nu este acceptat.</string>
+    <string name="gpu_required_build">Această versiune a aplicației nu include suport GPU.</string>
+    <string name="gpu_required_report">Pentru a raporta GPU-ul acestui dispozitiv, copiază detaliile de mai jos.</string>
+    <string name="gpu_cpu_anyway">Folosește randarea CPU oricum</string>
+    <string name="gpu_cpu_title">Folosești randarea CPU?</string>
+    <string name="gpu_cpu_detail">Randat pe procesor în loc de GPU, iOS se sacadează și are o rată scăzută de cadre, iar unele ecrane și aplicații nu sunt afișate corect.\n\nAcest comportament este normal, nu o eroare: problemele de viteză sau de afișare pe acest dispozitiv nu vor fi investigate.</string>
+    <string name="gpu_cpu_confirm">Folosește oricum</string>
+    <string name="gpu_cpu_wait">Folosește oricum (%1$d)</string>
+    <string name="settings_cpu_rendering">Permite revenirea la CPU (neacceptat)</string>
+    <string name="settings_cpu_rendering_detail">Dacă randarea GPU nu este disponibilă, iOS poate porni folosind CPU. Randarea CPU este lentă și poate cauza probleme de afișare.</string>
+    <string name="settings_cpu_rendering_lighter">Când CPU randează ecranul iPhone, iOS folosește rezoluția 2× și activează Reducere transparență. Modificările se aplică la următoarea pornire a iPhone-ului.</string>
+</resources>

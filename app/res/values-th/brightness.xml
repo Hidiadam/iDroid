@@ -1,0 +1,7 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="panel_brightness">ความสว่างของ iDroid</string>
+    <string name="panel_brightness_follow">ตามความสว่างของระบบ</string>
+    <string name="panel_guest">ใช้ความสว่างของระบบเกสต์</string>
+    <string name="panel_guest_detail">ใช้แถบเลื่อนใน Control Center แทนการตั้งค่าด้านบนขณะระบบเกสต์กำลังทำงาน มีผลเฉพาะหน้าต่างนี้เท่านั้น</string>
+</resources>

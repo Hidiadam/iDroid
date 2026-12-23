@@ -6,10 +6,11 @@ receiver (`mDNSResponder`), `airplayd` pairs with it and sets the session up, an
 is Apple's hardware behind VideoToolbox, which has no counterpart under `ikernel`; here it is
 the Android phone's.
 
-- **The plug-in** (`plugin.m`, with the camera's `guest/camera/encoder.m`) is installed as
-  `/System/Library/VideoEncoders/H264H7.videoencoder`. That name is in VideoToolbox's own list
-  of encoder plug-ins and the phone's firmware has no file there. Every process that looks for
-  encoders loads it; it registers in `avconferenced` alone.
+- **The plug-in** (`plugin.m`, with the camera's `guest/camera/encoder.m` and CarPlay's
+  `guest/carplay/display.m`) is installed as `/System/Library/VideoEncoders/H264H7.videoencoder`.
+  That name is in VideoToolbox's own list of encoder plug-ins and the phone's firmware has no file
+  there. Every process that looks for encoders loads it; it registers HEVC in `avconferenced`, and
+  `ftvc` in `airplayd` when `--carplay` exposes `/dev/idroid-carplay-encoder`.
 - **The device** `/dev/idroid-screen-encoder` is the app's `camera.sock` in mode 9. `ikernel`
   opens it for `avconferenced` alone. The app (`VideoEncoderLink.java`) encodes with
   `MediaCodec`, in hardware or not at all: without a hardware HEVC encoder that takes NV12, or

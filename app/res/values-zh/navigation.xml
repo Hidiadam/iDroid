@@ -22,4 +22,7 @@
     <string name="nav_back">返回</string>
     <string name="nav_switcher">多任务</string>
     <string name="nav_output">安卓媒体输出</string>
+    <string name="nav_pin">固定屏幕（阻止安卓手势）</string>
+    <string name="nav_unpin">取消固定屏幕</string>
+    <string name="nav_pin_unavailable">请先在安卓的安全设置中开启“固定应用”</string>
 </resources>

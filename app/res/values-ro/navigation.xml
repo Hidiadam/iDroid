@@ -1,0 +1,28 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="nav_wifi">Setări Wi-Fi</string>
+    <string name="nav_location">Setări locație</string>
+    <string name="nav_switch">Schimbă sistemul</string>
+    <string name="nav_restart">Ține apăsat pentru a reporni iOS</string>
+    <string name="nav_unavailable">Scurtătură indisponibilă</string>
+    <string name="nav_control">Control Center</string>
+    <string name="nav_offline">Offline</string>
+    <string name="nav_mobile">Date mobile</string>
+    <string name="nav_ethernet">Ethernet</string>
+    <string name="nav_network">Rețea</string>
+    <string name="nav_online">Online</string>
+    <string name="nav_limited">Neverificat</string>
+    <string name="nav_enable_assist">Activează iOS AssistiveTouch</string>
+    <string name="nav_control_hint">Atinge pentru Control Center, ține apăsat pentru Centrul de notificări</string>
+    <string name="nav_title">Acțiuni rapide pentru sistemul oaspete</string>
+    <string name="nav_detail">AssistiveTouch, Wi-Fi, locație și comenzi pentru sistemul oaspete</string>
+    <string name="nav_button">Buton flotant de acțiuni rapide</string>
+    <string name="nav_button_detail">Atinge pentru a deschide acțiunile rapide. Ține apăsat pentru a merge la ecranul principal din iOS. Trage pentru a muta butonul.</string>
+    <string name="nav_confirm_restart">Repornești sistemul oaspete iOS curent?</string>
+    <string name="nav_back">Înapoi</string>
+    <string name="nav_switcher">Comutator aplicații</string>
+    <string name="nav_output">Ieșire media Android</string>
+    <string name="nav_pin">Fixează ecranul (blochează gesturile Android)</string>
+    <string name="nav_unpin">Anulează fixarea ecranului</string>
+    <string name="nav_pin_unavailable">Activează mai întâi Fixare aplicație în setările de securitate Android</string>
+</resources>

@@ -1,0 +1,34 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- iOS's files in Android's Files app (IosFiles), and files sent each way (SendActivity, SendToAndroid). -->
+<resources>
+    <string name="files_root_files">Pe iPhone-ul meu</string>
+    <string name="files_mac_downloads">Descărcări Mac</string>
+    <string name="files_mac_downloads_summary">Folderul Downloads din Finder</string>
+    <string name="mac_downloads_detail">Deschide Descărcări în aplicația Fișiere din Android pentru a muta fișiere între Android și Finder</string>
+    <string name="mac_downloads_help">După configurarea macOS, deschide lista de locații din aplicația Fișiere din Android și alege Descărcări Mac.</string>
+    <string name="mac_dmg">Extrage aplicații dintr-un DMG</string>
+    <string name="mac_dmg_detail">Alege o imagine de disc din Descărcări Mac. Aplicațiile vor fi puse într-un folder nou lângă imagine.</string>
+    <string name="mac_dmg_pick">Alege o imagine de extras. Aplicațiile vor rămâne în Downloads până le muți sau le deschizi în Finder.</string>
+    <string name="mac_dmg_none">Salvează un fișier .dmg în Downloads pe Mac sau copiază unul în Descărcări Mac din aplicația Fișiere din Android.</string>
+    <string name="mac_dmg_busy">Se extrage o imagine de disc. Încearcă din nou după finalizare.</string>
+    <string name="mac_dmg_working">Se extrag aplicațiile din %1$s…</string>
+    <string name="mac_dmg_done">Deschide Downloads › %1$s în Finder și dă dublu clic pe o aplicație pentru a o deschide.</string>
+    <string name="mac_dmg_exists">Downloads conține deja „%1$s”. Redenumește imaginea de disc sau mută elementul existent și încearcă din nou.</string>
+    <string name="mac_dmg_no_apps">Nu există foldere .app la nivelul principal al acestei imagini de disc. Pachetele de instalare nu sunt acceptate.</string>
+    <string name="mac_dmg_unsupported">Această imagine sau unul dintre fișierele ei nu este acceptat. Alege o imagine de disc HFS+ sau APFS necriptată cu aplicații la nivelul principal.</string>
+    <string name="mac_dmg_space">Nu există suficient spațiu de stocare pentru a extrage aplicațiile. Eliberează spațiu pe Android și încearcă din nou.</string>
+    <string name="mac_dmg_failed">Nu s-au putut extrage aplicațiile. Verifică dacă descărcarea s-a încheiat și dacă imaginea de disc este intactă.</string>
+    <string name="files_root_files_summary">Stocarea aplicației Fișiere din iOS</string>
+    <string name="files_root_mobile">Folderul utilizatorului iOS</string>
+    <string name="files_root_mobile_summary">Toate datele utilizatorului din iOS: modifică cu grijă</string>
+    <string name="send_target">Trimite către iOS</string>
+    <string name="send_no_files_app">Deschide o dată aplicația Fișiere din iOS, apoi trimite din nou.</string>
+    <string name="send_folder">Din Android</string>
+    <plurals name="send_files_done">
+        <item quantity="one">%1$d din %2$d fișiere în Pe iPhone-ul meu › Din Android</item>
+        <item quantity="few">%1$d din %2$d fișiere în Pe iPhone-ul meu › Din Android</item>
+        <item quantity="other">%1$d din %2$d de fișiere în Pe iPhone-ul meu › Din Android</item>
+    </plurals>
+    <string name="send_to_android_channel">Fișiere din iOS</string>
+    <string name="send_to_android_received">Primit din iOS (Download/iOS)</string>
+</resources>

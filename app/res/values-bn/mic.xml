@@ -1,0 +1,8 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="mic_input">মাইক্রোফোন</string>
+    <string name="mic_disabled">বন্ধ · পরের বার iOS শুরু হলে মাইক্রোফোন লুকানো থাকবে।</string>
+    <string name="mic_enabled">চালু · পরবর্তী iOS স্টার্টআপ থেকে iDroid ফোকাসে থাকা অবস্থায় উপলব্ধ থাকবে।</string>
+    <string name="mic_denied">Android সেটিংসে iDroid-এর জন্য মাইক্রোফোন অ্যাক্সেস অনুমোদন করুন, তারপর এখানে ফিরে এসে মাইক্রোফোন চালু করুন।</string>
+    <string name="mic_revoked">চালু, অনুমতি নেই। বন্ধ করতে ট্যাপ করুন।</string>
+</resources>

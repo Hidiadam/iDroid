@@ -217,7 +217,9 @@ final class Gpu {
             Device device = policy.device;
             File bundleDst = new File(home, "root/System/Library/Extensions/reims-graphics.bundle");
             String bundleAsset = device == Device.WATCH ? WATCH_BUNDLE : device == Device.MAC ? MAC_BUNDLE : BUNDLE;
-            if (!installBundle(c, bundleAsset, bundleDst)) {
+            if (device.tvos()) {
+                if (!installTvBundle(c, new File(dir, "watch.bundle"), bundleDst)) return Collections.emptyList();
+            } else if (!installBundle(c, bundleAsset, bundleDst)) {
                 boolean hasMacBundle = device == Device.MAC
                         && new File(bundleDst, "Contents/MacOS/reims-graphics").exists();
                 if (!hasMacBundle) return Collections.emptyList();
@@ -884,7 +886,7 @@ final class Gpu {
     }
 
     /**
-     * The rate the active macOS or default display may refresh at: for macOS with a
+     * The rate the guest's or default display may refresh at: for macOS or tvOS with a
      * connected presentation display, uses that external display's active mode rate
      * (capped at 60 Hz under battery saver); otherwise uses DEFAULT_DISPLAY's highest
      * mode at its current resolution at or under the peak the system allows (`saver`:
@@ -895,7 +897,7 @@ final class Gpu {
     }
 
     private static float allowedRate(Context c, Device device, boolean saver) {
-        Display d = device == Device.MAC ? MacExternalDisplay.pickDisplay(c) : null;
+        Display d = device == Device.MAC || device == Device.TV ? ExternalDisplay.pickDisplay(c) : null;
         boolean external = d != null;
         if (d == null) {
             DisplayManager dm = c.getSystemService(DisplayManager.class);
@@ -999,6 +1001,21 @@ final class Gpu {
         File stamp = BundleAssets.stampFile(new File(c.getFilesDir(), "bundle-stamps"), from, to);
         return BundleAssets.install(
                 new File(c.getApplicationInfo().sourceDir), from, to, false, GuestFiles::chmod, stamp) > 0;
+    }
+
+    /** tvOS's bundle, which fwprep makes of the watch's (unpacked into `watch`); false where it cannot. */
+    private static boolean installTvBundle(Context c, File watch, File to) throws IOException, InterruptedException {
+        if (!installBundle(c, WATCH_BUNDLE, watch)) return false;
+        File output = new File(watch.getParentFile(), "tv-graphics.log");
+        Process p = new ProcessBuilder(c.getApplicationInfo().nativeLibraryDir + "/libfwprep.so", "tv-graphics",
+                watch.getPath(), to.getPath())
+                .redirectErrorStream(true)
+                .redirectOutput(output)
+                .start();
+        if (BootWait.exited(p, 30) && p.exitValue() == 0) return true;
+        p.destroy();
+        Log.w(TAG, "cannot make tvOS's Metal bundle (see " + output + ")");
+        return false;
     }
 
     /** Whether `log`, from byte `from` on (its first 64 KiB of that), says `what`. */

@@ -389,9 +389,11 @@ bool is_macos_sealed_guest_path(const char* guest_path) {
   auto pfx = [&](const char* s, size_t len) {
     return strncmp(guest_path, s, len) == 0 && (guest_path[len] == 0 || guest_path[len] == '/');
   };
+  // /usr/local is a firmlink into the Data volume (/usr/share/firmlinks): installers and
+  // package managers write there.
   return (pfx("/System", 7) && !pfx("/System/Volumes/Data", 20) &&
           !pfx("/System/Volumes/Hardware", 24)) ||
-         pfx("/usr", 4) || pfx("/bin", 4) || pfx("/sbin", 5);
+         (pfx("/usr", 4) && !pfx("/usr/local", 10)) || pfx("/bin", 4) || pfx("/sbin", 5);
 }
 
 bool is_macos_sealed_host_path(const char* host_path) {

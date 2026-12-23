@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<!--#head-->
+<title><span class="en">Run macOS, iPadOS, watchOS and tvOS on Android: iDroid</span><span class="zh">在安卓手机上运行 macOS、iPadOS、watchOS 和 tvOS：iDroid</span></title>
+<meta name="description" content="iDroid runs iOS on an Android phone, and iPadOS, macOS, watchOS, tvOS and HomeView Software too. What works in each, what does not yet, and what it needs." data-zh-content="iDroid 能在安卓手机上运行 iOS，也能运行 iPadOS、macOS、watchOS、tvOS 和 HomeView Software。每个系统能做什么、还不能做什么、需要多少下载和存储空间。">
+</head>
+<body>
+<!--#nav-->
+<main class="page">
+  <div class="wrap">
+    <!--#crumbs-->
+    <h1><span class="en">Apple systems you can run on Android</span><span class="zh">能在安卓手机上运行的 Apple 系统</span></h1>
+    <p class="lede"><span class="en">iDroid runs six of Apple's systems on an arm64 Android phone, inside one ordinary app: iOS, iPadOS, macOS, watchOS, tvOS and HomeView Software. No root and no emulator: all six are built on Apple's XNU kernel, and iDroid replaces that kernel, so their code runs straight on the phone's processor.</span><span class="zh">iDroid 能在 arm64 安卓手机上，用一个普通的 App 运行六个 Apple 系统：iOS、iPadOS、macOS、watchOS、tvOS 和 HomeView Software。不需要 root，也不是模拟器：六个系统都建立在 Apple 的 XNU 内核上，而 iDroid 替换的正是这个内核，所以它们的代码直接在手机处理器上运行。</span></p>
+    <div class="tablewrap"><table>
+      <tr><th><span class="en">System</span><span class="zh">系统</span></th><th><span class="en">Device</span><span class="zh">设备</span></th><th><span class="en">Download</span><span class="zh">下载</span></th><th><span class="en">Storage</span><span class="zh">存储</span></th><th><span class="en">State</span><span class="zh">状态</span></th></tr>
+      <tr><td><a href="#ios">iOS 27.2.1</a></td><td>iPhone 14</td><td><span class="en">about 11 GB</span><span class="zh">约 11 GB</span></td><td>50 GB</td><td><span class="en">The default</span><span class="zh">默认</span></td></tr>
+      <tr><td><a href="#ipados">iPadOS 27.2.1</a></td><td><span class="en">iPad mini (6th generation)</span><span class="zh">iPad mini（第六代）</span></td><td><span class="en">about 10.5 GB</span><span class="zh">约 10.5 GB</span></td><td>50 GB</td><td><span class="en">Supported</span><span class="zh">支持</span></td></tr>
+      <tr><td><a href="#macos">macOS 27.2.1</a></td><td>MacBook Air (M1)</td><td><span class="en">about 14 GB</span><span class="zh">约 14 GB</span></td><td>65 GB</td><td><span class="en">Experiment</span><span class="zh">实验性</span></td></tr>
+      <tr><td><a href="#watchos">watchOS 27.2</a></td><td>Apple Watch Series 9</td><td><span class="en">about 5 GB</span><span class="zh">约 5 GB</span></td><td>24 GB</td><td><span class="en">Experiment</span><span class="zh">实验性</span></td></tr>
+      <tr><td><a href="#tvos">tvOS 27.3</a></td><td>Apple TV 4K</td><td><span class="en">about 5 GB</span><span class="zh">约 5 GB</span></td><td>26 GB</td><td><span class="en">Experiment</span><span class="zh">实验性</span></td></tr>
+      <tr><td><a href="#homeview">HomeView Software 27.3</a></td><td>Apple HomeView</td><td><span class="en">about 7.4 GB</span><span class="zh">约 7.4 GB</span></td><td>29 GB</td><td><span class="en">Experiment</span><span class="zh">实验性</span></td></tr>
+    </table></div>
+    <p><span class="en">Storage is what the installation needs free. The download is deleted after it.</span><span class="zh">“存储”是安装时需要的可用空间，装好后下载的文件会删除。</span></p>
+
+    <h2 id="install"><span class="en">How to install one</span><span class="zh">怎样安装</span></h2>
+    <ol class="steps-list">
+      <li><span class="en"><a href="/download/">Install iDroid</a>. tvOS and HomeView need version 0.12 or later.</span><span class="zh"><a href="/download/">安装 iDroid</a>。tvOS 和 HomeView 需要 0.12 或更高版本。</span></li>
+      <li><span class="en">Choose the system on the welcome screen, or later in <b>Settings → Device</b>.</span><span class="zh">在欢迎页选择系统，或以后在<b>设置 → 设备</b>中选择。</span></li>
+      <li><span class="en">The app downloads the firmware from Apple's servers and prepares it on the phone. No computer is needed, except on Android 12, where lifting the limit on child processes takes ADB.</span><span class="zh">App 从 Apple 的服务器下载固件，并在手机上完成准备。不需要电脑，只有 Android 12 解除子进程限制时要用 ADB。</span></li>
+    </ol>
+    <p><span class="en">The systems are installed side by side, each with its own apps and data. One runs at a time: switching powers off the one that is running and keeps what is on it. Settings can also delete a system to free its storage. The phone itself has to meet the <a href="/devices/">requirements</a>, whichever system you choose.</span><span class="zh">各系统可以同时安装，各有各的应用和数据。一次运行一个：切换时会关闭正在运行的系统，里面的内容都会保留。在设置中也可以删除某个系统来释放空间。无论选哪个系统，手机都要满足<a href="/devices/">设备要求</a>。</span></p>
+
+    <h2 id="ios"><span class="en">iOS on Android</span><span class="zh">在安卓上运行 iOS</span></h2>
+    <p><span class="en">iOS 27.2.1 as an iPhone 14 has it. It is the default and the furthest along: up to 120 FPS on the phone's GPU, with its cameras, location, motion sensors, sound and network. Unencrypted <a href="/install-ipa/">IPA files install</a>; App Store apps do not run. The <a href="/">home page</a> says what else to expect.</span><span class="zh">iPhone 14 的 iOS 27.2.1。它是默认的系统，也最成熟：由手机 GPU 绘制，最高 120 FPS，可以使用手机的摄像头、定位、运动传感器、声音和网络。未加密的 <a href="/install-ipa/">IPA 文件可以安装</a>；App Store 的 App 不能运行。其他功能见<a href="/">首页</a>。</span></p>
+
+    <h2 id="ipados"><span class="en">iPadOS on Android</span><span class="zh">在安卓上运行 iPadOS</span></h2>
+    <p><span class="en">iPadOS 27.2.1 as an iPad mini (6th generation) has it, with the iPad's own layout. It suits a tablet or an unfolded phone.</span><span class="zh">iPad mini（第六代）的 iPadOS 27.2.1，使用 iPad 自己的界面布局，适合平板和展开的折叠屏。</span></p>
+    <ul>
+      <li><span class="en">It turns with the phone, in portrait and landscape.</span><span class="zh">画面随手机旋转，支持竖屏和横屏。</span></li>
+      <li><span class="en">On a small screen, two fingers make the picture larger and move it. A button gives the two fingers back to iPadOS for its own pinches.</span><span class="zh">屏幕较小时，可以用双指放大和移动画面；点一个按钮，就能把双指手势交还给 iPadOS。</span></li>
+      <li><span class="en">It takes <a href="/install-ipa/">IPA files</a> as the iPhone does.</span><span class="zh">和 iPhone 一样可以<a href="/install-ipa/">安装 IPA 文件</a>。</span></li>
+    </ul>
+
+    <h2 id="macos"><span class="en">macOS on Android</span><span class="zh">在安卓上运行 macOS</span></h2>
+    <p><span class="en">macOS 27.2.1 as a MacBook Air (M1) has it: the login window, then the desktop with Finder, the Dock, System Settings and Terminal. It is an experiment.</span><span class="zh">MacBook Air（M1）的 macOS 27.2.1：先是登录窗口，然后是桌面，有访达、程序坞、系统设置和终端。目前是实验性的。</span></p>
+    <ul>
+      <li><span class="en">Sign in as <code>darwin</code> with the password <code>darwin</code>. The user is an administrator, and <code>sudo</code> works.</span><span class="zh">用账户 <code>darwin</code>、密码 <code>darwin</code> 登录。这个用户是管理员，可以使用 <code>sudo</code>。</span></li>
+      <li><span class="en">Touch the desktop directly, or use the screen as a trackpad. Mice and keyboards connected to Android work, and so does Android's on-screen keyboard.</span><span class="zh">可以直接触摸桌面，也可以把屏幕当触控板。连接到 Android 的鼠标和键盘都能用，也可以用 Android 的屏幕键盘。</span></li>
+      <li><span class="en">It can fill an external display, with the phone as its trackpad, or a computer's screen through scrcpy.</span><span class="zh">可以在外接显示器上全屏显示，手机当触控板；也可以通过 scrcpy 显示在电脑上。</span></li>
+      <li><span class="en">Disk images (<code>.dmg</code>) open read-only, and Finder copies apps from them into Applications.</span><span class="zh">可以以只读方式打开磁盘映像（<code>.dmg</code>），用访达把里面的 App 拷到“应用程序”。</span></li>
+      <li><span class="en">Bluetooth stays off, and some system services and apps do not run yet. IPA files do not install here.</span><span class="zh">蓝牙无法打开，有些系统服务和 App 还不能运行。这里不能安装 IPA 文件。</span></li>
+    </ul>
+
+    <h2 id="watchos"><span class="en">watchOS on Android</span><span class="zh">在安卓上运行 watchOS</span></h2>
+    <p><span class="en">watchOS 27.2 as an Apple Watch Series 9 has it, drawn on the phone's screen as a watch. It is an experiment, and needs the least storage of the six.</span><span class="zh">Apple Watch Series 9 的 watchOS 27.2，在手机屏幕上显示成一块手表。目前是实验性的，需要的存储空间是六个系统里最少的。</span></p>
+    <ul>
+      <li><span class="en">The Digital Crown turns under a finger, and the side button works.</span><span class="zh">用手指就能转动数码表冠，侧边按钮也可以用。</span></li>
+      <li><span class="en">It starts without pairing with an iPhone.</span><span class="zh">启动时不需要和 iPhone 配对。</span></li>
+      <li><span class="en">A setting puts the watch on its charger, which brings up Nightstand mode.</span><span class="zh">设置中可以让手表处于充电状态，这时会出现床头钟模式。</span></li>
+      <li><span class="en">Some system services and apps do not run yet.</span><span class="zh">有些系统服务和 App 还不能运行。</span></li>
+    </ul>
+
+    <h2 id="tvos"><span class="en">tvOS on Android</span><span class="zh">在安卓上运行 tvOS</span></h2>
+    <p><span class="en">tvOS 27.3 as an Apple TV 4K has it. It is an experiment.</span><span class="zh">Apple TV 4K 的 tvOS 27.3。目前是实验性的。</span></p>
+    <ul>
+      <li><span class="en">The phone's screen is the remote: swipe to move, tap to select, Android's Back to go back. A keyboard or a D-pad works too.</span><span class="zh">手机屏幕就是遥控器：滑动移动焦点，轻点选择，用 Android 的返回键返回。也可以用键盘或方向键。</span></li>
+      <li><span class="en">Two fingers magnify the picture up to four times.</span><span class="zh">双指可以把画面放大到四倍。</span></li>
+      <li><span class="en">There is no sound, no Apple Account, no app installation, no protected video and no Siri. It needs a <a href="/devices/">supported GPU</a>.</span><span class="zh">没有声音，不能登录 Apple 账户、安装 App、播放受保护的视频或使用 Siri。需要<a href="/devices/">受支持的 GPU</a>。</span></li>
+    </ul>
+    <p><span class="en">The <a href="/docs/tv/#tvos">Apple TV guide</a> has every gesture and key.</span><span class="zh">全部手势和按键见 <a href="/docs/tv/#tvos">Apple TV 说明</a>。</span></p>
+
+    <h2 id="homeview"><span class="en">HomeView Software on Android</span><span class="zh">在安卓上运行 HomeView Software</span></h2>
+    <p><span class="en">HomeView Software 27.3, the system of Apple's square tabletop display. It is an experiment.</span><span class="zh">HomeView Software 27.3，Apple 方形桌面智能屏的系统。目前是实验性的。</span></p>
+    <ul>
+      <li><span class="en">Touch the picture directly: the clock, the launcher, the calendar and the timers work.</span><span class="zh">直接触摸画面操作：时钟、应用列表、日历和计时器可以使用。</span></li>
+      <li><span class="en">Swipe up from the bottom edge of the square picture to open the launcher or leave an app.</span><span class="zh">从方形画面的底边向上滑，可以打开应用列表或退出 App。</span></li>
+      <li><span class="en">Signing in, pairing with a home, Siri, sound and network services have not been verified. Widgets may be blank. It needs a <a href="/devices/">supported GPU</a>.</span><span class="zh">登录账户、与家庭配对、Siri、声音和网络服务都还没有验证过，小组件可能是空白的。需要<a href="/devices/">受支持的 GPU</a>。</span></li>
+    </ul>
+    <p><span class="en">More in the <a href="/docs/tv/#homeview">HomeView guide</a>.</span><span class="zh">更多内容见 <a href="/docs/tv/#homeview">HomeView 说明</a>。</span></p>
+
+    <h2><span class="en">Questions</span><span class="zh">常见问题</span></h2>
+    <div class="faq">
+      <details>
+        <summary><span class="en">Can an Android phone run macOS?</span><span class="zh">安卓手机能运行 macOS 吗？</span></summary>
+        <p><span class="en">Yes, as an experiment. iDroid runs macOS 27.2.1 for the MacBook Air (M1) on an arm64 Android phone, without root or an emulator. It needs a 14 GB download and 65 GB of free storage to install, and some system services and apps do not run yet.</span><span class="zh">可以，目前是实验性的。iDroid 能在 arm64 安卓手机上运行 MacBook Air（M1）的 macOS 27.2.1，不需要 root，也不是模拟器。下载约 14 GB，安装时需要 65 GB 可用空间，有些系统服务和 App 还不能运行。</span></p>
+      </details>
+      <details>
+        <summary><span class="en">Can I run watchOS without an Apple Watch or an iPhone?</span><span class="zh">没有 Apple Watch 和 iPhone，能运行 watchOS 吗？</span></summary>
+        <p><span class="en">Yes. iDroid downloads watchOS 27.2 from Apple's servers and starts it on the Android phone without pairing. It is Apple's software, under Apple's license; complying with that license is up to you.</span><span class="zh">可以。iDroid 从 Apple 的服务器下载 watchOS 27.2，在安卓手机上不经配对就能启动。它是 Apple 的软件，受 Apple 的许可协议约束，是否遵守由你自己负责。</span></p>
+      </details>
+      <details>
+        <summary><span class="en">Can two systems run at the same time?</span><span class="zh">能同时运行两个系统吗？</span></summary>
+        <p><span class="en">No. Any number can be installed, but one runs at a time. Switching in Settings → Device powers off the one that is running; its apps and data stay.</span><span class="zh">不能。可以安装多个，但一次只运行一个。在“设置 → 设备”中切换时，正在运行的系统会关闭，它的应用和数据都会保留。</span></p>
+      </details>
+      <details>
+        <summary><span class="en">Which system should I choose?</span><span class="zh">应该选哪个系统？</span></summary>
+        <p><span class="en">iOS, unless you want another one in particular: it is the furthest along. On a tablet or a foldable, iPadOS fits the screen better. The others are experiments.</span><span class="zh">没有特别需要就选 iOS，它最成熟。平板或折叠屏上，iPadOS 更适合屏幕。其他几个都是实验性的。</span></p>
+      </details>
+    </div>
+  </div>
+</main>
+<!--#footer-->
+</body>
+</html>

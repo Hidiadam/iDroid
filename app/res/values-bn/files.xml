@@ -1,0 +1,32 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="files_root_files">আমার iPhone-এ</string>
+    <string name="files_mac_downloads">Mac Downloads</string>
+    <string name="files_mac_downloads_summary">Finder-এর Downloads ফোল্ডার</string>
+    <string name="mac_downloads_detail">Android এবং Finder-এর মধ্যে ফাইল সরাতে Android Files-এ Downloads খুলুন</string>
+    <string name="mac_downloads_help">macOS সেট আপ করার পরে Android Files-এ অবস্থানের তালিকা খুলুন এবং Mac Downloads বেছে নিন।</string>
+    <string name="mac_dmg">DMG থেকে অ্যাপ এক্সট্র্যাক্ট করুন</string>
+    <string name="mac_dmg_detail">Mac Downloads-এ একটি ডিস্ক ইমেজ বেছে নিন। অ্যাপগুলো ইমেজের পাশে একটি নতুন ফোল্ডারে যাবে।</string>
+    <string name="mac_dmg_pick">এক্সট্র্যাক্ট করার জন্য একটি ইমেজ বেছে নিন। Finder-এ সরানো বা না খোলা পর্যন্ত অ্যাপগুলো Downloads-এই থাকবে।</string>
+    <string name="mac_dmg_none">Mac-এর Downloads-এ একটি .dmg ফাইল সেভ করুন, অথবা Android Files-এ Mac Downloads-এ একটি কপি করুন।</string>
+    <string name="mac_dmg_busy">একটি ডিস্ক ইমেজ এক্সট্র্যাক্ট করা হচ্ছে। শেষ হলে আবার চেষ্টা করুন।</string>
+    <string name="mac_dmg_working">%1$s থেকে অ্যাপ এক্সট্র্যাক্ট করা হচ্ছে…</string>
+    <string name="mac_dmg_done">Finder-এ Downloads › %1$s খুলুন এবং খুলতে একটি অ্যাপে ডাবল-ক্লিক করুন।</string>
+    <string name="mac_dmg_exists">Downloads-এ ইতিমধ্যে “%1$s” রয়েছে। ডিস্ক ইমেজের নাম পরিবর্তন করুন অথবা বিদ্যমান আইটেমটি সরিয়ে আবার চেষ্টা করুন।</string>
+    <string name="mac_dmg_no_apps">এই ডিস্ক ইমেজের শীর্ষ স্তরে কোনো .app ফোল্ডার নেই। প্যাকেজ ইনস্টলার সমর্থিত নয়।</string>
+    <string name="mac_dmg_unsupported">এই ইমেজ অথবা এর কোনো একটি ফাইল অসমর্থিত। শীর্ষ স্তরে অ্যাপ বান্ডিলসহ একটি আনএনক্রিপ্টেড HFS+ বা APFS ডিস্ক ইমেজ বেছে নিন।</string>
+    <string name="mac_dmg_space">অ্যাপগুলো এক্সট্র্যাক্ট করার জন্য পর্যাপ্ত স্টোরেজ নেই। Android-এ কিছু জায়গা খালি করে আবার চেষ্টা করুন।</string>
+    <string name="mac_dmg_failed">অ্যাপগুলো এক্সট্র্যাক্ট করা যায়নি। ডাউনলোড শেষ হয়েছে কিনা এবং ডিস্ক ইমেজ অক্ষত আছে কিনা তা পরীক্ষা করুন।</string>
+    <string name="files_root_files_summary">iOS Files অ্যাপ স্টোরেজ</string>
+    <string name="files_root_mobile">iOS ব্যবহারকারী ফোল্ডার</string>
+    <string name="files_root_mobile_summary">iOS-এর সকল ব্যবহারকারী ডেটা: সাবধানে পরিবর্তন করুন</string>
+    <string name="send_target">iOS-এ পাঠান</string>
+    <string name="send_no_files_app">প্রথমে iOS-এ Files অ্যাপটি একবার খুলুন, তারপর আবার পাঠান।</string>
+    <string name="send_folder">Android থেকে</string>
+    <plurals name="send_files_done">
+        <item quantity="one">আমার iPhone-এ › Android থেকে-এ %2$dটির মধ্যে %1$dটি ফাইল</item>
+        <item quantity="other">আমার iPhone-এ › Android থেকে-এ %2$dটির মধ্যে %1$dটি ফাইল</item>
+    </plurals>
+    <string name="send_to_android_channel">iOS থেকে আসা ফাইল</string>
+    <string name="send_to_android_received">iOS থেকে প্রাপ্ত (Download/iOS)</string>
+</resources>

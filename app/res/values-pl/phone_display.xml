@@ -1,0 +1,24 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="phone_display">Wyświetlacz</string>
+    <string name="display_next_boot">Zastosuje się przy następnym uruchomieniu iPhone\'a.</string>
+    <string name="phone_zoom">Rozmiar interfejsu</string>
+    <string name="phone_quality">Jakość renderowania</string>
+    <string name="phone_quality_no_clock">brak zegara na pasku stanu</string>
+    <string name="phone_pixel_perfect">Wyświetlanie 1:1 (pixel-perfect)</string>
+    <string name="phone_pixel_perfect_detail">Wyśrodkowuje ekran iPhone\'a w skali 1:1 z czarnymi pasami, gdy się mieści. Skaluje w dół w mniejszych oknach.</string>
+    <string name="phone_points">%1$d pt szerokości · mniej punktów powiększa interfejs</string>
+    <string name="phone_points_native">%1$d pt szerokości · odpowiada rozdzielczości tego ekranu w 3×</string>
+    <string name="phone_points_auto">Auto · %1$d pt (%2$s w %3$d×, mieści się na ekranie)</string>
+    <string name="phone_points_auto_native">Auto · %1$d pt (%2$s w %3$d×, natywne 1:1)</string>
+    <string name="phone_points_auto_min">Auto · %1$d pt (%2$s w %3$d×, najmniejsza szerokość)</string>
+    <string name="phone_points_auto_fallback">Auto · %1$d pt (%2$s w %3$d×)</string>
+    <string name="phone_points_auto_cpu">Auto · przy użyciu CPU: %1$d pt (%2$s w 2×)</string>
+    <string name="phone_next_boot">Zapisano. Wymuś zatrzymanie iDroid w ustawieniach aplikacji Androida i otwórz go ponownie, aby zastosować. Domyślnie: 390 pt w 3×.</string>
+    <string name="phone_quality_auto">Auto · 2× z oszczędzaniem baterii Androida przy rozruchu, w przeciwnym razie 3×</string>
+    <string name="settings_dynamic_island">Dynamic Island</string>
+    <string name="settings_dynamic_island_off">Wył.</string>
+    <string name="settings_dynamic_island_activities">Z Wydarzeniami na żywo</string>
+    <string name="settings_dynamic_island_always">Zawsze</string>
+    <string name="settings_dynamic_island_detail">iOS wyświetla własny Dynamic Island w miejscu notcha iPhone\'a 14, dopasowany do rozmiaru interfejsu. Przy opcji Z Wydarzeniami na żywo wyspa pojawia się tylko podczas ich działania; opcja Zawsze pokazuje jej pigułkę również w stanie bezczynności, jak na iPhonie. Zastosuje się przy następnym uruchomieniu iPhone\'a.</string>
+</resources>

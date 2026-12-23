@@ -1,0 +1,43 @@
+fstatat folder link, none: folder
+fstatat folder link, nofollow: link
+fstatat folder link, nofollow any: link
+fstatat file link, nofollow any: link
+fstatat file, nofollow any: file
+fstatat through a link, nofollow: file
+fstatat through a link, nofollow any: errno 62
+faccessat file link, nofollow any: 0
+faccessat file, nofollow any: 0
+faccessat through a link, nofollow any: 62
+fchmodat file link, nofollow any: 0
+fchmodat file link, target: unchanged
+fchmodat file, nofollow any: 0
+fchmodat through a link, nofollow any: 62
+fchmodat through a link, target: unchanged
+fchownat file, nofollow any: 0
+fchownat through a link, nofollow any: 62
+fstatat folder link/, nofollow: folder
+fstatat folder link/, nofollow any: errno 62
+faccessat folder link/, nofollow: 0
+faccessat folder link/, nofollow any: 62
+fchmodat folder link/, nofollow: 0
+fchmodat folder link/, nofollow, folder: changed
+fchmodat folder link/, nofollow any: 62
+fchmodat folder link/, nofollow any, folder: unchanged
+fchownat folder link/, nofollow: 0
+fchownat folder link/, nofollow any: 62
+utimensat file, nofollow any: 0
+utimensat through a link, nofollow any: 62
+linkat file, nofollow any: 0
+linkat file link, none: 0
+linkat file link, none, made: link
+linkat file link, nofollow any: 0
+linkat file link, nofollow any, made: link
+linkat file link, follow and nofollow any: 62
+linkat through a link, nofollow any: 62
+linkat into a link, nofollow any: 62
+unlinkat through a link, nofollow any: 62
+unlinkat through a link, target: unchanged
+unlinkat file link, nofollow any: 0
+unlinkat file link, the link: errno 2
+unlinkat file link, target: unchanged
+end: reached

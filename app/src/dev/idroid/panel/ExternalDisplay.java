@@ -26,25 +26,34 @@ import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
 
-import java.util.function.Predicate;
-
 /**
- * Routes macOS rendering to a connected presentation display (USB-C DP/HDMI,
+ * Routes macOS or tvOS rendering to a connected presentation display (USB-C DP/HDMI,
  * wireless Miracast/Cast, or simulated secondary display) while turning the
- * phone screen into a dedicated trackpad.
+ * phone screen into a dedicated trackpad or TV remote.
  */
-final class MacExternalDisplay implements DisplayManager.DisplayListener {
+final class ExternalDisplay implements DisplayManager.DisplayListener {
     private static final long IMMERSIVE_REHIDE_DELAY_MS = 2000;
 
-    interface Listener {
+    /** What the activity does for the window on the external display. All on the main thread. */
+    interface Host {
         void onExternalDisplayChanged(boolean available, boolean active, String label);
+
+        /** A key that came to the external window; true if consumed. */
+        boolean onKey(KeyEvent event);
+
+        /** A touch or a generic motion in the external window, `width` by `height`; true if consumed. */
+        boolean onPointer(MotionEvent event, int width, int height, boolean touch);
+
+        /** Android's back, where the system does not send it as a key. */
+        void onBack();
+
+        /** The external window got the input focus, or lost it (also by going away). */
+        void onFocus(boolean focused);
     }
 
     private final Activity activity;
     private final PanelView panel;
-    private final Listener listener;
-    private final Predicate<KeyEvent> keyHandler;
-    private final Runnable onFocusLost;
+    private final Host host;
     private final DisplayManager displayManager;
     private final Handler handler = new Handler(Looper.getMainLooper());
 
@@ -75,13 +84,10 @@ final class MacExternalDisplay implements DisplayManager.DisplayListener {
         return pickDisplay(c);
     }
 
-    MacExternalDisplay(Activity activity, PanelView panel, Listener listener,
-                       Predicate<KeyEvent> keyHandler, Runnable onFocusLost) {
+    ExternalDisplay(Activity activity, PanelView panel, Host host) {
         this.activity = activity;
         this.panel = panel;
-        this.listener = listener;
-        this.keyHandler = keyHandler;
-        this.onFocusLost = onFocusLost;
+        this.host = host;
         this.displayManager = activity.getSystemService(DisplayManager.class);
         this.lastActivityDisplayId = activityDisplayId(activity);
         this.enabled = this.lastActivityDisplayId == Display.DEFAULT_DISPLAY;
@@ -211,12 +217,12 @@ final class MacExternalDisplay implements DisplayManager.DisplayListener {
                 // Display already detached.
             }
             panel.setExternalSurface(null, 0, 0);
-            if (onFocusLost != null) onFocusLost.run();
+            host.onFocus(false);
         }
     }
 
     private void notifyListener(boolean available, boolean active, String label) {
-        if (listener != null) listener.onExternalDisplayChanged(available, active, label);
+        host.onExternalDisplayChanged(available, active, label);
     }
 
     private static String formatLabel(Display d) {
@@ -252,7 +258,7 @@ final class MacExternalDisplay implements DisplayManager.DisplayListener {
                 Display cur = pickDisplay(activity, activityDisplayId(activity));
                 if (cur != null && cur.getDisplayId() == dismissedId) enabled = false;
                 panel.setExternalSurface(null, 0, 0);
-                if (onFocusLost != null) onFocusLost.run();
+                host.onFocus(false);
                 sync();
             });
             surfaceView = new SurfaceView(getContext());
@@ -270,6 +276,9 @@ final class MacExternalDisplay implements DisplayManager.DisplayListener {
                 w.setBackgroundDrawable(new ColorDrawable(Color.BLACK));
                 w.clearFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
                 w.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                // Physical keys must reach dispatchKeyEvent before an Android IME (as in MainActivity).
+                if (Device.current(activity) == Device.TV)
+                    w.addFlags(WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM);
                 if (Build.VERSION.SDK_INT >= 30) {
                     w.setDecorFitsSystemWindows(false);
                     installInsetsListener(w);
@@ -285,7 +294,7 @@ final class MacExternalDisplay implements DisplayManager.DisplayListener {
             super.onWindowFocusChanged(hasFocus);
             windowFocused = hasFocus;
             if (hasFocus) hideSystemBars(getWindow());
-            else if (onFocusLost != null) onFocusLost.run();
+            host.onFocus(hasFocus);
         }
 
         @Override
@@ -294,7 +303,7 @@ final class MacExternalDisplay implements DisplayManager.DisplayListener {
             Window w = getWindow();
             View decor = w != null ? w.peekDecorView() : null;
             if (decor != null) decor.removeCallbacks(rehideBars);
-            if (onFocusLost != null) onFocusLost.run();
+            host.onFocus(false);
             super.onStop();
         }
 
@@ -315,22 +324,25 @@ final class MacExternalDisplay implements DisplayManager.DisplayListener {
 
         @Override
         public boolean dispatchKeyEvent(KeyEvent event) {
-            if (keyHandler != null && keyHandler.test(event)) return true;
+            if (host.onKey(event)) return true;
             return super.dispatchKeyEvent(event);
         }
 
         @Override
+        @SuppressWarnings("deprecation")
+        public void onBackPressed() {
+            host.onBack();
+        }
+
+        @Override
         public boolean dispatchGenericMotionEvent(MotionEvent event) {
-            if (panel.handleMouseEvent(event, surfaceView.getWidth(), surfaceView.getHeight(), true)) return true;
+            if (host.onPointer(event, surfaceView.getWidth(), surfaceView.getHeight(), false)) return true;
             return super.dispatchGenericMotionEvent(event);
         }
 
         @Override
         public boolean dispatchTouchEvent(MotionEvent event) {
-            if (PanelView.isMouseEvent(event)
-                    && panel.handleMouseEvent(event, surfaceView.getWidth(), surfaceView.getHeight(), true)) {
-                return true;
-            }
+            if (host.onPointer(event, surfaceView.getWidth(), surfaceView.getHeight(), true)) return true;
             return super.dispatchTouchEvent(event);
         }
 

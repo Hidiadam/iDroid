@@ -556,6 +556,7 @@ int main() {
   if (proc::is_early_shed_appex(nullptr) ||
       proc::is_early_shed_appex("") ||
       proc::is_early_shed_appex("/System/Library/ExtensionKit/Extensions/Wallpaper.appex/Contents/MacOS/Wallpaper") ||
+      proc::is_early_shed_appex("/System/Library/ExtensionKit/Extensions/PhotosPosterProvider.appex/PhotosPosterProvider") ||
       proc::is_early_shed_appex("/Applications/iDroidAssistant.app/PlugIns/Share.appex/Share") ||
       proc::is_early_shed_appex("/Applications/iDroidAssistant.app/PlugIns/Folder.appex/Folder") ||
       proc::is_early_shed_appex("/System/Library/Frameworks/WebKit.framework/XPCServices/com.apple.WebKit.WebContent.appex/com.apple.WebKit.WebContent") ||
@@ -620,6 +621,7 @@ int main() {
     const char* settings = "/System/Library/ExtensionKit/Extensions/Wallpaper.appex/Contents/MacOS/Wallpaper";
     const char* image = "/System/Library/ExtensionKit/Extensions/WallpaperImageExtension.appex/Contents/MacOS/WallpaperImageExtension";
     const char* aerial = "/System/Library/ExtensionKit/Extensions/WallpaperAerialsExtension.appex/Contents/MacOS/WallpaperAerialsExtension";
+    const char* photosPoster = "/System/Library/ExtensionKit/Extensions/PhotosPosterProvider.appex/PhotosPosterProvider";
     const char* app = "/Applications/MobileSafari.app/MobileSafari";
     struct {
       const char* path;
@@ -629,6 +631,7 @@ int main() {
         {widget, 15, 0}, {share, 15, -1}, {folder, 15, -1}, {webkit, 15, -1}, {daemon, 15, -1},
         {settings, 33, -1}, {settings, 14, -1}, {settings, 11, 0},
         {image, 33, -1}, {aerial, 33, -1}, {image, 11, 0}, {aerial, 11, 0},
+        {photosPoster, 33, -1}, {photosPoster, 14, -1}, {photosPoster, 11, 0},
         {share, 11, 0},  {folder, 11, 0}, {webkit, 11, -1}, {daemon, 11, -1},
         {webkit, 8, 1},  {daemon, 8, 1},  {app, 8, -1},     {widget, 8, 0},
     };

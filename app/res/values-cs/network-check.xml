@@ -1,0 +1,30 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="net_lan">Místní síť</string>
+    <string name="net_lan_on">Povoleno · Přístup spravujte v nastavení Androidu</string>
+    <string name="net_lan_off">Povolit aplikacím hosta připojení k zařízením ve vaší místní síti</string>
+    <string name="net_check">Diagnostika sítě</string>
+    <string name="net_check_detail">Zkontrolovat připojení Androidu, DNS a HTTPS hosta</string>
+    <string name="net_host">Android · %s</string>
+    <string name="net_validated">Internet ověřen</string>
+    <string name="net_unverified">Internet neověřen</string>
+    <string name="net_unknown">Stav neznámý</string>
+    <string name="net_offline">Žádná aktivní síť</string>
+    <string name="net_consent">Síť hosta ještě nebyla testována. Spustit kontrolu uvnitř %1$s? Zkontroluje rozhraní, přeloží example.com a odešle požadavek HTTPS HEAD na https://example.com/ bez souborů cookie, přihlašovacích údajů nebo souborů. Stránka může vidět vaši veřejnou IP adresu.</string>
+    <string name="net_run">Spustit kontrolu</string>
+    <string name="net_not_running">Host nebyl testován. Spusťte vybraný systém a zkuste to znovu.</string>
+    <string name="net_unavailable">Žádný výsledek od hosta. Zkontrolujte, zda v hostovi běží aktuální verze pomocníka iDroid.</string>
+    <string name="net_in_progress">Kontrola %s…</string>
+    <string name="net_busy">Předchozí kontrola stále běží v %s. Zkuste to později.</string>
+    <string name="net_previous">Předchozí kontrola\n\n%s</string>
+    <string name="net_report">%1$s · example.com\nRozhraní (en0 IPv4) · %2$s\nDNS · %3$s\nHTTPS · %4$s</string>
+    <string name="net_ok">Úspěch</string>
+    <string name="net_failed">Selhalo</string>
+    <string name="net_timeout">Vypršel časový limit</string>
+    <string name="net_skipped">Netestováno</string>
+    <string name="net_http">Připojeno, server vrátil stav jiný než 2xx</string>
+    <string name="net_tls">Chyba TLS nebo certifikátu</string>
+    <string name="net_context">VPN · %1$s\nSoukromé DNS · %2$s</string>
+    <string name="net_enabled">Zapnuto</string>
+    <string name="net_disabled">Vypnuto</string>
+</resources>

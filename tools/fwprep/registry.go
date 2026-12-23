@@ -197,6 +197,8 @@ type regNode struct {
 }
 
 // Values iBoot would fill in from syscfg; anything else left as a placeholder is dropped.
+// Firmware DeviceTree templates also ship some of these (e.g. chip-id, board-id,
+// unique-chip-id) as non-placeholder all-zero buffers, so those are filled as well.
 var fills = map[string][]byte{
 	"serial-number":           []byte("F2LXJ0NN0D27\x00"),
 	"mlb-serial-number":       []byte("C07D27000000000AB\x00"),
@@ -268,9 +270,32 @@ var padFills = map[string][]byte{
 	"board-id":                u32(0x04),
 }
 
-func padAdded() map[string][]kv {
+func doubleScaleAdded() map[string][]kv {
 	chosen := append([]kv{}, phoneAdded["chosen"]...)
 	return map[string][]kv{"chosen": append(chosen, kv{"display-scale", vData(u32(2))})}
+}
+
+// Apple TV 4K, 3rd generation (AppleTV14,1, J255AP, A15 T8110, board 2): what iBoot would
+// fill in of its own (A2737 and MN873 are the numbers it is sold under; the serials stand for
+// ones). Its one display is a television's, at @2x: a 4K picture of a 1080-point interface.
+var tvFills = map[string][]byte{
+	"serial-number":           []byte("F2LXJ0NNJ255\x00"),
+	"mlb-serial-number":       []byte("C07J25500000000AB\x00"),
+	"region-info":             []byte("LL/A\x00"),
+	"model-number":            []byte("MN873\x00"),
+	"regulatory-model-number": []byte("A2737\x00"),
+	"chip-id":                 u32(0x8110),
+	"board-id":                u32(0x02),
+}
+
+// HomeView (J490AP). Chip and board IDs from the restore manifest.
+// Like the other device profiles, the serials are placeholders.
+var homeViewFills = map[string][]byte{
+	"serial-number":     []byte("H0MEV1EWJ490\x00"),
+	"mlb-serial-number": []byte("C07J49000000000AB\x00"),
+	"region-info":       []byte("LL/A\x00"),
+	"chip-id":           u32(0x8140),
+	"board-id":          u32(0x02),
 }
 
 var deviceFills map[string][]byte
@@ -295,16 +320,39 @@ type ids struct{ next uint64 }
 
 func (i *ids) take() uint64 { i.next++; return i.next - 1 }
 
+func isAllZero(b []byte) bool {
+	for _, x := range b {
+		if x != 0 {
+			return false
+		}
+	}
+	return true
+}
+
+func fillProp(name string, primary, fallback map[string][]byte) ([]byte, bool) {
+	if f, ok := primary[name]; ok {
+		return f, true
+	}
+	if f, ok := fallback[name]; ok {
+		return f, true
+	}
+	return nil, false
+}
+
 func dtToNodes(n *dtNode, id *ids) *regNode {
 	var props vDict
 	for _, p := range n.props {
 		if p.placeholder {
-			if f, ok := deviceFills[p.name]; ok {
-				props.set(p.name, vData(f))
-			} else if f, ok := fills[p.name]; ok {
+			if f, ok := fillProp(p.name, deviceFills, fills); ok {
 				props.set(p.name, vData(f))
 			}
 			continue
+		}
+		if len(p.value) > 0 && isAllZero(p.value) {
+			if f, ok := fillProp(p.name, deviceFills, fills); ok {
+				props.set(p.name, vData(f))
+				continue
+			}
 		}
 		props.set(p.name, vData(p.value))
 	}
@@ -392,7 +440,15 @@ func buildRegistryWithIdentity(dt *dtNode, camera bool, devID *deviceIdentity) *
 		deviceFills, deviceAdded = watchFills, watchAdded
 	}
 	if strings.HasPrefix(cstr(m), "iPad") {
-		deviceFills, deviceAdded = padFills, padAdded()
+		deviceFills, deviceAdded = padFills, doubleScaleAdded()
+	}
+	homeView := cstr(m) == "HomeAccessory17,1"
+	if homeView {
+		deviceFills, deviceAdded = homeViewFills, doubleScaleAdded()
+	}
+	tv := cstr(m) == "AppleTV14,1"
+	if tv {
+		deviceFills, deviceAdded = tvFills, doubleScaleAdded()
 	}
 	if devID != nil {
 		deviceFills = applyIdentityFills(deviceFills, devID)
@@ -458,6 +514,13 @@ func buildRegistryWithIdentity(dt *dtNode, camera bool, devID *deviceIdentity) *
 		volume("disk0s1s6", "xART", "xART", true, false, ""),
 		volume("disk0s1s7", "Hardware", "Hardware", true, false, ""),
 	}
+	if homeView {
+		// HomeView's newfs_apfs looks up both the partition scheme and
+		// its media when usermanagerd creates the guest profile. Reserve
+		// index 7 for that User volume (see kernel/iokit.cpp).
+		container.chain = cat(container.chain[1:], "AppleAPFSContainer", "AppleAPFSContainerScheme", "IOPartitionScheme")
+		container.children = append(container.children, volume("disk0s1s8", "User", "Guest", true, false, ""))
+	}
 	physical := &regNode{name: "APPLE SSD", class: "IOMedia", chain: media, planes: 1, id: id.take(),
 		props: vDict{{"BSD Name", vStr("disk0")}, {"Whole", vBool(true)}, {"Size", vNum(128 << 30)},
 			{"BSD Major", vNum(1)}, {"BSD Minor", vNum(0)}, {"Preferred Block Size", vNum(4096)},
@@ -467,6 +530,9 @@ func buildRegistryWithIdentity(dt *dtNode, camera bool, devID *deviceIdentity) *
 			{"BSD Major", vNum(1)}, {"BSD Minor", vNum(1)}, {"Preferred Block Size", vNum(4096)},
 			{"Whole", vBool(false)}, {"Size", vNum(128 << 30)}},
 		children: []*regNode{container}}}
+	if homeView {
+		physical.children[0].chain = cat(media, "AppleAPFSMedia")
+	}
 	blkDev := &regNode{name: "IOBlockStorageDevice", class: "IOBlockStorageDevice",
 		chain: []string{"IOBlockStorageDevice", "IOService", "IORegistryEntry", "OSObject"},
 		planes: 1, id: id.take(), children: []*regNode{physical}}
@@ -478,10 +544,17 @@ func buildRegistryWithIdentity(dt *dtNode, camera bool, devID *deviceIdentity) *
 	// with firmware and calibration that are not here; a touch screen that reports
 	// finished digitizer events is what the host's touches amount to. Buttons: the side
 	// and volume buttons, keys of the consumer page.
-	services = append(services, hidService(id, "touchscreen", "Touchscreen", 0x0D, 0x04, vDict{{"DisplayIntegrated", vBool(true)}}))
+	if tv {
+		// A permanent keyboard for the remote's arrows, Return and Escape.
+		// Built-In keeps ikernel from treating it as a hotplug slot.
+		services = append(services, hidService(id, "keyboard", "Keyboard", 0x01, 0x06,
+			vDict{{"Built-In", vBool(true)}, {"Transport", vStr("USB")}}))
+	} else {
+		services = append(services, hidService(id, "touchscreen", "Touchscreen", 0x0D, 0x04, vDict{{"DisplayIntegrated", vBool(true)}}))
+	}
 	services = append(services, hidService(id, "buttons", "Buttons", 0x0C, 0x01, nil))
 	// The motion sensors: the phone's (a watch's are not fed by anything yet).
-	if !watch {
+	if !watch && !tv && !homeView {
 		services = append(services, stylusService(id))
 		services = append(services, motionServices(id)...)
 		services = append(services, ringerService(id), keyboardService(id), gamepadService(id), mouseService(id), lightService(id))
@@ -530,17 +603,47 @@ func buildRegistryWithIdentity(dt *dtNode, camera bool, devID *deviceIdentity) *
 	drop(tree, "baseband")
 	// Display: the framebuffer service sits on the DeviceTree's display pipe (disp0), where
 	// IOMobileFramebuffer.framework looks for device_type and the panel properties.
-	if disp0 := find(tree, "disp0"); disp0 != nil {
-		disp0.children = append(disp0.children, &regNode{name: "disp0", class: "IOMobileFramebufferShim",
+	if tv {
+		drop(tree, "dispext0")
+	}
+	disp0 := find(tree, "disp0")
+	if disp0 == nil && tv {
+		if armIO := find(tree, "arm-io"); armIO != nil {
+			disp0 = &regNode{
+				name:   "disp0",
+				class:  "IOService",
+				chain:  []string{"IOService", "IORegistryEntry", "OSObject"},
+				planes: 2,
+				id:     id.take(),
+				props: vDict{
+					{"name", vData([]byte("disp0\x00"))},
+					{"device_type", vData([]byte("display-subsystem\x00"))},
+					{"compatible", vData([]byte("disp0,t8110\x00"))},
+					{"primary", vData(u32(0))},
+					{"dot-pitch-float", vData(u32(0x43100000))}, // 144.0f
+				},
+			}
+			armIO.children = append(armIO.children, disp0)
+		}
+	}
+	if disp0 != nil {
+		fb := &regNode{name: "disp0", class: "IOMobileFramebufferShim",
 			chain: append([]string{"IOMobileFramebufferShim", "IOMobileFramebuffer"}, base...), planes: 1, id: id.take(),
 			props: vDict{{"IOClass", vStr("IOMobileFramebufferShim")}, {"IOProviderClass", vStr("AppleARMIODevice")},
 				{"IOUserClientClass", vStr("IOMobileFramebufferUserClient")}, {"IOMFBDisplayExternal", vBool(false)},
-				{"IOMFBNumLayers", framebufferLayers()}}})
+				{"IOMFBNumLayers", framebufferLayers()}}}
+		if tv {
+			tvDisplay(fb, panels[cstr(m)])
+		}
+		disp0.children = append(disp0.children, fb)
 	}
-	// On the OLED phone the same interface is a virtual control, not a claim
-	// about the physical panel. Without it CoreBrightness ignores slider changes.
-	if node := find(tree, "backlight"); node != nil && (lcd(dt) || strings.HasPrefix(cstr(m), "iPhone")) {
-		node.children = append(node.children, backlightService(node, id))
+	if node := find(tree, "backlight"); node != nil {
+		clampBacklightEDRHeadroom(&node.props)
+		// On the OLED phone the same interface is a virtual control, not a claim
+		// about the physical panel. Without it CoreBrightness ignores slider changes.
+		if lcd(dt) || strings.HasPrefix(cstr(m), "iPhone") {
+			node.children = append(node.children, backlightService(node, id))
+		}
 	}
 	// The platform expert is named after the board and carries the device tree root's model
 	// and compatible; a tree without them is taken for the phone's.
@@ -583,6 +686,49 @@ func framebufferLayers() value {
 	return vDict{{"MaxNumLayers", vU32(1)}, {"FullFrameRequired", vBool(true)}}
 }
 
+// A single preferred 4K SDR mode for the TV's virtual display.
+func tvDisplay(fb *regNode, panel [3]int) {
+	w, h := panel[0], panel[1]
+	fb.props.set("IOFBTransform", vU32(0))
+	fb.props.set("IOMFBUUID", vStr("69447269-6F69-4400-8000-000000000000"))
+	fb.props.set("IOMFBDisplayRefresh", vU32(60))
+	fb.props.set("DisplayAttributes", vDict{
+		{"ProductAttributes", vDict{
+			{"ManufacturerID", vStr("APP")},
+			{"LegacyManufacturerID", vU32(0x0610)},
+			{"ProductID", vU32(0xA050)},
+			{"ProductName", vStr("Virtual Display")},
+			{"SerialNumber", vU32(0)},
+			{"YearOfManufacture", vU32(2026)},
+			{"WeekOfManufacture", vU32(1)},
+			{"MaxHorizontalImageSize", vU32(23)},
+			{"MaxVerticalImageSize", vU32(13)},
+		}},
+		{"DefaultColorSpaceIsSRGB", vBool(true)},
+	})
+	fb.props.set("ColorElements", vArray{
+		vDict{
+			{"ID", vU32(1)}, {"PixelEncoding", vU32(0)}, {"Depth", vU32(8)},
+			{"Colorimetry", vU32(1)}, {"EOTF", vU32(0)}, {"DynamicRange", vU32(0)},
+			{"Range", vU32(0)}, {"Score", vU32(1)},
+		},
+	})
+	fb.props.set("TimingElements", vArray{
+		vDict{
+			{"ID", vU32(1)}, {"IsPreferred", vBool(true)}, {"IsVirtual", vBool(false)}, {"Score", vU32(1)},
+			{"HorizontalAttributes", vDict{
+				{"Active", vU32(uint32(w))}, {"Total", vU32(uint32(w + 80))},
+				{"PreciseSyncRate", vU32(60 << 16)}, {"SyncRate", vU32(60 << 16)},
+			}},
+			{"VerticalAttributes", vDict{
+				{"Active", vU32(uint32(h))}, {"Total", vU32(uint32(h + 60))},
+				{"PreciseSyncRate", vU32(60 << 16)}, {"SyncRate", vU32(60 << 16)},
+			}},
+			{"ColorModes", vArray{vU32(1)}},
+		},
+	})
+}
+
 // powerd matches this IOPMPowerSource. The kernel overlays one host reading per
 // request. Capacities are in mAh, except CurrentCapacity and MaxCapacity (percent).
 // lcd says whether the tree's panel is lit from behind (an iPad mini's), not one whose
@@ -596,6 +742,23 @@ func lcd(dt *dtNode) bool {
 		}
 	}
 	return false
+}
+
+// The host panel presents SDR (ADATASPACE_SRGB) with no physical luminance boost
+// above SDR white. Clamp DeviceTree EDR headroom above 1.0 (16.16 fixed-point) to
+// 1.0 so libEDR does not scale SDR UI down by 1/headroom when apps show HDR media.
+func clampBacklightEDRHeadroom(props *vDict) {
+	const oneFixed = 1 << 16
+	for _, key := range []string{"EDRPotentialHeadroom", "EDRReferenceHeadroom"} {
+		v, _ := props.get(key)
+		d, ok := v.(vData)
+		if !ok || len(d) != 4 {
+			continue
+		}
+		if binary.LittleEndian.Uint32(d) > oneFixed {
+			props.set(key, vData(u32(oneFixed)))
+		}
+	}
 }
 
 // The backlight's driver, which an LCD has (AppleARMBacklight), the child of the tree's
@@ -684,6 +847,9 @@ func hidService(id *ids, name, product string, page, usage uint64, extra vDict) 
 func stylusService(id *ids) *regNode {
 	return hidService(id, "stylus", "Apple Pencil", 0x0D, 0x20, vDict{
 		{"DisplayIntegrated", vBool(true)},
+		// BackBoardHIDTouchEventProcessor uses this for UITouch.maximumPossibleForce. Without
+		// it UIKit clamps force to zero. Match kMaxPencilPressure in kernel/iokit.cpp.
+		{"AccurateMaxDigitizerPressureValue", vNum(500)},
 		{"DeviceUsagePairs", vArray{
 			vDict{{"DeviceUsagePage", vNum(0x0D)}, {"DeviceUsage", vNum(0x20)}},
 			vDict{{"DeviceUsagePage", vNum(0x0D)}, {"DeviceUsage", vNum(0x02)}},
@@ -885,18 +1051,18 @@ func makeRegistry(devicetree, out string, camera bool) error {
 
 // Bump whenever what buildRegistry makes changes: a root made before is made again at its
 // next boot (refreshRegistry).
-const registryVersion = "18\n"
+const registryVersion = "21\n"
 
 // The same for what buildRegistry makes of a watch's tree alone, so that a change there makes
 // the watches' registries again and leaves the phones' (which keep no tree to make one from
 // where an older fwprep installed them).
-const watchRegistryVersion = "3.5\n"
+const watchRegistryVersion = "3.7\n"
 
 // The same for macOS roots.
-const macRegistryVersion = "mac-7\n"
+const macRegistryVersion = "mac-12\n"
 
 // And of an iPad's tree.
-const padRegistryVersion = "pad-9\n"
+const padRegistryVersion = "pad-12\n"
 
 // stampFor is the version a registry made from this tree is stamped with.
 func stampFor(dt *dtNode) string {
@@ -906,6 +1072,10 @@ func stampFor(dt *dtNode) string {
 		return macRegistryVersion
 	} else if strings.HasPrefix(cstr(m), "iPad") {
 		return padRegistryVersion
+	} else if cstr(m) == "HomeAccessory17,1" {
+		return "homeview-3\n"
+	} else if cstr(m) == "AppleTV14,1" {
+		return "tv-2\n"
 	}
 	return registryVersion
 }
@@ -959,8 +1129,8 @@ func refreshRegistry(root, tree string) (bool, error) {
 		return false, fmt.Errorf("registry.bin is missing or invalid (%w) and no device tree is available", regErr)
 	}
 	switch string(stamp) {
-	case "", "1\n", "2\n", "3\n", "4\n", "5\n", "6\n", "7\n", "8\n", "9\n", "10\n", "11\n", "12\n", "13\n", "14\n", "15\n", "16\n", "17\n":
-		if err := migrateRegistry(dir); err != nil {
+	case "", "1\n", "2\n", "3\n", "4\n", "5\n", "6\n", "7\n", "8\n", "9\n", "10\n", "11\n", "12\n", "13\n", "14\n", "15\n", "16\n", "17\n", "18\n", "19\n", "20\n":
+		if err := migrateRegistry(root, dir); err != nil {
 			return true, err
 		}
 		clearMobileGestaltCache(root)

@@ -13,3 +13,9 @@ xcrun --sdk iphoneos clang -arch arm64e -miphoneos-version-min=16.0 -O2 \
     -Wl,-install_name,/System/Library/MediaCapture/ISP.mediacapture \
     guest/camera/provider.m guest/camera/preview-layer.m guest/camera/encoder.m -o "$out"
 codesign -fs - "$out"
+
+zoom=build/camera/idroid-camera-zoom.dylib
+xcrun --sdk iphoneos clang -arch arm64e -miphoneos-version-min=16.0 -O2 \
+    -dynamiclib -fno-objc-msgsend-selector-stubs -framework Foundation \
+    -install_name /usr/libexec/idroid-camera-zoom.dylib guest/camera/CameraZoom.m -o "$zoom"
+codesign -fs - "$zoom"

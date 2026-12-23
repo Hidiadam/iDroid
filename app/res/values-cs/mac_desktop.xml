@@ -1,0 +1,126 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="settings_mac_mouse">Dotyk jako myš</string>
+    <string name="settings_mac_mouse_detail">V režimu Dotyk jako myš klepnutím kliknete nebo posunutím táhnete. Klepnutím dvěma prsty kliknete pravým tlačítkem nebo jejich posunutím posouváte obsah. Podržením tlačítka ukazatele na liště kláves vyberete režim.</string>
+    <string name="mac_command_key">Klávesa Command a zkratky Macu</string>
+    <string name="mac_shortcut_undo">Zpět</string>
+    <string name="mac_shortcut_redo">Znovu</string>
+    <string name="mac_shortcut_find">Hledat</string>
+    <string name="mac_shortcut_save">Uložit</string>
+    <string name="mac_shortcut_full_screen">Celá obrazovka</string>
+    <string name="mac_unicode_input">Pište pomocí vstupní metody Androidu. Dočasně použijte na Macu vstup Unicode Hex Input.</string>
+    <string name="mac_unicode_unavailable">Vstup Unicode není k dispozici. Přihlaste se na Macu a zkuste to znovu.</string>
+    <string name="mac_unicode_modifier">Nic nebylo odesláno. Před zadáním textu uvolněte modifikační klávesy.</string>
+    <string name="mac_unicode_unsupported">Nic nebylo odesláno. Tento text obsahuje nepodporované znaky. Ke zkopírování na Mac použijte Schránku.</string>
+    <string name="mac_unicode_retry">Text nebyl odeslán. Počkejte na dokončení psaní a zkuste odeslat nejvýše 256 znaků najednou.</string>
+    <string name="mac_desktop_title">Plocha na počítači</string>
+    <string name="mac_desktop_summary_off">Použít macOS na celé obrazovce počítače přes scrcpy nebo externí displej</string>
+    <string name="mac_desktop_summary_on">Připraveno · %1$s</string>
+    <string name="mac_desktop_summary_connected">Displej připojen · %1$s</string>
+
+    <string name="mac_desktop_status_heading">Kontrola prostředí</string>
+    <string name="mac_desktop_check_android">Android a vstup UHID</string>
+    <string name="mac_desktop_check_android_uhid">Android %1$s (API %2$d): podporován virtuální displej + UHID myš a klávesnice</string>
+    <string name="mac_desktop_check_android_mirror">Android %1$s (API %2$d): doporučeno Zrcadlení + UHID nebo Externí displej (pro UHID myš na virtuálním displeji je nutný Android 15+)</string>
+    <string name="mac_desktop_check_android_sdk">Android %1$s (API %2$d): virtuální displej SDK nebo režim Externí displej (pro UHID a zvuk je nutný Android 11+)</string>
+    <string name="mac_desktop_check_android_mirror_sdk">Android %1$s (API %2$d): Zrcadlení (SDK) nebo režim Externí displej (pro virtuální displej je nutný Android 10+, pro UHID a zvuk Android 11+)</string>
+    <string name="mac_desktop_check_dev">Možnosti pro vývojáře</string>
+    <string name="mac_desktop_check_dev_on">Povoleno</string>
+    <string name="mac_desktop_check_dev_off">Vypnuto: povolte v části O telefonu (7× klepněte na Číslo sestavení), abyste mohli používat ADB a scrcpy</string>
+    <string name="mac_desktop_check_adb">Ladění USB</string>
+    <string name="mac_desktop_check_adb_on">Povoleno</string>
+    <string name="mac_desktop_check_adb_off">Vypnuto: zapněte Ladění USB v Možnostech pro vývojáře, aby se scrcpy mohl připojit z počítače</string>
+    <string name="mac_desktop_check_display">Externí displej</string>
+    <string name="mac_desktop_check_display_found">Připojeno: %1$s</string>
+    <string name="mac_desktop_check_display_none">Zatím nic nepřipojeno — připojte USB-C HDMI/DP nebo spusťte scrcpy na počítači</string>
+
+    <string name="mac_desktop_setup_heading">Nastavení počítače (scrcpy)</string>
+    <string name="mac_desktop_setup_body">Nainstalujte na počítač scrcpy (doporučeno v3.3 nebo novější) a ADB a poté připojte telefon přes USB nebo bezdrátové ADB. Před spuštěním příkazu s vlastním rozlišením povolte Plochu na počítači nebo klepněte na Spustit. Operační systém počítače vyberte v pravém horním rohu pole s příkazem:</string>
+    <string name="mac_desktop_setup_install_label">Nainstalovat scrcpy</string>
+    <string name="mac_desktop_setup_linux_note">Pokud vaše distribuce Linuxu obsahuje starší scrcpy (&lt; 3.3), stáhněte si nejnovější vydání z GitHubu.</string>
+    <string name="mac_desktop_setup_releases">Otevřít vydání scrcpy</string>
+    <string name="mac_desktop_setup_done">Mám nainstalovaný scrcpy</string>
+    <string name="mac_desktop_setup_reopen">Průvodce nastavením počítače</string>
+    <string name="mac_desktop_setup_reopen_detail">Pokyny pro instalaci scrcpy a ADB (klepnutím zobrazíte znovu)</string>
+
+    <string name="mac_desktop_launch_heading">Spuštění a příkaz</string>
+    <string name="mac_desktop_launch_cmd_label">Spouštěcí příkaz</string>
+    <string name="mac_desktop_launch_tip_macos">Používá pravý Option jako vlastní zkratkovou klávesu scrcpy, aby Cmd, Ctrl a levý Option směřovaly do macOS. Pokud scrcpy hlásí více zařízení ADB (např. USB + bezdrátové), přidejte -d (USB) nebo -e (bezdrátové).</string>
+    <string name="mac_desktop_launch_tip_pc">Používá pravý Ctrl jako vlastní zkratkovou klávesu scrcpy, aby Ctrl, Alt a Super/Win směřovaly do macOS. Pokud scrcpy hlásí více zařízení ADB (např. USB + bezdrátové), přidejte -d (USB) nebo -e (bezdrátové).</string>
+    <string name="mac_desktop_launch_external_note">Připojte monitor přes USB-C HDMI/DP nebo povolte režim DeX / desktopový režim a poté klepněte na Spustit. macOS se automaticky přepne na externí displej a obrazovka telefonu se změní na trackpad.</string>
+    <string name="mac_desktop_copy">Kopírovat</string>
+    <string name="mac_desktop_copied">Zkopírováno</string>
+    <string name="mac_desktop_share">Sdílet</string>
+    <string name="mac_desktop_share_title">Sdílet příkaz scrcpy</string>
+    <string name="mac_desktop_start">Spustit</string>
+    <string name="mac_desktop_restarting">Restartování macOS…</string>
+
+    <string name="mac_desktop_options_heading">Zobrazení a vstup</string>
+    <string name="mac_desktop_enable">Povolit Plochu na počítači</string>
+    <string name="mac_desktop_enable_on">Použije níže uvedené předvolby rozlišení a vstupu při spuštění macOS</string>
+    <string name="mac_desktop_enable_off">Vypnuto: použije výchozí rozměry obrazovky nebo externího displeje</string>
+    <string name="mac_desktop_resolution">Rozlišení a poměr stran</string>
+    <string name="mac_desktop_resolution_auto_detail">Automaticky · odpovídá cílovému displeji (%1$s)</string>
+    <string name="mac_desktop_resolution_custom_detail">Vlastní · %1$s</string>
+    <string name="mac_desktop_custom_title">Vlastní rozlišení</string>
+    <string name="mac_desktop_custom_hint">Pixely na šířku (šířka 640–3840, výška 480–2560, zaokrouhleno na sudé hodnoty)</string>
+    <string name="mac_desktop_custom_width">Šířka (px)</string>
+    <string name="mac_desktop_custom_height">Výška (px)</string>
+
+    <string name="mac_desktop_mode">Režim připojení</string>
+    <string name="mac_desktop_mode_virtual_uhid">Virtuální displej + UHID</string>
+    <string name="mac_desktop_mode_virtual_uhid_desc">Celoobrazovkové okno na počítači v přesném poměru stran s hardwarovou UHID klávesnicí a myší (Android 15+)</string>
+    <string name="mac_desktop_mode_mirror_uhid">Zrcadlení + UHID</string>
+    <string name="mac_desktop_mode_mirror_uhid_desc">Plná UHID klávesnice a myš na Androidu 11–14 (vypne obrazovku telefonu)</string>
+    <string name="mac_desktop_mode_virtual_sdk">Virtuální displej (SDK)</string>
+    <string name="mac_desktop_mode_virtual_sdk_desc">Virtuální okno na počítači s SDK myší a klávesnicí (Android 10–14)</string>
+    <string name="mac_desktop_mode_mirror_sdk">Zrcadlení (SDK)</string>
+    <string name="mac_desktop_mode_mirror_sdk_desc">Kompatibilní zrcadlení obrazovky se vstupem SDK pro Android 8.0–9</string>
+    <string name="mac_desktop_mode_external">Externí displej / DeX</string>
+    <string name="mac_desktop_mode_external_desc">Přímé USB-C HDMI/DP, DeX nebo vývojářský desktopový displej bez scrcpy</string>
+
+    <string name="mac_desktop_video_codec">Videokodek</string>
+    <string name="mac_desktop_video_codec_h265">H.265 (HEVC)</string>
+    <string name="mac_desktop_video_codec_h265_desc">Vyšší efektivita komprese pro ostřejší text a přechody (doporučeno, pokud je podporováno)</string>
+    <string name="mac_desktop_video_codec_h264">H.264 (AVC)</string>
+    <string name="mac_desktop_video_codec_h264_desc">Nejširší kompatibilita kodéru pro starší zařízení</string>
+    <string name="mac_desktop_video_codec_av1">AV1</string>
+    <string name="mac_desktop_video_codec_av1_desc">Nejvyšší efektivita komprese na zařízeních s hardwarovým kodérem AV1</string>
+
+    <string name="mac_desktop_video_bitrate">Datový tok videa</string>
+    <string name="mac_desktop_video_bitrate_24">24 Mbps</string>
+    <string name="mac_desktop_video_bitrate_24_desc">Nižší šířka pásma — vhodné pro bezdrátové ADB</string>
+    <string name="mac_desktop_video_bitrate_40">40 Mbps</string>
+    <string name="mac_desktop_video_bitrate_40_desc">Vyvážené detaily a čistota barev (doporučeno)</string>
+    <string name="mac_desktop_video_bitrate_60">60 Mbps</string>
+    <string name="mac_desktop_video_bitrate_60_desc">Vysoká kvalita pro QHD / WQXGA přes USB</string>
+    <string name="mac_desktop_video_bitrate_80">80 Mbps</string>
+    <string name="mac_desktop_video_bitrate_80_desc">Maximální věrnost přes USB</string>
+
+    <string name="mac_desktop_full_range_color">Barvy BT.709 v plném rozsahu</string>
+    <string name="mac_desktop_full_range_color_on">Vyžaduje plný výstup 0–255 BT.709 pro omezení vybledlých barev (color-range=1, color-standard=1)</string>
+    <string name="mac_desktop_full_range_color_off">Použije výchozí barevný rozsah a matici kodéru</string>
+
+    <string name="mac_desktop_swap_alt_cmd">Prohodit Alt ↔ Cmd</string>
+    <string name="mac_desktop_swap_alt_cmd_on">Alt funguje jako Command (⌘) a Meta/Win funguje jako Option (⌥) — praktické na klávesnicích Windows/Linux</string>
+    <string name="mac_desktop_swap_alt_cmd_off">Standardní mapování: Alt → Option (⌥), Meta/Win/Cmd → Command (⌘)</string>
+    <string name="mac_desktop_natural_scroll">Přirozené posouvání</string>
+    <string name="mac_desktop_natural_scroll_on">Směr posouvání odpovídá pohybu prstů na trackpadu</string>
+    <string name="mac_desktop_natural_scroll_off">Standardní směr posouvání kolečkem počítačové myši</string>
+    <string name="mac_desktop_hide_overlay">Skrýt tlačítko klávesnice na obrazovce</string>
+    <string name="mac_desktop_hide_overlay_on">Skryje plovoucí tlačítko ⌨ při připojení fyzické klávesnice</string>
+    <string name="mac_desktop_hide_overlay_off">Ponechá plovoucí tlačítko ⌨ na obrazovce, pokud je povoleno v Nastavení</string>
+    <string name="mac_desktop_forward_audio">Přeposílat zvuk do počítače</string>
+    <string name="mac_desktop_forward_audio_on">Přenáší zvuk z macOS přes scrcpy do reproduktorů počítače</string>
+    <string name="mac_desktop_forward_audio_off">Ponechá zvuk v telefonu (--no-audio)</string>
+    <string name="mac_desktop_turn_screen_off">Vypnout obrazovku telefonu</string>
+    <string name="mac_desktop_turn_screen_off_on">Vypne obrazovku telefonu během zrcadlení (--turn-screen-off)</string>
+    <string name="mac_desktop_turn_screen_off_off">Ponechá obrazovku telefonu rozsvícenou během zrcadlení</string>
+    <string name="mac_desktop_footer">Rozlišení a poměr stran se použijí při spuštění nebo restartu macOS.</string>
+
+    <string name="mac_desktop_restart_title">Restartovat macOS v rozlišení %1$s?</string>
+    <string name="mac_desktop_restart_body">macOS aktuálně běží v rozlišení %1$s. Restartovat jej nyní, aby se projevilo nové rozlišení a poměr stran?</string>
+    <string name="mac_desktop_restart_body_unknown">macOS již běží z předchozí relace. Restartovat jej nyní, aby se projevilo %1$s?</string>
+    <string name="mac_desktop_restart_now">Restartovat a spustit</string>
+    <string name="mac_desktop_open_without_restart">Otevřít aktuální relaci</string>
+</resources>

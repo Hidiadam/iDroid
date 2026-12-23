@@ -1,0 +1,8 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="mic_input">Mikrofon</string>
+    <string name="mic_disabled">Mati · Mikrofon akan disembunyikan apabila iOS dimulakan semula nanti.</string>
+    <string name="mic_enabled">Hidup · Tersedia mulai permulaan iOS seterusnya semasa iDroid mempunyai fokus.</string>
+    <string name="mic_denied">Benarkan akses mikrofon untuk iDroid dalam tetapan Android, kemudian kembali ke sini dan hidupkan mikrofon.</string>
+    <string name="mic_revoked">Hidup, kebenaran tiada. Ketik untuk mematikan.</string>
+</resources>

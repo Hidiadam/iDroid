@@ -63,4 +63,9 @@ fchmodat AT_REALDEV: r=-1 errno=22
 fchmodat AT_FDONLY: r=-1 errno=22
 fchownat AT_REALDEV: r=-1 errno=22
 fchownat AT_FDONLY: r=-1 errno=22
+fstatat AT_FDONLY of no name: r=0 errno=0 the descriptor's file=1
+fstatat AT_FDONLY|AT_REALDEV of no name: r=0 errno=0 the descriptor's file=1
+fstatat AT_FDONLY of an absent name: r=0 errno=0 the descriptor's file=1
+fstatat of no name: r=-1 errno=14 the descriptor's file=0
+fstatat AT_FDONLY of AT_FDCWD: r=-1 errno=9
 end: reached

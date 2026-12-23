@@ -1,0 +1,4 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="update_rate_limited">GitHub এক ঘণ্টায় এই নেটওয়ার্ক থেকে যতগুলো পরীক্ষা অনুমোদন করে ততগুলোর উত্তর দিয়েছে (একই ঠিকানার পেছনে অনেকে এটি ভাগাভাগি করে, যেমন VPN-এ)। পরে আবার চেষ্টা করুন।</string>
+</resources>

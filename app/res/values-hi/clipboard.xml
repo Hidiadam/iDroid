@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="clip_send">iOS पर टेक्स्ट भेजें</string>
+    <string name="clip_get">iOS से टेक्स्ट कॉपी करें</string>
+    <string name="clip_send_mac">Android टेक्स्ट को Mac क्लिपबोर्ड पर कॉपी करें</string>
+    <string name="clip_get_mac">Mac टेक्स्ट को Android क्लिपबोर्ड पर कॉपी करें</string>
+    <string name="clip_ok">टेक्स्ट कॉपी हो गया</string>
+    <string name="clip_failed">कोई टेक्स्ट नहीं या क्लिपबोर्ड उपलब्ध नहीं है</string>
+    <string name="clip_long">टेक्स्ट 4087 UTF-8 बाइट्स से अधिक है</string>
+    <string name="clip_long_mac">टेक्स्ट 65,534 UTF-8 बाइट्स से अधिक है</string>
+    <string name="clip_title">क्लिपबोर्ड</string>
+    <string name="clip_detail">iDroid Assistant के माध्यम से सादा टेक्स्ट ट्रांसफर करें</string>
+</resources>

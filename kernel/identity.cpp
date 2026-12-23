@@ -90,6 +90,10 @@ bool configure_display(const char* spec) {
 }
 
 bool phone() { return strncmp(get().machine, "iPhone", 6) == 0; }
+bool homeview() { return strcmp(get().machine, "HomeAccessory17,1") == 0; }
+bool tv() {
+  return strncmp(get().machine, "AppleTV", 7) == 0 || homeview();
+}
 bool watch() { return strncmp(get().machine, "Watch", 5) == 0; }
 bool mac() { return strncmp(get().machine, "Mac", 3) == 0; }
 

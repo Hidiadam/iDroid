@@ -1,0 +1,33 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="ipa_history">Historie instalací IPA</string>
+    <string name="ipa_history_detail">Průběh, registrace a výsledky vrácení změn</string>
+    <string name="ipa_status_error">Stav instalace se nepodařilo uložit.</string>
+    <string name="ipa_none">V tomto prostředí zatím nejsou žádné instalace.</string>
+    <string name="ipa_note">Registrace neověřuje první spuštění. Tento panel můžete zavřít, zatímco instalace pokračuje.</string>
+    <string name="ipa_queued_job">Ve frontě</string>
+    <string name="ipa_unpacking">Rozbalování</string>
+    <string name="ipa_waiting">Čekání na iOS</string>
+    <string name="ipa_checking">Kontrola aplikace</string>
+    <string name="ipa_moving">Nahrazování balíčku aplikace</string>
+    <string name="ipa_registering">Registrace v iOS</string>
+    <string name="ipa_installed">Registrováno v iOS</string>
+    <string name="ipa_restoring">Obnovování předchozí verze</string>
+    <string name="ipa_restored">Aktualizace selhala · Předchozí verze obnovena</string>
+    <string name="ipa_recovery">Čeká se na obnovu · Restartujte iOS pro opakování</string>
+    <string name="ipa_invalid">Ověření aplikace selhalo</string>
+    <string name="ipa_failed">Instalace selhala</string>
+    <string name="ipa_unpack_failed">Rozbalení selhalo</string>
+    <string name="ipa_interrupted">Rozbalování přerušeno · Vyberte IPA znovu</string>
+    <string name="ipa_unpacked">%1$s rozbaleno</string>
+    <string name="ipa_result_unknown">Čekání na výsledek instalace</string>
+    <string name="ipa_move_reason">Balíček aplikace se nepodařilo přesunout.</string>
+    <string name="ipa_register_reason">LaunchServices nezaregistroval aplikaci.</string>
+    <string name="ipa_interrupted_reason">Instalace byla přerušena.</string>
+    <string name="ipa_bad_executable">Spustitelný soubor aplikace chybí nebo je neúplný.</string>
+    <string name="ipa_no_arm64">Tato aplikace nepodporuje arm64. Vyberte sestavení pro arm64.</string>
+    <string name="ipa_store_encrypted">App Store tuto aplikaci zašifroval. Vyberte nešifrované sestavení od vývojáře.</string>
+    <string name="ipa_bad_info">Metadata aplikace v Info.plist chybí nebo jsou neplatná.</string>
+    <string name="ipa_bad_payload">Složka Payload musí obsahovat přesně jednu aplikaci.</string>
+    <string name="ipa_no_receipt">Výsledek instalace není k dispozici. Zkontrolujte plochu.</string>
+</resources>

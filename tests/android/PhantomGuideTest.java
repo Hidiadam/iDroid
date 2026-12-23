@@ -71,5 +71,15 @@ public final class PhantomGuideTest {
             throw new AssertionError("1 = confirmed on must show step 2 only");
         if (done != PhantomGuide.NOTHING || done.steps() || done.showStep1() || done.showStep2() || done.commands(true))
             throw new AssertionError("lifted");
+
+        // "I did it with ADB" only where the app cannot see what ADB did (Android 12 and 12L):
+        // from 13 on the commands turn off the flag the app reads, so no word is taken there.
+        for (PhantomGuide g : PhantomGuide.values())
+            if (g.takesWord() != (g == PhantomGuide.COMPUTER))
+                throw new AssertionError("takesWord for " + g);
+        for (int sdk : new int[]{31, 32})
+            if (!PhantomGuide.computerOnly(sdk)) throw new AssertionError("computerOnly(" + sdk + ")");
+        for (int sdk : new int[]{33, 34, 35, 36, 37})
+            if (PhantomGuide.computerOnly(sdk)) throw new AssertionError("computerOnly(" + sdk + ")");
     }
 }

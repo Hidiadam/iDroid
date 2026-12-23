@@ -1,0 +1,13 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="clip_send">Надіслати текст до iOS</string>
+    <string name="clip_get">Копіювати текст з iOS</string>
+    <string name="clip_send_mac">Копіювати текст з Android у буфер обміну Mac</string>
+    <string name="clip_get_mac">Копіювати текст з Mac у буфер обміну Android</string>
+    <string name="clip_ok">Текст скопійовано</string>
+    <string name="clip_failed">Немає тексту або буфер обміну недоступний</string>
+    <string name="clip_long">Текст перевищує 4087 байтів UTF-8</string>
+    <string name="clip_long_mac">Текст перевищує 65 534 байти UTF-8</string>
+    <string name="clip_title">Буфер обміну</string>
+    <string name="clip_detail">Передавання звичайного тексту через iDroid Assistant</string>
+</resources>

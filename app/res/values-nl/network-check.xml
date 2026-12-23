@@ -1,0 +1,30 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="net_lan">Lokaal netwerk</string>
+    <string name="net_lan_on">Toegestaan · Beheer toegang in Android-instellingen</string>
+    <string name="net_lan_off">Sta toe dat gast-apps verbinding maken met apparaten op je lokale netwerk</string>
+    <string name="net_check">Netwerkdiagnose</string>
+    <string name="net_check_detail">Controleer Android-connectiviteit, gast-DNS en HTTPS</string>
+    <string name="net_host">Android · %s</string>
+    <string name="net_validated">Internet geverifieerd</string>
+    <string name="net_unverified">Internet niet geverifieerd</string>
+    <string name="net_unknown">Status onbekend</string>
+    <string name="net_offline">Geen actief netwerk</string>
+    <string name="net_consent">Het gastnetwerk is nog niet getest. Een controle uitvoeren in %1$s? Dit controleert de interface, zoekt example.com op en stuurt een HTTPS HEAD-verzoek naar https://example.com/ zonder cookies, inloggegevens of bestanden. De site kan je openbare IP-adres zien.</string>
+    <string name="net_run">Controle uitvoeren</string>
+    <string name="net_not_running">Gastsysteem niet getest. Start het geselecteerde systeem en probeer het opnieuw.</string>
+    <string name="net_unavailable">Geen gastresultaat. Controleer of het gastsysteem de huidige versie van de iDroid-helper uitvoert.</string>
+    <string name="net_in_progress">%s controleren…</string>
+    <string name="net_busy">Er loopt nog een vorige controle in %s. Probeer het later opnieuw.</string>
+    <string name="net_previous">Vorige controle\n\n%s</string>
+    <string name="net_report">%1$s · example.com\nInterface (en0 IPv4) · %2$s\nDNS · %3$s\nHTTPS · %4$s</string>
+    <string name="net_ok">Geslaagd</string>
+    <string name="net_failed">Mislukt</string>
+    <string name="net_timeout">Time-out</string>
+    <string name="net_skipped">Niet getest</string>
+    <string name="net_http">Verbonden, server gaf een niet-2xx-status terug</string>
+    <string name="net_tls">TLS- of certificaatfout</string>
+    <string name="net_context">VPN · %1$s\nPrivé-DNS · %2$s</string>
+    <string name="net_enabled">Aan</string>
+    <string name="net_disabled">Uit</string>
+</resources>

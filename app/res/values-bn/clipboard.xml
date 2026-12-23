@@ -1,0 +1,13 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="clip_send">iOS-এ টেক্সট পাঠান</string>
+    <string name="clip_get">iOS থেকে টেক্সট কপি করুন</string>
+    <string name="clip_send_mac">Android-এর টেক্সট Mac ক্লিপবোর্ডে কপি করুন</string>
+    <string name="clip_get_mac">Mac-এর টেক্সট Android ক্লিপবোর্ডে কপি করুন</string>
+    <string name="clip_ok">টেক্সট কপি করা হয়েছে</string>
+    <string name="clip_failed">কোনো টেক্সট নেই অথবা ক্লিপবোর্ড উপলব্ধ নয়</string>
+    <string name="clip_long">টেক্সট 4087 UTF-8 বাইট অতিক্রম করেছে</string>
+    <string name="clip_long_mac">টেক্সট 65,534 UTF-8 বাইট অতিক্রম করেছে</string>
+    <string name="clip_title">ক্লিপবোর্ড</string>
+    <string name="clip_detail">iDroid Assistant-এর মাধ্যমে প্লেইন টেক্সট আদান-প্রদান করুন</string>
+</resources>

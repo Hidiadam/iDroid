@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<!--#head-->
+<title><span class="en">Move files and text between Android and iOS in iDroid</span><span class="zh">在 iDroid 的 iOS 与安卓之间互传文件和文字</span></title>
+<meta name="description" content="Send files from Android to iOS and back, share an Android folder with iOS's Files app, and copy text between the two in iDroid." data-zh-content="在 iDroid 中把文件从安卓发到 iOS、从 iOS 发回安卓，把安卓文件夹共享给“文件”App，以及互相复制文字。">
+</head>
+<body>
+<!--#nav-->
+<main class="page docs">
+  <div class="wrap">
+<!--#docs-->
+  <article>
+    <!--#crumbs-->
+    <h1><span class="en">Files and clipboard</span><span class="zh">文件与剪贴板</span></h1>
+    <p class="lede"><span class="en">Files go both ways without a computer or a cloud account.</span><span class="zh">两边互传文件，不需要电脑或云账号。</span></p>
+
+    <div class="callout">
+      <p><span class="en">Open the <b>Files</b> app in iOS once before you start. It creates the folders used below.</span><span class="zh">开始之前，请先在 iOS 中打开一次<b>“文件”</b>App，它会创建下面用到的文件夹。</span></p>
+    </div>
+    <h2 id="to-ios"><span class="en">From Android to iOS</span><span class="zh">从 Android 到 iOS</span></h2>
+    <ol class="steps-list">
+      <li><span class="en">In any Android app, share the file and choose <b>Send to iOS</b>.</span><span class="zh">在任意 Android 应用中分享文件，选择<b>发送到 iOS</b>。</span></li>
+      <li><span class="en">In iOS, open <b>Files → On My iPhone → From Android</b>. If it is not there yet, pull down to refresh.</span><span class="zh">在 iOS 中打开<b>文件 → 我的 iPhone → 来自 Android</b>。还没出现的话，下拉刷新。</span></li>
+    </ol>
+    <p><span class="en">For an app, choose <b>Install in iOS</b> instead: see <a href="/install-ipa/">Install IPA apps</a>.</span><span class="zh">如果是要安装的 App，请选择<b>安装到 iOS</b>，见<a href="/install-ipa/">安装 IPA</a>。</span></p>
+    <h2 id="to-android"><span class="en">From iOS to Android</span><span class="zh">从 iOS 到 Android</span></h2>
+    <ol class="steps-list">
+      <li><span class="en">In iOS, share the file and choose <b>Save to Files</b>.</span><span class="zh">在 iOS 中分享文件，选择<b>存储到“文件”</b>。</span></li>
+      <li><span class="en">Save it in <b>On My iPhone → Send to Android</b>.</span><span class="zh">存到<b>我的 iPhone → Send to Android</b>。</span></li>
+      <li><span class="en">After a few seconds it moves to <b>Download/iOS</b> on Android, and a notification opens it.</span><span class="zh">几秒后，文件会移到 Android 的 <b>Download/iOS</b> 文件夹，并有通知可以直接打开。</span></li>
+    </ol>
+    <p><span class="en">The file leaves the iOS folder once it has been copied. What Safari downloads is copied to Android as well.</span><span class="zh">复制完成后，文件会从 iOS 的这个文件夹中移走。Safari 下载的文件也会复制一份到 Android。</span></p>
+    <h2 id="browse"><span class="en">Browse iOS's files from Android</span><span class="zh">从 Android 浏览 iOS 文件</span></h2>
+    <p><span class="en">Android's Files app and file pickers list <b>On My iPhone</b> as a location: open, copy, rename and delete there as in any folder. A second location, <b>iOS user folder</b>, holds all of iOS's user data. A wrong change there can break apps, so leave it alone unless you know what you are doing.</span><span class="zh">Android 的文件管理器和文件选择器会把<b>我的 iPhone</b> 列为一个位置，可以像普通文件夹一样打开、复制、重命名和删除。另一个位置<b>iOS 用户文件夹</b>包含 iOS 的全部用户数据，改错可能导致 App 无法使用，不清楚用途时请不要改动。</span></p>
+    <h2 id="folder"><span class="en">Share an Android folder with iOS</span><span class="zh">把 Android 文件夹共享给 iOS</span></h2>
+    <p><span class="en">This is experimental, and iOS can only read the folder.</span><span class="zh">这项功能是实验性的，iOS 只能读取该文件夹。</span></p>
+    <ol class="steps-list">
+      <li><span class="en">In iDroid's <b>Settings → Apps and files</b>, install <b>iDroid Assistant</b>.</span><span class="zh">在 iDroid 的<b>设置 → 应用与文件</b>中安装 <b>iDroid 助手</b>。</span></li>
+      <li><span class="en">On the same page, open <b>Shared Android folder</b> and choose a folder.</span><span class="zh">在同一页打开<b>安卓共享目录</b>，选择一个文件夹。</span></li>
+      <li><span class="en">In iOS, open the assistant and connect the Android folder.</span><span class="zh">在 iOS 中打开助手，连接安卓目录。</span></li>
+      <li><span class="en">In iOS's Files, open <b>Browse → … → Edit</b> and turn on <b>iDroid</b>.</span><span class="zh">在 iOS 的“文件”中打开<b>浏览 → … → 编辑</b>，启用 <b>iDroid</b>。</span></li>
+    </ol>
+    <p><span class="en">Refresh from the assistant when the folder changes. If you stop sharing, copies already downloaded to iOS stay there.</span><span class="zh">文件夹有变化时，在助手中刷新。停止共享后，已下载到 iOS 的副本仍会保留。</span></p>
+    <p class="shot"><img class="en" src="/docs/img/apps-en.webp" width="720" height="800" loading="lazy" alt="The Apps and files page, with iDroid Assistant, Clipboard and Shared Android folder"><img class="zh" src="/docs/img/apps-zh.webp" width="720" height="800" loading="lazy" alt="“应用与文件”页：iDroid 助手、剪贴板和安卓共享目录"></p>
+    <h2 id="clipboard"><span class="en">Copy text</span><span class="zh">复制文字</span></h2>
+    <p><span class="en">On the iPhone system, with iDroid Assistant installed, open <b>Apps and files → Clipboard</b> and choose <b>Send text to iOS</b> or <b>Copy text from iOS</b>. It carries plain text of up to about 4,000 bytes: some 4,000 English letters or 1,300 Chinese characters. The clipboards are never synced in the background.</span><span class="zh">在 iPhone 系统中，安装 iDroid 助手后，打开<b>应用与文件 → 剪贴板</b>，选择<b>发送文字到 iOS</b> 或<b>从 iOS 复制文字</b>。只支持纯文本，最多约 4000 字节，相当于约 1300 个汉字或 4000 个英文字母。剪贴板不会在后台自动同步。</span></p>
+    <p><span class="en">For the Mac, see the <a href="/docs/macos/#files">macOS guide</a>.</span><span class="zh">Mac 的用法见 <a href="/docs/macos/#files">macOS 使用指南</a>。</span></p>
+  </article>
+  </div>
+</main>
+<!--#footer-->
+</body>
+</html>

@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<!--#head-->
+<title><span class="en">Install iDroid and start iOS on Android</span><span class="zh">安装 iDroid，在安卓上首次启动 iOS</span></title>
+<meta name="description" content="Install iDroid on an Android phone step by step: check the device, lift the child-process limit, download the firmware and start iOS for the first time." data-zh-content="在安卓手机上一步步安装 iDroid：检查设备、解除子进程限制、下载固件，直到第一次启动 iOS。">
+</head>
+<body>
+<!--#nav-->
+<main class="page docs">
+  <div class="wrap">
+<!--#docs-->
+  <article>
+    <!--#crumbs-->
+    <h1><span class="en">Install and first start</span><span class="zh">安装与首次启动</span></h1>
+    <p class="lede"><span class="en">You need no computer on Android 13 or later. Most of the time goes to one large download.</span><span class="zh">Android 13 及以上不需要电脑。大部分时间花在一次较大的下载上。</span></p>
+
+    <h2><span class="en">Before you start</span><span class="zh">开始之前</span></h2>
+    <ul>
+      <li><span class="en">Check that your phone meets the <a href="/devices/">requirements</a>.</span><span class="zh">确认手机符合<a href="/devices/">设备要求</a>。</span></li>
+      <li><span class="en">Free up 50 GB for iOS. With the firmware file (IPSW) already on the phone, about 39 GB is enough. <a href="/systems/">Other systems</a> need 24 to 65 GB.</span><span class="zh">为 iOS 腾出 50 GB 空间。如果手机上已有固件文件（IPSW），约 39 GB 即可。<a href="/systems/">其他系统</a>需要 24 到 65 GB。</span></li>
+      <li><span class="en">Use Wi-Fi: iOS is a download of about 11 GB.</span><span class="zh">使用 Wi-Fi：iOS 需要下载约 11 GB。</span></li>
+      <li><span class="en">Connect the charger.</span><span class="zh">接上充电器。</span></li>
+    </ul>
+    <h2><span class="en">1. Install the app</span><span class="zh">1. 安装应用</span></h2>
+    <p><span class="en">Get the APK from the <a href="/download/">download page</a> and open it. Android asks once to let your browser or file manager install apps.</span><span class="zh">从<a href="/download/">下载页</a>获取 APK 并打开。Android 会询问一次是否允许浏览器或文件管理器安装应用。</span></p>
+    <h2><span class="en">2. Check the device</span><span class="zh">2. 检查设备</span></h2>
+    <p class="shot"><img class="en" src="/docs/img/welcome-en.webp" width="720" height="927" loading="lazy" alt="The welcome page, with iOS chosen"><img class="zh" src="/docs/img/welcome-zh.webp" width="720" height="920" loading="lazy" alt="欢迎页，已选择 iOS"></p>
+    <p><span class="en">Open iDroid and choose a system. iOS is the most complete. The guide then checks the processor, kernel, memory, storage and GPU. A yellow item, as below, is fine: iDroid does that part in software. A red item means this phone cannot run iDroid for now; if it is the GPU, see <a href="/docs/gpu/">GPU support</a>.</span><span class="zh">打开 iDroid，选择一个系统，其中 iOS 最完整。接着向导会检查处理器、内核、内存、存储和 GPU。像下图这样的黄色项目没有关系，iDroid 会用软件代替。出现红色项目，说明这台手机目前不能运行 iDroid；如果是 GPU 一项，请看 <a href="/docs/gpu/">GPU 支持</a>。</span></p>
+    <p class="shot"><img class="en" src="/docs/img/device-check-en.webp" width="720" height="693" loading="lazy" alt="The device check: processor, Linux kernel, memory and free storage"><img class="zh" src="/docs/img/device-check-zh.webp" width="720" height="700" loading="lazy" alt="设备检查页：处理器、Linux 内核、内存和可用存储"></p>
+    <h2 id="processes"><span class="en">3. Lift the child-process limit</span><span class="zh">3. 解除子进程限制</span></h2>
+    <p><span class="en">Since Android 12, the system stops apps that start many processes. iOS is made of many processes, so with the limit on, Android can close it at any moment.</span><span class="zh">从 Android 12 开始，系统会结束启动了大量子进程的应用。iOS 由许多进程组成，不解除这个限制，Android 随时可能把它关掉。</span></p>
+    <h3><span class="en">Android 13 and later</span><span class="zh">Android 13 及以上</span></h3>
+    <ol class="steps-list">
+      <li><span class="en">In <b>About phone</b>, tap <b>Build number</b> seven times. On Samsung it is under Software information.</span><span class="zh">在<b>关于手机</b>中连续点击<b>版本号</b>七次。三星手机在“软件信息”里。</span></li>
+      <li><span class="en">Open <b>Developer options</b> and turn on <b>Disable child process restrictions</b>, far down the list.</span><span class="zh">打开<b>开发者选项</b>，在列表靠下的位置打开<b>停止限制子进程</b>（Disable child process restrictions）。</span></li>
+      <li><span class="en">Return to iDroid.</span><span class="zh">回到 iDroid。</span></li>
+    </ol>
+    <h3><span class="en">Android 12, or a phone without that switch</span><span class="zh">Android 12，或没有这个开关的手机</span></h3>
+    <p><span class="en">Turn on USB debugging, connect the phone to a computer with ADB, and run these three commands. On Xiaomi, Redmi and POCO phones, turn on <b>USB debugging (Security settings)</b> first.</span><span class="zh">打开 USB 调试，把手机连接到装有 ADB 的电脑，运行下面三条命令。小米、红米、POCO 手机需先打开<b>USB 调试（安全设置）</b>。</span></p>
+    <pre><code>adb shell device_config set_sync_disabled_for_tests persistent
+adb shell device_config put activity_manager max_phantom_processes 2147483647
+adb shell settings put global settings_enable_monitor_phantom_procs false</code></pre>
+    <p><span class="en">Restarting the phone may undo this. If iOS starts closing by itself after a restart, run them again.</span><span class="zh">重启手机后设置可能失效。如果重启后 iOS 开始自己关闭，请再运行一次。</span></p>
+    <p><span class="en">Also allow iDroid to run in the background when the guide asks, or Android may stop the download.</span><span class="zh">向导请求<b>允许后台运行</b>时也请允许，否则 Android 可能会中断下载。</span></p>
+    <p class="shot"><img class="en" src="/docs/img/background-en.webp" width="720" height="540" loading="lazy" alt="The background page: child process limit lifted, battery optimization off"><img class="zh" src="/docs/img/background-zh.webp" width="720" height="540" loading="lazy" alt="后台运行页：子进程限制已解除，电池优化已关闭"></p>
+    <h2><span class="en">4. Download and prepare the firmware</span><span class="zh">4. 下载并准备固件</span></h2>
+    <ul>
+      <li><span class="en"><b>Download:</b> comes from Apple's servers. You can pause it, leave the app and continue later.</span><span class="zh"><b>下载：</b>来自 Apple 的服务器。可以暂停、离开应用，之后再继续。</span></li>
+      <li><span class="en"><b>Your own file:</b> choose <b>Open local IPSW</b> to use one on the phone. For iOS it must be the original iPhone 14 IPSW of the version the guide names. A small download of keys from Apple may still be needed.</span><span class="zh"><b>使用自己的文件：</b>选择<b>打开本地 IPSW</b>。安装 iOS 时，必须是向导所示版本的 iPhone 14 原始 IPSW。可能仍需从 Apple 下载少量密钥数据。</span></li>
+      <li><span class="en"><b>Preparing:</b> takes about two minutes on a fast phone, longer on others.</span><span class="zh"><b>准备：</b>在性能较好的手机上约两分钟，其他手机会更久。</span></li>
+    </ul>
+    <h2><span class="en">5. The first start</span><span class="zh">5. 首次启动</span></h2>
+    <p><span class="en">The first start can stay on the Apple logo for a few minutes, as after restoring an iPhone. Later starts usually take under a minute. If it is still there after several minutes, see <a href="/docs/startup/">iOS does not start</a>.</span><span class="zh">第一次启动可能会在 Apple 标志停留几分钟，和恢复 iPhone 之后一样。之后启动通常不到一分钟。如果过了好几分钟还停在那里，请看<a href="/docs/startup/">启动失败或闪退</a>。</span></p>
+    <h2><span class="en">Finding your way</span><span class="zh">基本操作</span></h2>
+    <div class="tablewrap"><table>
+      <tr><th><span class="en">To</span><span class="zh">想要</span></th><th><span class="en">Do this</span><span class="zh">操作</span></th></tr>
+      <tr><td><span class="en">Go back in an app</span><span class="zh">在 App 中返回</span></td><td><span class="en">Swipe in from the left edge</span><span class="zh">从左边缘向内滑</span></td></tr>
+      <tr><td><span class="en">Go to the Home Screen</span><span class="zh">回到主屏幕</span></td><td><span class="en">Swipe up from the bottom edge, or press Android's Back button</span><span class="zh">从底部边缘上滑，或按 Android 的返回键</span></td></tr>
+      <tr><td><span class="en">Open iDroid's settings</span><span class="zh">打开 iDroid 的设置</span></td><td><span class="en">Go to Android's home screen, long-press the iDroid icon and choose <b>Settings</b></span><span class="zh">回到 Android 桌面，长按 iDroid 图标，选择<b>设置</b></span></td></tr>
+      <tr><td><span class="en">Get a floating button for Home and quick actions</span><span class="zh">用悬浮球回主屏幕和快捷操作</span></td><td><span class="en">In iDroid's settings: <b>Navigation and input → Floating quick actions button</b></span><span class="zh">iDroid 设置：<b>导航与输入 → 快捷操作悬浮球</b></span></td></tr>
+    </table></div>
+    <p><span class="en">Next: <a href="/install-ipa/">install apps from IPA files</a>.</span><span class="zh">接下来：<a href="/install-ipa/">从 IPA 文件安装 App</a>。</span></p>
+  </article>
+  </div>
+</main>
+<!--#footer-->
+</body>
+</html>

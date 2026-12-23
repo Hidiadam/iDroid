@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<!--#head-->
+<title><span class="en">iDroid GPU support: what the check means</span><span class="zh">iDroid 的 GPU 支持：检测结果说明</span></title>
+<meta name="description" content="Why iDroid says the GPU cannot draw for iOS, how to choose Turnip, PanVK or the system driver, and what CPU rendering means." data-zh-content="iDroid 为什么提示 GPU 无法为 iOS 绘制，如何选择 Turnip、PanVK 或系统驱动，以及使用 CPU 渲染意味着什么。">
+</head>
+<body>
+<!--#nav-->
+<main class="page docs">
+  <div class="wrap">
+<!--#docs-->
+  <article>
+    <!--#crumbs-->
+    <h1><span class="en">GPU support and drawing problems</span><span class="zh">GPU 支持与显示问题</span></h1>
+    <p class="lede"><span class="en">iOS draws with Metal, which iDroid translates to Vulkan. Whether that works depends on your GPU and on its driver.</span><span class="zh">iOS 使用 Metal 绘制，iDroid 把它转换成 Vulkan。能否正常工作，取决于你的 GPU 和它的驱动。</span></p>
+
+    <h2><span class="en">What the check says</span><span class="zh">检测结果说明</span></h2>
+    <div class="tablewrap"><table>
+      <tr><th><span class="en">The guide says</span><span class="zh">向导提示</span></th><th><span class="en">What it means</span><span class="zh">含义</span></th></tr>
+      <tr><td><span class="en">The GPU can draw for iOS.</span><span class="zh">GPU 可以为 iOS 绘制。</span></td><td><span class="en">Supported: nothing to do.</span><span class="zh">受支持，无需操作。</span></td></tr>
+      <tr><td><span class="en">Experimental GPU support (PanVK)</span><span class="zh">实验性 GPU 支持（PanVK）</span></td><td><span class="en">iOS draws through a driver that comes with iDroid. It works, with more risk of drawing errors.</span><span class="zh">iOS 通过 iDroid 自带的驱动绘制。可以使用，但出现显示错误的可能性更高。</span></td></tr>
+      <tr><td><span class="en">Hardware rendering needs Android 11 or later</span><span class="zh">硬件渲染需要 Android 11 或更新版本</span></td><td><span class="en">Only a system update from the phone's maker can change this.</span><span class="zh">只有手机厂商的系统更新才能解决。</span></td></tr>
+      <tr><td><span class="en">The GPU cannot draw for iOS</span><span class="zh">GPU 无法为 iOS 绘制</span></td><td><span class="en">The driver lacks something iOS needs. The phone is not supported for now. Tap <b>Copy</b> to keep the details.</span><span class="zh">驱动缺少 iOS 需要的功能，这台手机目前不受支持。点击<b>复制</b>可保存详情。</span></td></tr>
+    </table></div>
+    <p><span class="en">The <a href="/devices/">devices page</a> lists the GPUs tested. Two phones with the same GPU can differ, because their drivers do.</span><span class="zh">测试过的 GPU 见<a href="/devices/">设备要求</a>。GPU 相同的两部手机，结果也可能不同，因为驱动不一样。</span></p>
+    <p class="shot"><img class="en" src="/docs/img/gpu-check-en.webp" width="720" height="360" loading="lazy" alt="The graphics check: The GPU can draw for iOS"><img class="zh" src="/docs/img/gpu-check-zh.webp" width="720" height="373" loading="lazy" alt="图形检测页：GPU 可以为 iOS 绘制"></p>
+    <h2 id="driver"><span class="en">Choose a driver</span><span class="zh">选择驱动</span></h2>
+    <p><span class="en">In iDroid's settings, open <b>Display and graphics → GPU Driver</b>. You see only the choices your phone can use.</span><span class="zh">在 iDroid 设置中打开<b>显示与图形 → GPU 驱动</b>。这里只会显示你的手机可以使用的选项。</span></p>
+    <p class="shot"><img class="en" src="/docs/img/gpu-driver-en.webp" width="720" height="291" loading="lazy" alt="GPU Driver, under Advanced graphics"><img class="zh" src="/docs/img/gpu-driver-zh.webp" width="720" height="313" loading="lazy" alt="“高级图形选项”中的 GPU 驱动"></p>
+    <div class="tablewrap"><table>
+      <tr><th><span class="en">Driver</span><span class="zh">驱动</span></th><th><span class="en">When to use it</span><span class="zh">适用情况</span></th></tr>
+      <tr><td><span class="en">Auto</span><span class="zh">自动</span></td><td><span class="en">Keep this unless you have a problem.</span><span class="zh">没有问题时请保持此项。</span></td></tr>
+      <tr><td><span class="en">System</span><span class="zh">系统驱动</span></td><td><span class="en">The phone maker's own driver.</span><span class="zh">手机厂商自带的驱动。</span></td></tr>
+      <tr><td><span class="en">Turnip</span><span class="zh">Turnip</span></td><td><span class="en">Mesa's driver for Qualcomm Adreno. Used, for example, on the Adreno 740.</span><span class="zh">Mesa 为高通 Adreno 提供的驱动，例如 Adreno 740 就使用它。</span></td></tr>
+      <tr><td><span class="en">PanVK</span><span class="zh">PanVK</span></td><td><span class="en">Mesa's driver for Arm Mali, for when the phone's own falls short. Experimental.</span><span class="zh">Mesa 为 Arm Mali 提供的驱动，用于手机自带驱动不满足要求时。实验性。</span></td></tr>
+    </table></div>
+    <p><span class="en">If another driver makes things worse, set it back to <b>Auto</b>.</span><span class="zh">如果换驱动后情况更糟，改回<b>自动</b>即可。</span></p>
+    <h2 id="start-failed"><span class="en">GPU rendering failed to start</span><span class="zh">GPU 渲染启动失败</span></h2>
+    <ol class="steps-list">
+      <li><span class="en">Restart the phone and open iDroid again.</span><span class="zh">重启手机，再打开 iDroid。</span></li>
+      <li><span class="en">Set <b>GPU Driver</b> to <b>Auto</b> if you had changed it.</span><span class="zh">如果改过 <b>GPU 驱动</b>，请改回<b>自动</b>。</span></li>
+      <li><span class="en">Update iDroid, and the phone's system: GPU drivers usually come with system updates.</span><span class="zh">更新 iDroid 和手机系统：GPU 驱动通常随系统更新提供。</span></li>
+      <li><span class="en">If it still fails, <a href="/docs/logs/">report it with the logs</a>.</span><span class="zh">仍然失败的话，请<a href="/docs/logs/">附上日志反馈</a>。</span></li>
+    </ol>
+    <h2 id="cpu"><span class="en">CPU rendering</span><span class="zh">CPU 渲染</span></h2>
+    <p><span class="en">On an unsupported phone, <b>Use CPU rendering anyway</b> lets iOS draw on the processor. It stutters, some screens and apps draw wrongly, and the iPhone's camera does not work. This is expected, so reports about speed or drawing in this mode are not looked into.</span><span class="zh">在不受支持的手机上，可以选择<b>仍然使用 CPU 渲染</b>，由处理器绘制 iOS。它会卡顿，部分界面和应用显示异常，iPhone 的相机也无法使用。这是预期行为，因此不会处理此模式下的速度和显示问题。</span></p>
+    <h2 id="slow"><span class="en">Slow, or drawn wrongly</span><span class="zh">卡顿或显示异常</span></h2>
+    <ul>
+      <li><span class="en">Screens can pause the first time they open, while the driver compiles what it needs. Try the same screen a second time.</span><span class="zh">界面第一次打开时可能会停顿，因为驱动正在编译所需内容。请再打开一次同一界面看看。</span></li>
+      <li><span class="en">Let a hot phone cool down: Android slows the processor and the GPU.</span><span class="zh">手机发烫时先让它降温：Android 会降低处理器和 GPU 的速度。</span></li>
+      <li><span class="en">Turn on <b>Performance overlay</b> in <b>Display and graphics</b> to see the real frame rate.</span><span class="zh">在<b>显示与图形</b>中打开<b>性能浮层</b>，可以查看实际帧率。</span></li>
+      <li><span class="en">If one app draws wrongly, report its name and version, with a screenshot and the logs.</span><span class="zh">如果某个 App 显示异常，请反馈它的名称和版本，并附上截图和日志。</span></li>
+    </ul>
+    <h2 id="request"><span class="en">Ask for a GPU</span><span class="zh">请求支持某款 GPU</span></h2>
+    <p><span class="en">Find your GPU in the <a href="https://github.com/tiann/iDroid/discussions/517">GPU support thread</a>, which links to each tracking issue. Give that issue a 👍, and add your logs if nobody has reported your model. The logs list what the driver lacks, and without them a request cannot be acted on.</span><span class="zh">在 <a href="https://github.com/tiann/iDroid/discussions/517">GPU 支持汇总帖</a>中找到你的 GPU 和对应的跟踪 issue，点 👍；如果没人报告过你的机型，请附上日志。日志里写着驱动缺少哪些功能，没有它就无法判断能否支持。</span></p>
+  </article>
+  </div>
+</main>
+<!--#footer-->
+</body>
+</html>

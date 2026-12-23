@@ -1,0 +1,30 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="net_lan">Lokal na network</string>
+    <string name="net_lan_on">Pinapayagan · Pamahalaan ang access sa mga setting ng Android</string>
+    <string name="net_lan_off">Payagan ang mga guest app na kumonekta sa mga device sa iyong lokal na network</string>
+    <string name="net_check">Mga diagnostic ng network</string>
+    <string name="net_check_detail">Suriin ang koneksyon ng Android, guest DNS at HTTPS</string>
+    <string name="net_host">Android · %s</string>
+    <string name="net_validated">Na-verify ang internet</string>
+    <string name="net_unverified">Hindi na-verify ang internet</string>
+    <string name="net_unknown">Hindi alam ang status</string>
+    <string name="net_offline">Walang aktibong network</string>
+    <string name="net_consent">Hindi pa nasusubukan ang guest network. Magsagawa ng pagsusuri sa loob ng %1$s? Susuriin nito ang interface, ire-resolve ang example.com at magpapadala ng HTTPS HEAD request sa https://example.com/ nang walang cookies, kredensyal o file. Maaaring makita ng site ang iyong pampublikong IP address.</string>
+    <string name="net_run">Magsagawa ng pagsusuri</string>
+    <string name="net_not_running">Hindi nasubukan ang guest. Simulan ang napiling system at subukan muli.</string>
+    <string name="net_unavailable">Walang resulta mula sa guest. Tiyaking pinapatakbo ng guest ang kasalukuyang bersyon ng iDroid helper.</string>
+    <string name="net_in_progress">Sinusuri ang %s…</string>
+    <string name="net_busy">May naunang pagsusuri pang tumatakbo sa %s. Subukan muli mamaya.</string>
+    <string name="net_previous">Nakaraang pagsusuri\n\n%s</string>
+    <string name="net_report">%1$s · example.com\nInterface (en0 IPv4) · %2$s\nDNS · %3$s\nHTTPS · %4$s</string>
+    <string name="net_ok">Pumasa</string>
+    <string name="net_failed">Nabigo</string>
+    <string name="net_timeout">Nag-time out</string>
+    <string name="net_skipped">Hindi nasubukan</string>
+    <string name="net_http">Nakakonekta, nagbalik ang server ng hindi-2xx na status</string>
+    <string name="net_tls">Error sa TLS o certificate</string>
+    <string name="net_context">VPN · %1$s\nPribadong DNS · %2$s</string>
+    <string name="net_enabled">Naka-on</string>
+    <string name="net_disabled">Naka-off</string>
+</resources>

@@ -161,44 +161,40 @@ final class AvcProtocol {
         return (b[2] & 0x40) != 0;
     }
 
-    // Camera mode 8 sends one raw SPS and one raw PPS to the guest. MediaCodec
-    // can put both in csd-0, so leave the buffer intact for a second lookup.
+    // Camera mode 8 accepts exactly one SPS/PPS pair. Only a missing or
+    // empty csd-1 lets the PPS follow the SPS in csd-0. Consume duplicates
+    // of the codec buffers so their positions, limits and byte order stay intact.
+    static byte[][] encoderParameterSets(ByteBuffer csd0, ByteBuffer csd1) throws IOException {
+        if (csd0 == null) throw new IOException("Missing AVC configuration");
+        ByteBuffer first = csd0.duplicate();
+        ByteBuffer second = csd1 == null || !csd1.hasRemaining() ? first : csd1.duplicate();
+        byte[] sps = readEncoderParameter(first, 7);
+        byte[] pps = readEncoderParameter(second, 8);
+        if (first.hasRemaining() || second.hasRemaining()) throw new IOException("Extra AVC parameter set");
+        return new byte[][]{sps, pps};
+    }
+
     // H.264 Annex B: start codes and trailing zero bytes are outside each NAL.
-    static byte[] encoderParameterSet(ByteBuffer data, int type) throws IOException {
-        if (data == null) throw new IOException("Missing AVC configuration");
+    private static byte[] readEncoderParameter(ByteBuffer data, int type) throws IOException {
         int pos = data.position(), end = data.limit();
-        int previous = 0;
-        byte[] result = null;
+        while (pos < end && data.get(pos) == 0) ++pos;
+        if (pos - data.position() < 2 || pos == end || data.get(pos) != 1)
+            throw new IOException("Expected Annex B parameter set");
+        int start = ++pos, zeros = 0;
         while (pos < end) {
-            int prefix = pos;
-            while (pos < end && data.get(pos) == 0) ++pos;
-            if (pos - prefix < 2 || pos == end || data.get(pos) != 1)
-                throw new IOException("Expected Annex B parameter set");
+            byte b = data.get(pos);
+            if (b == 1 && zeros >= 2) break;
+            zeros = b == 0 ? zeros + 1 : 0;
             ++pos;
-            int start = pos, zeros = 0;
-            while (pos < end) {
-                byte b = data.get(pos);
-                if (b == 1 && zeros >= 2) break;
-                zeros = b == 0 ? zeros + 1 : 0;
-                ++pos;
-            }
-            int size = pos - zeros - start;
-            if (size < 2 || size > 65535) throw new IOException("Bad AVC parameter size");
-            int header = data.get(start) & 255, nal = header & 31;
-            // The guest accepts a single pair. Do not silently pick from multiple sets.
-            if ((header & 0x80) != 0 || (header & 0x60) == 0 || (nal != 7 && nal != 8) || nal <= previous)
-                throw new IOException("Unexpected AVC parameter set");
-            previous = nal;
-            if (nal == type) {
-                result = new byte[size];
-                ByteBuffer view = data.duplicate();
-                view.position(start);
-                view.get(result);
-            }
-            if (pos == end) break;
-            pos -= zeros;
         }
-        if (result == null) throw new IOException("Missing AVC parameter set " + type);
+        int size = pos - zeros - start;
+        if (size < 2 || size > 65535) throw new IOException("Bad AVC parameter size");
+        int header = data.get(start) & 255;
+        if ((header & 0x9f) != type || (header & 0x60) == 0) throw new IOException("Unexpected AVC parameter set");
+        byte[] result = new byte[size];
+        data.position(start);
+        data.get(result);
+        if (pos == end) data.position(end);  // discard trailing padding at the end of the buffer
         return result;
     }
 

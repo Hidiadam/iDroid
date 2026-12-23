@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="tv_remote">遙控器</string>
+    <string name="tv_remote_hint">輕掃移動 · 輕點選取</string>
+    <string name="tv_show_here">切回本機顯示</string>
+    <string name="tv_show_external">顯示到 %1$s</string>
+    <string name="tv_external_unnamed">外接顯示器</string>
+    <string name="tv_back">返回</string>
+    <string name="tv_home">主畫面</string>
+</resources>

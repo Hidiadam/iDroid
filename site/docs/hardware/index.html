@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<!--#head-->
+<title><span class="en">Camera, microphone, location and Bluetooth in iDroid</span><span class="zh">iDroid 的相机、麦克风、定位和蓝牙</span></title>
+<meta name="description" content="How to give iOS in iDroid the phone's camera, microphone, location and Bluetooth, and what to check when one of them does not work." data-zh-content="如何让 iDroid 里的 iOS 使用手机的相机、麦克风、定位和蓝牙，以及不能用时要检查什么。">
+</head>
+<body>
+<!--#nav-->
+<main class="page docs">
+  <div class="wrap">
+<!--#docs-->
+  <article>
+    <!--#crumbs-->
+    <h1><span class="en">Camera, sound, location and Bluetooth</span><span class="zh">相机、声音、定位与蓝牙</span></h1>
+    <p class="lede"><span class="en">Each of these needs permission twice: Android's for iDroid, then iOS's for the app that uses it.</span><span class="zh">每一项都需要两次授权：先在 Android 中授权 iDroid，再在 iOS 中授权具体的 App。</span></p>
+
+    <p><span class="en">The switches are in iDroid's <b>Settings → Hardware and permissions</b>. Android's own permissions are in Android's settings, under Apps → iDroid → Permissions.</span><span class="zh">相关开关在 iDroid 的<b>设置 → 硬件与权限</b>中。Android 的权限在系统设置的 应用 → iDroid → 权限 里。</span></p>
+    <p class="shot"><img class="en" src="/docs/img/hardware-en.webp" width="720" height="1160" loading="lazy" alt="The Hardware and permissions page"><img class="zh" src="/docs/img/hardware-zh.webp" width="720" height="1120" loading="lazy" alt="“硬件与权限”页"></p>
+    <h2 id="camera"><span class="en">Camera</span><span class="zh">相机</span></h2>
+    <ul>
+      <li><span class="en">Allow the camera for iDroid in Android, and turn on <b>iPhone camera</b> in iDroid. The switch applies at the next start.</span><span class="zh">在 Android 中允许 iDroid 使用相机，并在 iDroid 中打开<b>iPhone 相机</b>。开关在下次启动时生效。</span></li>
+      <li><span class="en">It needs GPU rendering: with CPU rendering or in safe mode there is no camera.</span><span class="zh">相机需要 GPU 渲染：使用 CPU 渲染或安全模式时不可用。</span></li>
+      <li><span class="en">If the preview is black in version 0.10, update: 0.11 fixes it.</span><span class="zh">如果 0.10 版预览黑屏，请更新，0.11 版已修复。</span></li>
+      <li><span class="en"><b>Prefer ultra wide</b> appears on phones with such a lens.</span><span class="zh">有超广角镜头的手机会显示<b>优先使用超广角</b>。</span></li>
+    </ul>
+    <h2 id="microphone"><span class="en">Microphone</span><span class="zh">麦克风</span></h2>
+    <p><span class="en">It is off until you turn on <b>Microphone</b> in iDroid. Restart iOS afterwards. It works only while iDroid is the window in front.</span><span class="zh">麦克风默认关闭，需要在 iDroid 中打开<b>麦克风</b>，然后重启 iOS。只有 iDroid 窗口在最前面时才能使用。</span></p>
+    <h2 id="sound"><span class="en">Sound</span><span class="zh">声音</span></h2>
+    <ul>
+      <li><span class="en">Check the volume of iOS and of Android: the volume keys are the iPhone's while iDroid is open.</span><span class="zh">检查 iOS 和 Android 的音量：iDroid 打开时，音量键就是 iPhone 的音量键。</span></li>
+      <li><span class="en"><b>System audio effects</b> lets Android's effects, such as Dolby Atmos, apply. Turn it off if vibration no longer matches the sound.</span><span class="zh"><b>系统音效</b>可以让杜比全景声等 Android 音效生效。如果振动和声音对不上，请关闭它。</span></li>
+      <li><span class="en">Headphones paired with Android play iOS's sound without pairing them in iOS.</span><span class="zh">已与 Android 配对的耳机可以直接播放 iOS 的声音，不必在 iOS 里再配对。</span></li>
+    </ul>
+    <h2 id="location"><span class="en">Location</span><span class="zh">定位</span></h2>
+    <p><span class="en">Allow <b>precise</b> location for iDroid while using the app, and turn on Android's location. Then allow it for each app in iOS.</span><span class="zh">在 Android 中允许 iDroid 在使用期间获取<b>精确</b>位置，并打开 Android 的定位服务，然后在 iOS 中为各 App 授权。</span></p>
+    <h2 id="bluetooth"><span class="en">Bluetooth</span><span class="zh">蓝牙</span></h2>
+    <ol class="steps-list">
+      <li><span class="en">Allow <b>Nearby devices</b> for iDroid in Android.</span><span class="zh">在 Android 中允许 iDroid 访问<b>附近的设备</b>。</span></li>
+      <li><span class="en">In iOS, open <b>Settings → Bluetooth</b> and turn it off and on.</span><span class="zh">在 iOS 中打开<b>设置 → 蓝牙</b>，关闭后重新打开。</span></li>
+      <li><span class="en">Put the other device in pairing mode and wait for it to appear.</span><span class="zh">让对方设备进入配对模式，等它出现在列表中。</span></li>
+    </ol>
+    <p><span class="en">This works in the iPhone system, on Android 12 or later. Pairing a headset from iOS needs Android 17. In macOS, Bluetooth stays off.</span><span class="zh">蓝牙在 iPhone 系统中可用，需要 Android 12 或更新版本。从 iOS 里配对耳机需要 Android 17。macOS 的蓝牙目前无法打开。</span></p>
+    <h2 id="missing"><span class="en">What iOS cannot use</span><span class="zh">iOS 用不了的功能</span></h2>
+    <p><span class="en">There is no cellular modem in iOS, so no calls, text messages or SIM settings. Its internet comes from Android: see <a href="/docs/network/">Network problems</a>.</span><span class="zh">iOS 没有蜂窝调制解调器，所以不能打电话、发短信或设置 SIM 卡。它的网络来自 Android，见<a href="/docs/network/">网络问题</a>。</span></p>
+  </article>
+  </div>
+</main>
+<!--#footer-->
+</body>
+</html>

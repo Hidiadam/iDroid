@@ -59,6 +59,7 @@ final class BluetoothPower {
 
     void stop() {
         focused = false;
+        pairing.stopCarInquiry();
         pairing.audio.clear();
         pairing.stop();
         closeLink();

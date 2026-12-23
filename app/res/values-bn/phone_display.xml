@@ -1,0 +1,24 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="phone_display">ডিসপ্লে</string>
+    <string name="display_next_boot">পরবর্তী iPhone বুটে প্রযোজ্য হবে।</string>
+    <string name="phone_zoom">ইন্টারফেসের আকার</string>
+    <string name="phone_quality">রেন্ডারিং মান</string>
+    <string name="phone_quality_no_clock">স্ট্যাটাস বারে কোনো ঘড়ি নেই</string>
+    <string name="phone_pixel_perfect">পিক্সেল-পারফেক্ট ডিসপ্লে</string>
+    <string name="phone_pixel_perfect_detail">জায়গা থাকলে কালো বারসহ iPhone ডিসপ্লেকে 1:1 অনুপাতে কেন্দ্রে রাখে। ছোট উইন্ডোতে মানানসই করতে ছোট করে দেখায়।</string>
+    <string name="phone_points">%1$d pt চওড়া · কম পয়েন্ট মানে বড় ইন্টারফেস</string>
+    <string name="phone_points_native">%1$d pt চওড়া · 3× এ এই স্ক্রিনের রেজোলিউশনের সাথে মিলে যায়</string>
+    <string name="phone_points_auto">স্বয়ংক্রিয় · %1$d pt (%3$d× এ %2$s, স্ক্রিনের সাথে মানানসই)</string>
+    <string name="phone_points_auto_native">স্বয়ংক্রিয় · %1$d pt (%3$d× এ %2$s, নেটিভ 1:1)</string>
+    <string name="phone_points_auto_min">স্বয়ংক্রিয় · %1$d pt (%3$d× এ %2$s, সর্বনিম্ন প্রস্থ)</string>
+    <string name="phone_points_auto_fallback">স্বয়ংক্রিয় · %1$d pt (%3$d× এ %2$s)</string>
+    <string name="phone_points_auto_cpu">স্বয়ংক্রিয় · CPU ব্যবহার করলে, %1$d pt (2× এ %2$s)</string>
+    <string name="phone_next_boot">সেভ হয়েছে। প্রয়োগ করতে Android অ্যাপ সেটিংসে iDroid জোর করে বন্ধ করুন এবং আবার খুলুন। ডিফল্ট হলো 3× এ 390 pt।</string>
+    <string name="phone_quality_auto">স্বয়ংক্রিয় · বুটের সময় Android ব্যাটারি সেভার চালু থাকলে 2×, অন্যথায় 3×</string>
+    <string name="settings_dynamic_island">Dynamic Island</string>
+    <string name="settings_dynamic_island_off">বন্ধ</string>
+    <string name="settings_dynamic_island_activities">Live Activities-এর সাথে</string>
+    <string name="settings_dynamic_island_always">সবসময়</string>
+    <string name="settings_dynamic_island_detail">iPhone 14-এর নচের স্থানে iOS নিজস্ব Dynamic Island দেখায়, ইন্টারফেসের আকার অনুযায়ী। Live Activities চালু থাকলে কেবল কোনো একটি চলাকালীন এটি দেখা যাবে; সবসময় নির্বাচন করলে iPhone-এর মতো নিষ্ক্রিয় অবস্থায়ও এর পিল দেখা যাবে। পরবর্তী iPhone বুটে প্রযোজ্য হবে।</string>
+</resources>

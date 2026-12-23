@@ -7,6 +7,7 @@
 #include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <sys/stat.h>
 
 #include "abi.h"
@@ -52,6 +53,27 @@ int main(void) {
     r = call(which, "file", AT_FDONLY);
     REC(key, "r=%d errno=%d", r, r < 0 ? errno : 0);
   }
+  // fstatat with AT_FDONLY stats the descriptor and leaves the name alone, NULL included
+  // (mds checks each volume it indexes with fstatat(fd, NULL, &st, AT_REALDEV | AT_FDONLY)).
+  fd = open("file", O_RDONLY);
+  if (fd < 0) return 1;
+  struct stat byfd, st;
+  if (fstat(fd, &byfd)) return 1;
+  static const struct { const char* key; int flags; const char* name; } fdonly[] = {
+      {"fstatat AT_FDONLY of no name", AT_FDONLY, NULL},
+      {"fstatat AT_FDONLY|AT_REALDEV of no name", AT_FDONLY | AT_REALDEV, NULL},
+      {"fstatat AT_FDONLY of an absent name", AT_FDONLY, "absent"},
+      {"fstatat of no name", 0, NULL},
+  };
+  for (unsigned i = 0; i < sizeof fdonly / sizeof *fdonly; i++) {
+    memset(&st, 0, sizeof st);
+    int r = fstatat(fd, fdonly[i].name, &st, fdonly[i].flags);
+    REC(fdonly[i].key, "r=%d errno=%d the descriptor's file=%d", r, r < 0 ? errno : 0,
+        r == 0 && st.st_ino == byfd.st_ino && st.st_dev == byfd.st_dev);
+  }
+  int r = fstatat(AT_FDCWD, NULL, &st, AT_FDONLY);
+  REC("fstatat AT_FDONLY of AT_FDCWD", "r=%d errno=%d", r, r < 0 ? errno : 0);
+  close(fd);
   unlink("file");
   chdir("/");
   rmdir(dir);

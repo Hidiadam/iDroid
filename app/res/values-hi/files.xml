@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="files_root_files">मेरे iPhone पर</string>
+    <string name="files_mac_downloads">Mac डाउनलोड</string>
+    <string name="files_mac_downloads_summary">Finder में Downloads फ़ोल्डर</string>
+    <string name="mac_downloads_detail">Android और Finder के बीच फ़ाइलें ले जाने के लिए Android Files में Downloads खोलें</string>
+    <string name="mac_downloads_help">macOS सेट अप करने के बाद, Android Files में स्थान सूची खोलें और Mac Downloads चुनें।</string>
+    <string name="mac_dmg">DMG से ऐप्स निकालें</string>
+    <string name="mac_dmg_detail">Mac Downloads में एक डिस्क इमेज चुनें। ऐप्स इमेज के बगल में एक नए फ़ोल्डर में जाएंगे।</string>
+    <string name="mac_dmg_pick">निकालने के लिए एक इमेज चुनें। जब तक आप उन्हें Finder में मूव नहीं करते या नहीं खोलते, ऐप्स Downloads में ही रहेंगे।</string>
+    <string name="mac_dmg_none">Mac पर Downloads में एक .dmg फ़ाइल सहेजें, या Android Files में Mac Downloads पर एक कॉपी करें।</string>
+    <string name="mac_dmg_busy">एक डिस्क इमेज निकाली जा रही है। इसके पूरा होने पर फिर से प्रयास करें।</string>
+    <string name="mac_dmg_working">%1$s से ऐप्स निकाले जा रहे हैं…</string>
+    <string name="mac_dmg_done">Finder में Downloads › %1$s खोलें और किसी ऐप को खोलने के लिए उस पर डबल-क्लिक करें।</string>
+    <string name="mac_dmg_exists">Downloads में पहले से “%1$s” मौजूद है। डिस्क इमेज का नाम बदलें या मौजूदा आइटम को मूव करें और फिर से प्रयास करें।</string>
+    <string name="mac_dmg_no_apps">इस डिस्क इमेज के शीर्ष स्तर पर कोई .app फ़ोल्डर नहीं है। पैकेज इंस्टॉलर समर्थित नहीं हैं।</string>
+    <string name="mac_dmg_unsupported">यह इमेज या इसकी कोई फ़ाइल समर्थित नहीं है। शीर्ष स्तर पर ऐप बंडल वाली एक अनएन्क्रिप्टेड HFS+ या APFS डिस्क इमेज चुनें।</string>
+    <string name="mac_dmg_space">ऐप्स निकालने के लिए पर्याप्त स्टोरेज नहीं है। Android पर कुछ स्थान खाली करें और फिर से प्रयास करें।</string>
+    <string name="mac_dmg_failed">ऐप्स निकाले नहीं जा सके। जांचें कि डाउनलोड पूरा हो गया है और डिस्क इमेज सुरक्षित है।</string>
+    <string name="files_root_files_summary">iOS Files ऐप स्टोरेज</string>
+    <string name="files_root_mobile">iOS उपयोगकर्ता फ़ोल्डर</string>
+    <string name="files_root_mobile_summary">iOS का सारा उपयोगकर्ता डेटा: सावधानी से बदलें</string>
+    <string name="send_target">iOS पर भेजें</string>
+    <string name="send_no_files_app">पहले एक बार iOS में Files ऐप खोलें, फिर दोबारा भेजें।</string>
+    <string name="send_folder">Android से</string>
+    <plurals name="send_files_done">
+        <item quantity="one">मेरे iPhone पर › Android से में %2$d में से %1$d फ़ाइल</item>
+        <item quantity="other">मेरे iPhone पर › Android से में %2$d में से %1$d फ़ाइलें</item>
+    </plurals>
+    <string name="send_to_android_channel">iOS से फ़ाइलें</string>
+    <string name="send_to_android_received">iOS से प्राप्त (Download/iOS)</string>
+</resources>

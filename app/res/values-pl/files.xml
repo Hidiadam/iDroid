@@ -1,0 +1,34 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="files_root_files">Na moim iPhonie</string>
+    <string name="files_mac_downloads">Pobrane na Macu</string>
+    <string name="files_mac_downloads_summary">Folder Pobrane w Finderze</string>
+    <string name="mac_downloads_detail">Otwórz Pobrane w aplikacji Pliki na Androidzie, aby przenosić pliki między Androidem a Finderem</string>
+    <string name="mac_downloads_help">Po skonfigurowaniu macOS otwórz listę lokalizacji w aplikacji Pliki na Androidzie i wybierz Pobrane na Macu.</string>
+    <string name="mac_dmg">Wyodrębnij aplikacje z DMG</string>
+    <string name="mac_dmg_detail">Wybierz obraz dysku w folderze Pobrane na Macu. Aplikacje trafią do nowego folderu obok obrazu.</string>
+    <string name="mac_dmg_pick">Wybierz obraz do wyodrębnienia. Aplikacje pozostaną w Pobranych, dopóki nie przeniesiesz ich lub nie otworzysz w Finderze.</string>
+    <string name="mac_dmg_none">Zapisz plik .dmg w Pobranych na Macu lub skopiuj go do Pobrane na Macu w aplikacji Pliki na Androidzie.</string>
+    <string name="mac_dmg_busy">Trwa wyodrębnianie obrazu dysku. Spróbuj ponownie po zakończeniu.</string>
+    <string name="mac_dmg_working">Wyodrębnianie aplikacji z %1$s…</string>
+    <string name="mac_dmg_done">Otwórz Pobrane › %1$s w Finderze i kliknij dwukrotnie aplikację, aby ją uruchomić.</string>
+    <string name="mac_dmg_exists">Folder Pobrane zawiera już „%1$s”. Zmień nazwę obrazu dysku lub przenieś istniejący element i spróbuj ponownie.</string>
+    <string name="mac_dmg_no_apps">Brak folderów .app na najwyższym poziomie tego obrazu dysku. Instalatory pakietów nie są obsługiwane.</string>
+    <string name="mac_dmg_unsupported">Ten obraz lub jeden z jego plików nie jest obsługiwany. Wybierz niezaszyfrowany obraz dysku HFS+ lub APFS z pakietami aplikacji na najwyższym poziomie.</string>
+    <string name="mac_dmg_space">Za mało miejsca, aby wyodrębnić aplikacje. Zwolnij trochę miejsca na Androidzie i spróbuj ponownie.</string>
+    <string name="mac_dmg_failed">Nie udało się wyodrębnić aplikacji. Sprawdź, czy pobieranie zostało zakończone i czy obraz dysku jest nieuszkodzony.</string>
+    <string name="files_root_files_summary">Pamięć aplikacji Pliki w iOS</string>
+    <string name="files_root_mobile">Folder użytkownika iOS</string>
+    <string name="files_root_mobile_summary">Wszystkie dane użytkownika iOS: zmieniaj ostrożnie</string>
+    <string name="send_target">Wyślij do iOS</string>
+    <string name="send_no_files_app">Najpierw otwórz raz aplikację Pliki w iOS, a następnie wyślij ponownie.</string>
+    <string name="send_folder">Z Androida</string>
+    <plurals name="send_files_done">
+        <item quantity="one">%1$d z %2$d plików w Na moim iPhonie › Z Androida</item>
+        <item quantity="few">%1$d z %2$d plików w Na moim iPhonie › Z Androida</item>
+        <item quantity="many">%1$d z %2$d plików w Na moim iPhonie › Z Androida</item>
+        <item quantity="other">%1$d z %2$d plików w Na moim iPhonie › Z Androida</item>
+    </plurals>
+    <string name="send_to_android_channel">Pliki z iOS</string>
+    <string name="send_to_android_received">Odebrano z iOS (Download/iOS)</string>
+</resources>

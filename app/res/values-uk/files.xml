@@ -1,0 +1,34 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="files_root_files">На моєму iPhone</string>
+    <string name="files_mac_downloads">Завантаження Mac</string>
+    <string name="files_mac_downloads_summary">Папка «Завантаження» у Finder</string>
+    <string name="mac_downloads_detail">Відкрийте «Завантаження» у застосунку «Файли» Android, щоб переносити файли між Android і Finder</string>
+    <string name="mac_downloads_help">Після налаштування macOS відкрийте список місць у застосунку «Файли» Android і виберіть «Завантаження Mac».</string>
+    <string name="mac_dmg">Розпакувати програми з DMG</string>
+    <string name="mac_dmg_detail">Виберіть образ диска в «Завантаженнях Mac». Програми буде поміщено в нову папку поруч з образом.</string>
+    <string name="mac_dmg_pick">Виберіть образ для розпакування. Програми залишатимуться в «Завантаженнях», доки ви не перемістите або не відкриєте їх у Finder.</string>
+    <string name="mac_dmg_none">Збережіть файл .dmg у «Завантаженнях» на Mac або скопіюйте його в «Завантаження Mac» у застосунку «Файли» Android.</string>
+    <string name="mac_dmg_busy">Образ диска зараз розпаковується. Спробуйте ще раз після завершення.</string>
+    <string name="mac_dmg_working">Розпакування програм із %1$s…</string>
+    <string name="mac_dmg_done">Відкрийте «Завантаження» › %1$s у Finder і двічі клацніть програму, щоб запустити її.</string>
+    <string name="mac_dmg_exists">У «Завантаженнях» уже є «%1$s». Перейменуйте образ диска або перемістіть наявний елемент і повторіть спробу.</string>
+    <string name="mac_dmg_no_apps">На верхньому рівні цього образу диска немає папок .app. Пакети інсталяторів не підтримуються.</string>
+    <string name="mac_dmg_unsupported">Цей образ або один із його файлів не підтримується. Виберіть незашифрований образ диска HFS+ або APFS із пакетами програм на верхньому рівні.</string>
+    <string name="mac_dmg_space">Недостатньо місця в сховищі для розпакування програм. Звільніть місце на Android і спробуйте ще раз.</string>
+    <string name="mac_dmg_failed">Не вдалося розпакувати програми. Перевірте, чи завершилося завантаження і чи не пошкоджено образ диска.</string>
+    <string name="files_root_files_summary">Сховище застосунку «Файли» в iOS</string>
+    <string name="files_root_mobile">Папка користувача iOS</string>
+    <string name="files_root_mobile_summary">Усі дані користувача iOS: змінюйте обережно</string>
+    <string name="send_target">Надіслати до iOS</string>
+    <string name="send_no_files_app">Спочатку один раз відкрийте застосунок «Файли» в iOS, а потім надішліть знову.</string>
+    <string name="send_folder">З Android</string>
+    <plurals name="send_files_done">
+        <item quantity="one">%1$d з %2$d файлу в «На моєму iPhone» › «З Android»</item>
+        <item quantity="few">%1$d з %2$d файлів у «На моєму iPhone» › «З Android»</item>
+        <item quantity="many">%1$d з %2$d файлів у «На моєму iPhone» › «З Android»</item>
+        <item quantity="other">%1$d з %2$d файлів у «На моєму iPhone» › «З Android»</item>
+    </plurals>
+    <string name="send_to_android_channel">Файли з iOS</string>
+    <string name="send_to_android_received">Отримано з iOS (Download/iOS)</string>
+</resources>

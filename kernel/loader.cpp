@@ -141,19 +141,47 @@ int to_host_prot(uint32_t p) {
   return r;
 }
 
+static bool pread_all(int fd, void* buf, size_t len, uint64_t off) {
+  auto* dst = static_cast<uint8_t*>(buf);
+  size_t done = 0;
+  while (done < len) {
+    ssize_t n = pread(fd, dst + done, len - done, static_cast<off_t>(off + done));
+    if (n < 0) {
+      if (errno == EINTR) continue;
+      return false;
+    }
+    if (n == 0) return false;
+    done += static_cast<size_t>(n);
+  }
+  return true;
+}
+
 void map_cache_file(const char* host_path, bool first) {
   int fd = open(host_path, O_RDONLY | O_CLOEXEC);
   if (fd < 0) fatal("open %s: %s", host_path, strerror(errno));
+  struct stat cache_st;
+  if (fstat(fd, &cache_st) != 0 || cache_st.st_size < 0) {
+    int e = errno;
+    close(fd);
+    fatal("fstat %s: %s", host_path, strerror(e));
+  }
+  const uint64_t cache_size = static_cast<uint64_t>(cache_st.st_size);
   uint8_t hdr[0x200];
-  if (pread(fd, hdr, sizeof hdr, 0) != sizeof hdr || memcmp(hdr, "dyld_v1", 7) != 0) {
+  if (cache_size < sizeof hdr || !pread_all(fd, hdr, sizeof hdr, 0) ||
+      memcmp(hdr, "dyld_v1", 7) != 0) {
     close(fd);
     return;
   }
   int wr_file_idx = -1;
   uint32_t moff = rd<uint32_t>(hdr + 0x10), mcount = rd<uint32_t>(hdr + 0x14);
+  if (uint64_t{moff} > cache_size || uint64_t{mcount} > (cache_size - moff) / 32) {
+    close(fd);
+    fatal("corrupt mapping table in %s", host_path);
+  }
   for (uint32_t i = 0; i < mcount; ++i) {
     uint8_t m[32];
-    if (pread(fd, m, sizeof m, moff + i * 32) != sizeof m) fatal("short read %s", host_path);
+    const uint64_t entry_off = uint64_t{moff} + uint64_t{i} * 32;
+    if (!pread_all(fd, m, sizeof m, entry_off)) fatal("short read %s", host_path);
     CacheMapping cm{rd<uint64_t>(m), rd<uint64_t>(m + 8), rd<uint64_t>(m + 16),
                     rd<uint32_t>(m + 24), rd<uint32_t>(m + 28)};
     if (!vm::range_in_guest(cm.addr, cm.size)) fatal("cache mapping %#llx outside the guest", (unsigned long long)cm.addr);
@@ -959,7 +987,8 @@ const char* shared_cache_dir() {
   if (found) return found;
   for (const char* d : kDirs) {
     char guest[path::kMax], host[path::kMax];
-    snprintf(guest, sizeof guest, "%s/dyld_shared_cache_arm64e", d);
+    int glen = snprintf(guest, sizeof guest, "%s/dyld_shared_cache_arm64e", d);
+    if (glen < 0 || static_cast<size_t>(glen) >= sizeof guest) continue;
     if (path::resolve(guest, true, host) == 0 && access(host, R_OK) == 0) return found = d;
   }
   return found = kDirs[0];
@@ -980,13 +1009,15 @@ void map_shared_cache(const char* guest_dir) {
   DIR* d = opendir(host);
   if (!d) fatal("cache dir %s: %s", host, strerror(errno));
   char main_path[path::kMax];
-  snprintf(main_path, sizeof main_path, "%s/dyld_shared_cache_arm64e", host);
+  int mlen = snprintf(main_path, sizeof main_path, "%s/dyld_shared_cache_arm64e", host);
+  if (mlen < 0 || static_cast<size_t>(mlen) >= sizeof main_path) fatal("cache dir %s too long", host);
   map_cache_file(main_path, true);
   if (!g_cache.base) fatal("no shared cache at %s", main_path);
   while (dirent* e = readdir(d)) {
     if (!is_cache_file(e->d_name) || strcmp(e->d_name, "dyld_shared_cache_arm64e") == 0) continue;
     char p[path::kMax];
-    snprintf(p, sizeof p, "%s/%s", host, e->d_name);
+    int plen = snprintf(p, sizeof p, "%s/%s", host, e->d_name);
+    if (plen < 0 || static_cast<size_t>(plen) >= sizeof p) fatal("cache path %s/%s too long", host, e->d_name);
     map_cache_file(p, false);
   }
   g_cache_metal = needs_metal();
@@ -1194,41 +1225,38 @@ static void find_dyld_info(const uint8_t* seg, uint32_t cmdsize, uint64_t mapped
 static bool read_macho_header(int fd, const char* guest_path, uint64_t& base, uint64_t& limit,
                               uint8_t (&hdr)[macho::kHeaderSize]) {
   if (limit < sizeof hdr) return false;
-  const ssize_t got = pread(fd, hdr, sizeof hdr, 0);
-  if (got >= 8) {
-    uint32_t magic = be32(hdr);
-    if (magic == 0xCAFEBABE || magic == 0xCAFEBABF) {
-      bool wide = magic == 0xCAFEBABF;
-      uint32_t n = be32(hdr + 4), entsize = wide ? 32 : 20;
-      std::vector<uint8_t> arch(entsize);
-      bool found = false;
-      // Universal Mac binaries can carry both arm64 and arm64e. Keep the first
-      // usable arm64 slice as a fallback while looking for the native arm64e one.
-      const uint64_t file_size = limit;
-      for (uint32_t i = 0; i < n; ++i) {
-        if (pread(fd, arch.data(), entsize, 8 + static_cast<off_t>(i) * entsize) !=
-            static_cast<ssize_t>(entsize))
-          break;
-        if (be32(arch.data()) != 0x0100000C) continue;
-        uint64_t off = wide ? be64(arch.data() + 8) : be32(arch.data() + 8);
-        uint64_t size = wide ? be64(arch.data() + 16) : be32(arch.data() + 12);
-        bool arm64e = (be32(arch.data() + 4) & 0x00ffffff) == 2;
-        if ((!found || arm64e) && off <= file_size && size <= file_size - off) {
-          base = off;
-          limit = size;
-          found = true;
-          if (arm64e || !identity::mac()) break;
-        }
+  if (!pread_all(fd, hdr, sizeof hdr, 0)) return false;
+  uint32_t magic = be32(hdr);
+  if (magic == 0xCAFEBABE || magic == 0xCAFEBABF) {
+    bool wide = magic == 0xCAFEBABF;
+    uint32_t n = be32(hdr + 4), entsize = wide ? 32 : 20;
+    const uint64_t file_size = limit;
+    const uint64_t max_n = file_size > 8 ? (file_size - 8) / entsize : 0;
+    if (uint64_t{n} > max_n) n = static_cast<uint32_t>(max_n);
+    std::vector<uint8_t> arch(entsize);
+    bool found = false;
+    // Universal Mac binaries can carry both arm64 and arm64e. Keep the first
+    // usable arm64 slice as a fallback while looking for the native arm64e one.
+    for (uint32_t i = 0; i < n; ++i) {
+      const uint64_t off_ent = 8 + uint64_t{i} * entsize;
+      if (!pread_all(fd, arch.data(), entsize, off_ent)) break;
+      if (be32(arch.data()) != 0x0100000C) continue;
+      uint64_t off = wide ? be64(arch.data() + 8) : be32(arch.data() + 8);
+      uint64_t size = wide ? be64(arch.data() + 16) : be32(arch.data() + 12);
+      bool arm64e = (be32(arch.data() + 4) & 0x00ffffff) == 2;
+      if ((!found || arm64e) && off <= file_size && size <= file_size - off) {
+        base = off;
+        limit = size;
+        found = true;
+        if (arm64e || !identity::mac()) break;
       }
-      if (!found) return false;
-      ILOG(kLoad, "fat %s: slice at %#llx+%#llx", guest_path, (unsigned long long)base,
-           (unsigned long long)limit);
-    } else if (got == sizeof hdr) {
-      return true;
     }
+    if (!found) return false;
+    ILOG(kLoad, "fat %s: slice at %#llx+%#llx", guest_path, (unsigned long long)base,
+         (unsigned long long)limit);
+    return limit >= sizeof hdr && pread_all(fd, hdr, sizeof hdr, base);
   }
-  // Read the selected slice, or retry a short probe as before.
-  return limit >= sizeof hdr && pread(fd, hdr, sizeof hdr, static_cast<off_t>(base)) == sizeof hdr;
+  return true;
 }
 
 // exec runs single-threaded. A child of launchd inherits the index for the
@@ -1289,8 +1317,24 @@ static int map_macho(const char* guest_path, uint32_t filetype, Image* out) {
   }
   std::vector<uint8_t> command_bytes(sizeofcmds);
   uint8_t* cmds = command_bytes.data();
-  if (pread(fd, cmds, sizeofcmds, static_cast<off_t>(base) + macho::kHeaderSize) !=
-      static_cast<ssize_t>(sizeofcmds)) { close(fd); return 8; }
+  if (!pread_all(fd, cmds, sizeofcmds, base + macho::kHeaderSize)) { close(fd); return 8; }
+  // Code the App Store encrypted is refused before anything of the file is mapped.
+  for (uint32_t i = 0, off = 0; i < ncmds; ++i) {
+    uint32_t cmd, size = macho::command_at(cmds, sizeofcmds, off, &cmd);
+    if (!size) { close(fd); return 8; }
+    if (cmd == macho::kEncryptionInfo || cmd == macho::kEncryptionInfo64) {
+      uint32_t at = 0, len = 0;
+      if (int e = macho::encrypted_errno(cmds + off, size, &at, &len)) {
+        // Say why: the errno alone reads like a broken file.
+        if (e == 80 /* EAUTH */)
+          logf("ikernel: %s is still encrypted by the App Store (%#x bytes at %#x): it cannot run",
+               guest_path, len, at);
+        close(fd);
+        return e;
+      }
+    }
+    off += size;
+  }
   uint64_t mh = 0, entry = 0;
   uint32_t platform = 2;
   uint8_t cdhash[20] = {};

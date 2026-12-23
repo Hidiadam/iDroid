@@ -76,7 +76,9 @@ int main() {
     rmdir(dir);
     return 0;
   }
-  assert(bound && listen(server, 1) == 0);
+  // The controller can enqueue V, I and J back-to-back before this test
+  // thread accepts the first socket. Its connects are nonblocking.
+  assert(bound && listen(server, 3) == 0);
 
   assert(open_endpoint(false, O_RDONLY) == -1 && errno == ENXIO);
   int tx = open_endpoint(true, O_WRONLY);
@@ -170,10 +172,16 @@ int main() {
     send_bytes(tx, {1,1,4,5,0x33,0x8b,0x9e,length,count});
     assert(event(rx) == Bytes({4,15,4,status,1,1,4}));
   };
+  int accessory = -1;
   auto accept_inquiry = [&] {
     assert(ready(server));
     int fd = accept(server, nullptr, nullptr);
     assert(fd >= 0 && ready(fd) && read(fd, &byte, 1) == 1 && byte == 'I');
+    if (wireless_iap && accessory < 0) {
+      assert(ready(server));
+      accessory = accept(server, nullptr, nullptr);
+      assert(accessory >= 0 && ready(accessory) && read(accessory, &byte, 1) == 1 && byte == 'J');
+    }
     return fd;
   };
   auto ended = [&](int fd) {
@@ -505,9 +513,11 @@ int main() {
   assert(frame == Bytes({2,1,32,6,0,2,0,65,0,2,1}));
   close(offer);
   assert(event(rx) == down);
-  auto resume = [&](bool saved, bool reported = false) {
+  auto resume = [&](bool saved, bool reported = false, bool serial = false) {
     page();
-    if (reported) send_bytes(offer, {1,2,3,4,5,6,4,4,0x24,'B'});
+    if (serial) send_bytes(offer, {'S'});
+    if (serial && reported) send_bytes(offer, {1,2,3,4,5,6,4,1,0x24,'C'});
+    else if (reported) send_bytes(offer, {1,2,3,4,5,6,4,4,0x24,'B'});
     else send_bytes(offer, {'R'});
     assert(event(rx) == Bytes({4,3,11,0,1,0,6,5,4,3,2,1,1,0}));
     assert(event(rx) == Bytes({4,0x17,6,6,5,4,3,2,1}));
@@ -527,12 +537,50 @@ int main() {
   assert(event(rx) == Bytes({4,19,5,1,1,0,1,0}));
   assert(event(rx) == down);
   ended(offer);
-  for (Bytes invalid : {Bytes{'Y'}, Bytes{'A',0}, Bytes{'A',17}}) {
+  for (Bytes invalid : {Bytes{'Y'}, Bytes{'A',0}, Bytes{'A',17}, Bytes{'S',12}}) {
     resume(true);
     send_bytes(offer, invalid);
     assert(event(rx) == down);
     ended(offer);
   }
+  page();
+  send_bytes(offer, {'S'});
+  assert(event(rx) == Bytes({4,3,11,5,0,0,6,5,4,3,2,1,1,0}));
+  ended(offer);
+  wireless_iap = true;
+  for (uint8_t size : {6, 17}) {
+    resume(true, true, true);
+    send_bytes(offer, {'S',size});
+    assert(event(rx) == down);
+    ended(offer);
+  }
+  resume(true, true, true);
+  send_bytes(offer, {'A',16}); // a media route cannot confirm the serial channel
+  assert(event(rx) == down);
+  ended(offer);
+  for (uint8_t size : {0, 12}) {
+    resume(true, size == 12, true);
+    send_bytes(offer, {'S',size});
+    command(0x1408, {1,0}, 0x0c);
+    send_bytes(tx, {1,0x13,4,3,1,0,1});
+    assert(event(rx) == Bytes({4,15,4,0,1,0x13,4}));
+    assert(event(rx) == Bytes({4,8,4,0,1,0,1}));
+    assert(command(0x1408, {1,0}, size ? 0 : 0x11).back() == size);
+    close(offer);
+    assert(event(rx) == down);
+  }
+  // The pending accessory outlives ordinary inquiry completion but
+  // loses its controller on a valid reset, even before another power on.
+  assert(accessory >= 0 && !ready(accessory, 25));
+  command(0x0c03, {1}, 0x12);
+  assert(!ready(accessory, 25));
+  command(0x0c03);
+  ended(accessory);
+  accessory = -1;
+  wireless_iap = false;
+  command(0x0c01, {0x5f,0,0xc0,0,2,64,0x27,32});
+  command(0x0c45, {2});
+  command(0x0c56, {1});
   resume(true);
   send_bytes(offer, {'A',16});
   assert(!ready(rx, 30));  // resuming does not replace the saved guest key
@@ -557,6 +605,7 @@ int main() {
   command(0x0c03);
   ended(offer);
   ended(br);
+  wireless_iap = true;
   inquiry(4);
   br = accept_inquiry();
   command(0x0c1a, {2});
@@ -564,6 +613,8 @@ int main() {
   close(tx);
   ended(offer);
   ended(br);
+  ended(accessory);
+  wireless_iap = false;
   assert(ready(rx) && read(rx, &byte, 1) == 0);
   close(rx);
   tx = open_endpoint(true, O_WRONLY);

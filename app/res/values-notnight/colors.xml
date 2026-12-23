@@ -1,26 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <resources>
-    <!-- iOS-style light palette. ThemePrefs forces this configuration for LIGHT mode. -->
-    <color name="bg">#FFF2F2F7</color>
-    <color name="card">#FFFFFFFF</color>
-    <color name="line">#FFD8D8DE</color>
-    <color name="text_primary">#FF1C1C1E</color>
-    <color name="text_secondary">#FF6C6C70</color>
-    <color name="accent">#FF1F8A4C</color>
-    <color name="ok">#FF248A3D</color>
-    <color name="info">#FF0066CC</color>
-    <color name="warn">#FFA05A00</color>
-    <color name="error">#FFD70015</color>
+    <!-- Light counterpart of the v0.1 minimalist palette. ThemePrefs forces this for LIGHT mode. -->
+    <color name="bg">#FFFFFFFF</color>
+    <color name="card">#FFF2F2F4</color>
+    <color name="line">#FFE0E0E4</color>
+    <color name="text_primary">#FF111113</color>
+    <color name="text_secondary">#FF636369</color>
+    <color name="accent">#FF1E8E5A</color>
+    <color name="ok">#FF1E8E5A</color>
+    <color name="info">#FF1E8E5A</color>
+    <color name="warn">#FFB36B00</color>
+    <color name="error">#FFD93025</color>
 
     <color name="glass_top">#F2FFFFFF</color>
     <color name="glass_bottom">#F5ECECF1</color>
     <color name="glass_line">#1F000000</color>
 
     <color name="dialog_message">#FF3C3C43</color>
-    <color name="dialog_input_fill">#FFE9E9EB</color>
+    <color name="dialog_input_fill">#FFF2F2F4</color>
 
-    <color name="segment_track">#FFE9E9EB</color>
+    <color name="segment_track">#FFF2F2F4</color>
     <color name="segment_selected">#FFFFFFFF</color>
 
     <color name="quick_ripple">#1F000000</color>

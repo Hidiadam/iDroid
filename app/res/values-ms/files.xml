@@ -1,0 +1,32 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- iOS's files in Android's Files app (IosFiles), and files sent each way (SendActivity, SendToAndroid). -->
+<resources>
+    <string name="files_root_files">Pada iPhone Saya</string>
+    <string name="files_mac_downloads">Muat Turun Mac</string>
+    <string name="files_mac_downloads_summary">Folder Muat Turun dalam Finder</string>
+    <string name="mac_downloads_detail">Buka Muat Turun dalam Fail Android untuk mengalihkan fail antara Android dan Finder</string>
+    <string name="mac_downloads_help">Selepas menyediakan macOS, buka senarai lokasi dalam Fail Android dan pilih Muat Turun Mac.</string>
+    <string name="mac_dmg">Ekstrak aplikasi daripada DMG</string>
+    <string name="mac_dmg_detail">Pilih imej cakera dalam Muat Turun Mac. Aplikasi akan dimasukkan ke dalam folder baharu di sebelah imej tersebut.</string>
+    <string name="mac_dmg_pick">Pilih imej untuk diekstrak. Aplikasi akan kekal dalam Muat Turun sehingga anda mengalihkan atau membukanya dalam Finder.</string>
+    <string name="mac_dmg_none">Simpan fail .dmg dalam Muat Turun pada Mac, atau salin satu ke Muat Turun Mac dalam Fail Android.</string>
+    <string name="mac_dmg_busy">Imej cakera sedang diekstrak. Cuba lagi apabila selesai.</string>
+    <string name="mac_dmg_working">Mengekstrak aplikasi daripada %1$s…</string>
+    <string name="mac_dmg_done">Buka Muat Turun › %1$s dalam Finder dan dwiklik aplikasi untuk membukanya.</string>
+    <string name="mac_dmg_exists">Muat Turun sudah mengandungi “%1$s”. Namakan semula imej cakera atau alihkan item sedia ada dan cuba lagi.</string>
+    <string name="mac_dmg_no_apps">Tiada folder .app pada peringkat teratas imej cakera ini. Pemasang pakej tidak disokong.</string>
+    <string name="mac_dmg_unsupported">Imej ini atau salah satu failnya tidak disokong. Pilih imej cakera HFS+ atau APFS yang tidak disulitkan dengan himpunan aplikasi pada peringkat teratas.</string>
+    <string name="mac_dmg_space">Storan tidak mencukupi untuk mengekstrak aplikasi. Kosongkan sedikit ruang pada Android dan cuba lagi.</string>
+    <string name="mac_dmg_failed">Tidak dapat mengekstrak aplikasi. Pastikan muat turun telah selesai dan imej cakera tidak rosak.</string>
+    <string name="files_root_files_summary">Storan aplikasi Fail iOS</string>
+    <string name="files_root_mobile">Folder pengguna iOS</string>
+    <string name="files_root_mobile_summary">Semua data pengguna iOS: ubah dengan berhati-hati</string>
+    <string name="send_target">Hantar ke iOS</string>
+    <string name="send_no_files_app">Buka aplikasi Fail dalam iOS sekali dahulu, kemudian hantar semula.</string>
+    <string name="send_folder">Dari Android</string>
+    <plurals name="send_files_done">
+        <item quantity="other">%1$d daripada %2$d fail dalam Pada iPhone Saya › Dari Android</item>
+    </plurals>
+    <string name="send_to_android_channel">Fail dari iOS</string>
+    <string name="send_to_android_received">Diterima dari iOS (Download/iOS)</string>
+</resources>

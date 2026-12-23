@@ -1,0 +1,28 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="nav_wifi">Nastavení Wi-Fi</string>
+    <string name="nav_location">Nastavení polohy</string>
+    <string name="nav_switch">Přepnout systém</string>
+    <string name="nav_restart">Podržením restartujete iOS</string>
+    <string name="nav_unavailable">Zkratka není k dispozici</string>
+    <string name="nav_control">Control Center</string>
+    <string name="nav_offline">Offline</string>
+    <string name="nav_mobile">Mobilní síť</string>
+    <string name="nav_ethernet">Ethernet</string>
+    <string name="nav_network">Síť</string>
+    <string name="nav_online">Online</string>
+    <string name="nav_limited">Neověřeno</string>
+    <string name="nav_enable_assist">Povolit iOS AssistiveTouch</string>
+    <string name="nav_control_hint">Klepnutím otevřete Control Center, podržením Oznamovací centrum</string>
+    <string name="nav_title">Rychlé akce hosta</string>
+    <string name="nav_detail">AssistiveTouch, Wi-Fi, poloha a ovládání hosta</string>
+    <string name="nav_button">Plovoucí tlačítko rychlých akcí</string>
+    <string name="nav_button_detail">Klepnutím otevřete rychlé akce hosta. Podržením přejdete na plochu v iOS. Přetažením tlačítko přesunete.</string>
+    <string name="nav_confirm_restart">Restartovat aktuálního hosta iOS?</string>
+    <string name="nav_back">Zpět</string>
+    <string name="nav_switcher">Přepínač aplikací</string>
+    <string name="nav_output">Zvukový výstup Androidu</string>
+    <string name="nav_pin">Připnout obrazovku (blokovat gesta Androidu)</string>
+    <string name="nav_unpin">Odepnout obrazovku</string>
+    <string name="nav_pin_unavailable">Nejprve povolte Připínání aplikací v nastavení zabezpečení Androidu</string>
+</resources>

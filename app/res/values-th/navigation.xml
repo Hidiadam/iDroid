@@ -1,0 +1,28 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="nav_wifi">การตั้งค่า Wi-Fi</string>
+    <string name="nav_location">การตั้งค่าตำแหน่งที่ตั้ง</string>
+    <string name="nav_switch">สลับระบบ</string>
+    <string name="nav_restart">กดค้างเพื่อรีสตาร์ท iOS</string>
+    <string name="nav_unavailable">ทางลัดไม่พร้อมใช้งาน</string>
+    <string name="nav_control">Control Center</string>
+    <string name="nav_offline">ออฟไลน์</string>
+    <string name="nav_mobile">เซลลูลาร์</string>
+    <string name="nav_ethernet">อีเทอร์เน็ต</string>
+    <string name="nav_network">เครือข่าย</string>
+    <string name="nav_online">ออนไลน์</string>
+    <string name="nav_limited">ยังไม่ได้ยืนยัน</string>
+    <string name="nav_enable_assist">เปิดใช้ iOS AssistiveTouch</string>
+    <string name="nav_control_hint">แตะเพื่อเปิด Control Center กดค้างเพื่อเปิดศูนย์การแจ้งเตือน</string>
+    <string name="nav_title">การทำงานด่วนของระบบเกสต์</string>
+    <string name="nav_detail">AssistiveTouch, Wi-Fi, ตำแหน่งที่ตั้ง และการควบคุมระบบเกสต์</string>
+    <string name="nav_button">ปุ่มลอยการทำงานด่วน</string>
+    <string name="nav_button_detail">แตะเพื่อเปิดการทำงานด่วนของระบบเกสต์ กดค้างเพื่อไปที่หน้าโฮมใน iOS ลากเพื่อย้ายปุ่ม</string>
+    <string name="nav_confirm_restart">รีสตาร์ทระบบเกสต์ iOS ปัจจุบันหรือไม่</string>
+    <string name="nav_back">ย้อนกลับ</string>
+    <string name="nav_switcher">ตัวสลับแอป</string>
+    <string name="nav_output">เอาต์พุตสื่อของ Android</string>
+    <string name="nav_pin">ปักหมุดหน้าจอ (บล็อกท่าทางของ Android)</string>
+    <string name="nav_unpin">เลิกปักหมุดหน้าจอ</string>
+    <string name="nav_pin_unavailable">เปิดใช้การปักหมุดแอปในการตั้งค่าความปลอดภัยของ Android ก่อน</string>
+</resources>

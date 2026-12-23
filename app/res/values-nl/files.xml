@@ -1,0 +1,32 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="files_root_files">Op mijn iPhone</string>
+    <string name="files_mac_downloads">Mac Downloads</string>
+    <string name="files_mac_downloads_summary">De map Downloads in Finder</string>
+    <string name="mac_downloads_detail">Open Downloads in Android Bestanden om bestanden tussen Android en Finder te verplaatsen</string>
+    <string name="mac_downloads_help">Open na het instellen van macOS de locatielijst in Android Bestanden en kies Mac Downloads.</string>
+    <string name="mac_dmg">Apps uitpakken uit een DMG</string>
+    <string name="mac_dmg_detail">Kies een schijfkopie in Mac Downloads. Apps worden in een nieuwe map naast de schijfkopie geplaatst.</string>
+    <string name="mac_dmg_pick">Kies een schijfkopie om uit te pakken. Apps blijven in Downloads totdat je ze verplaatst of opent in Finder.</string>
+    <string name="mac_dmg_none">Sla een .dmg-bestand op in Downloads op de Mac, of kopieer er een naar Mac Downloads in Android Bestanden.</string>
+    <string name="mac_dmg_busy">Er wordt al een schijfkopie uitgepakt. Probeer het opnieuw zodra dit klaar is.</string>
+    <string name="mac_dmg_working">Apps uitpakken uit %1$s…</string>
+    <string name="mac_dmg_done">Open Downloads › %1$s in Finder en dubbelklik op een app om deze te openen.</string>
+    <string name="mac_dmg_exists">Downloads bevat al “%1$s”. Hernoem de schijfkopie of verplaats het bestaande item en probeer het opnieuw.</string>
+    <string name="mac_dmg_no_apps">Geen .app-mappen op het hoogste niveau van deze schijfkopie. Pakketinstallers worden niet ondersteund.</string>
+    <string name="mac_dmg_unsupported">Deze schijfkopie of een van de bestanden wordt niet ondersteund. Kies een niet-versleutelde HFS+- of APFS-schijfkopie met app-bundels op het hoogste niveau.</string>
+    <string name="mac_dmg_space">Onvoldoende opslagruimte om de apps uit te pakken. Maak ruimte vrij op Android en probeer het opnieuw.</string>
+    <string name="mac_dmg_failed">Kan de apps niet uitpakken. Controleer of de download is voltooid en of de schijfkopie intact is.</string>
+    <string name="files_root_files_summary">Opslag van iOS-app Bestanden</string>
+    <string name="files_root_mobile">iOS-gebruikersmap</string>
+    <string name="files_root_mobile_summary">Alle gebruikersgegevens van iOS: voorzichtig wijzigen</string>
+    <string name="send_target">Naar iOS verzenden</string>
+    <string name="send_no_files_app">Open eerst een keer de app Bestanden in iOS en verzend daarna opnieuw.</string>
+    <string name="send_folder">Van Android</string>
+    <plurals name="send_files_done">
+        <item quantity="one">%1$d van %2$d bestand in Op mijn iPhone › Van Android</item>
+        <item quantity="other">%1$d van %2$d bestanden in Op mijn iPhone › Van Android</item>
+    </plurals>
+    <string name="send_to_android_channel">Bestanden van iOS</string>
+    <string name="send_to_android_received">Ontvangen van iOS (Download/iOS)</string>
+</resources>

@@ -1,0 +1,126 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="settings_mac_mouse">Sentuhan sebagai tetikus</string>
+    <string name="settings_mac_mouse_detail">Dalam Sentuhan sebagai tetikus, ketik untuk mengklik atau luncur untuk menyeret. Ketik dengan dua jari untuk klik kanan atau luncurkannya untuk menatal. Tahan butang penuding pada bar kekunci untuk memilih mod.</string>
+    <string name="mac_command_key">Command dan pintasan Mac</string>
+    <string name="mac_shortcut_undo">Buat asal</string>
+    <string name="mac_shortcut_redo">Buat semula</string>
+    <string name="mac_shortcut_find">Cari</string>
+    <string name="mac_shortcut_save">Simpan</string>
+    <string name="mac_shortcut_full_screen">Skrin Penuh</string>
+    <string name="mac_unicode_input">Taip menggunakan kaedah input Android. Gunakan Unicode Hex Input buat sementara waktu pada Mac.</string>
+    <string name="mac_unicode_unavailable">Input Unicode tidak tersedia. Log masuk ke Mac dan cuba lagi.</string>
+    <string name="mac_unicode_modifier">Tiada apa dihantar. Lepaskan kekunci pengubah sebelum memasukkan teks.</string>
+    <string name="mac_unicode_unsupported">Tiada apa dihantar. Teks ini mengandungi aksara yang tidak disokong. Gunakan Papan keratan untuk menyalinnya ke Mac.</string>
+    <string name="mac_unicode_retry">Teks tidak dihantar. Tunggu sehingga menaip selesai, kemudian cuba sehingga 256 aksara pada satu masa.</string>
+    <string name="mac_desktop_title">Desktop pada komputer</string>
+    <string name="mac_desktop_summary_off">Gunakan macOS skrin penuh pada komputer melalui scrcpy atau paparan luaran</string>
+    <string name="mac_desktop_summary_on">Sedia · %1$s</string>
+    <string name="mac_desktop_summary_connected">Paparan bersambung · %1$s</string>
+
+    <string name="mac_desktop_status_heading">Semakan persekitaran</string>
+    <string name="mac_desktop_check_android">Input Android &amp; UHID</string>
+    <string name="mac_desktop_check_android_uhid">Android %1$s (API %2$d): paparan maya + tetikus &amp; papan kekunci UHID disokong</string>
+    <string name="mac_desktop_check_android_mirror">Android %1$s (API %2$d): Cermin + UHID atau Paparan Luaran disyorkan (Android 15+ diperlukan untuk tetikus UHID paparan maya)</string>
+    <string name="mac_desktop_check_android_sdk">Android %1$s (API %2$d): paparan maya SDK atau mod Paparan Luaran (Android 11+ diperlukan untuk UHID &amp; audio)</string>
+    <string name="mac_desktop_check_android_mirror_sdk">Android %1$s (API %2$d): Cermin (SDK) atau mod Paparan Luaran (Android 10+ diperlukan untuk paparan maya, Android 11+ untuk UHID &amp; audio)</string>
+    <string name="mac_desktop_check_dev">Pilihan pembangun</string>
+    <string name="mac_desktop_check_dev_on">Diaktifkan</string>
+    <string name="mac_desktop_check_dev_off">Mati: aktifkan dalam Perihal telefon (ketik Nombor binaan 7 kali) untuk menggunakan ADB dan scrcpy</string>
+    <string name="mac_desktop_check_adb">Penyahpepijatan USB</string>
+    <string name="mac_desktop_check_adb_on">Diaktifkan</string>
+    <string name="mac_desktop_check_adb_off">Mati: hidupkan Penyahpepijatan USB dalam Pilihan pembangun supaya scrcpy boleh bersambung dari komputer</string>
+    <string name="mac_desktop_check_display">Paparan luaran</string>
+    <string name="mac_desktop_check_display_found">Bersambung: %1$s</string>
+    <string name="mac_desktop_check_display_none">Belum ada yang bersambung — palamkan USB-C HDMI/DP atau jalankan scrcpy pada komputer anda</string>
+
+    <string name="mac_desktop_setup_heading">Persediaan komputer (scrcpy)</string>
+    <string name="mac_desktop_setup_body">Pasang scrcpy (v3.3 atau lebih baharu disyorkan) dan ADB pada komputer anda, kemudian sambungkan telefon anda melalui USB atau ADB wayarles. Aktifkan Desktop pada komputer atau ketik Mula sebelum menjalankan arahan resolusi tersuai. Pilih OS komputer anda di penjuru kanan atas kotak arahan:</string>
+    <string name="mac_desktop_setup_install_label">Pasang scrcpy</string>
+    <string name="mac_desktop_setup_linux_note">Jika pengedaran Linux anda menyertakan scrcpy yang lebih lama (&lt; 3.3), muat turun keluaran terkini dari GitHub.</string>
+    <string name="mac_desktop_setup_releases">Buka Keluaran scrcpy</string>
+    <string name="mac_desktop_setup_done">Saya telah memasang scrcpy</string>
+    <string name="mac_desktop_setup_reopen">Panduan persediaan komputer</string>
+    <string name="mac_desktop_setup_reopen_detail">Arahan pemasangan scrcpy &amp; ADB (ketik untuk lihat semula)</string>
+
+    <string name="mac_desktop_launch_heading">Pelancaran &amp; arahan</string>
+    <string name="mac_desktop_launch_cmd_label">Arahan pelancaran</string>
+    <string name="mac_desktop_launch_tip_macos">Menggunakan Right Option sebagai kekunci pintasan scrcpy sendiri supaya Cmd, Ctrl dan Left Option dihantar ke macOS. Jika scrcpy melaporkan berbilang peranti ADB (cth. USB + wayarles), tambahkan -d (USB) atau -e (wayarles).</string>
+    <string name="mac_desktop_launch_tip_pc">Menggunakan Right Ctrl sebagai kekunci pintasan scrcpy sendiri supaya Ctrl, Alt dan Super/Win dihantar ke macOS. Jika scrcpy melaporkan berbilang peranti ADB (cth. USB + wayarles), tambahkan -d (USB) atau -e (wayarles).</string>
+    <string name="mac_desktop_launch_external_note">Sambungkan monitor USB-C HDMI/DP anda atau aktifkan DeX / mod desktop, kemudian ketik Mula. macOS bertukar secara automatik ke paparan luaran dan menukar skrin telefon ini menjadi pad jejak.</string>
+    <string name="mac_desktop_copy">Salin</string>
+    <string name="mac_desktop_copied">Disalin</string>
+    <string name="mac_desktop_share">Kongsi</string>
+    <string name="mac_desktop_share_title">Kongsi arahan scrcpy</string>
+    <string name="mac_desktop_start">Mula</string>
+    <string name="mac_desktop_restarting">Memulakan semula macOS…</string>
+
+    <string name="mac_desktop_options_heading">Paparan &amp; input</string>
+    <string name="mac_desktop_enable">Aktifkan Desktop pada komputer</string>
+    <string name="mac_desktop_enable_on">Menggunakan keutamaan resolusi dan input di bawah semasa macOS but</string>
+    <string name="mac_desktop_enable_off">Mati: menggunakan skrin lalai atau geometri paparan luaran</string>
+    <string name="mac_desktop_resolution">Resolusi &amp; nisbah aspek</string>
+    <string name="mac_desktop_resolution_auto_detail">Auto · sepadan dengan paparan sasaran (%1$s)</string>
+    <string name="mac_desktop_resolution_custom_detail">Tersuai · %1$s</string>
+    <string name="mac_desktop_custom_title">Resolusi tersuai</string>
+    <string name="mac_desktop_custom_hint">Piksel landskap (lebar 640–3840, tinggi 480–2560, dibundarkan kepada nilai genap)</string>
+    <string name="mac_desktop_custom_width">Lebar (px)</string>
+    <string name="mac_desktop_custom_height">Tinggi (px)</string>
+
+    <string name="mac_desktop_mode">Mod sambungan</string>
+    <string name="mac_desktop_mode_virtual_uhid">Paparan Maya + UHID</string>
+    <string name="mac_desktop_mode_virtual_uhid_desc">Tetingkap komputer skrin penuh pada nisbah aspek tepat dengan papan kekunci &amp; tetikus perkakasan UHID (Android 15+)</string>
+    <string name="mac_desktop_mode_mirror_uhid">Cermin + UHID</string>
+    <string name="mac_desktop_mode_mirror_uhid_desc">Papan kekunci &amp; tetikus UHID penuh pada Android 11–14 (mematikan skrin telefon)</string>
+    <string name="mac_desktop_mode_virtual_sdk">Paparan Maya (SDK)</string>
+    <string name="mac_desktop_mode_virtual_sdk_desc">Tetingkap komputer maya dengan tetikus &amp; papan kekunci SDK (Android 10–14)</string>
+    <string name="mac_desktop_mode_mirror_sdk">Cermin (SDK)</string>
+    <string name="mac_desktop_mode_mirror_sdk_desc">Pencerminan skrin serasi dengan input SDK untuk Android 8.0–9</string>
+    <string name="mac_desktop_mode_external">Paparan Luaran / DeX</string>
+    <string name="mac_desktop_mode_external_desc">USB-C HDMI/DP terus, DeX atau paparan desktop pembangun tanpa scrcpy</string>
+
+    <string name="mac_desktop_video_codec">Kodek video</string>
+    <string name="mac_desktop_video_codec_h265">H.265 (HEVC)</string>
+    <string name="mac_desktop_video_codec_h265_desc">Kecekapan pemampatan lebih tinggi untuk teks dan kecerunan yang lebih tajam (disyorkan apabila disokong)</string>
+    <string name="mac_desktop_video_codec_h264">H.264 (AVC)</string>
+    <string name="mac_desktop_video_codec_h264_desc">Keserasian pengekod terluas untuk peranti lama</string>
+    <string name="mac_desktop_video_codec_av1">AV1</string>
+    <string name="mac_desktop_video_codec_av1_desc">Kecekapan pemampatan tertinggi pada peranti dengan pengekod perkakasan AV1</string>
+
+    <string name="mac_desktop_video_bitrate">Kadar bit video</string>
+    <string name="mac_desktop_video_bitrate_24">24 Mbps</string>
+    <string name="mac_desktop_video_bitrate_24_desc">Lebar jalur lebih rendah — sesuai untuk ADB wayarles</string>
+    <string name="mac_desktop_video_bitrate_40">40 Mbps</string>
+    <string name="mac_desktop_video_bitrate_40_desc">Perincian dan kejelasan warna yang seimbang (disyorkan)</string>
+    <string name="mac_desktop_video_bitrate_60">60 Mbps</string>
+    <string name="mac_desktop_video_bitrate_60_desc">Kualiti tinggi untuk QHD / WQXGA melalui USB</string>
+    <string name="mac_desktop_video_bitrate_80">80 Mbps</string>
+    <string name="mac_desktop_video_bitrate_80_desc">Ketepatan maksimum melalui USB</string>
+
+    <string name="mac_desktop_full_range_color">Warna BT.709 julat penuh</string>
+    <string name="mac_desktop_full_range_color_on">Meminta output BT.709 0–255 penuh untuk mengurangkan warna pudar (color-range=1, color-standard=1)</string>
+    <string name="mac_desktop_full_range_color_off">Menggunakan julat warna dan matriks lalai pengekod</string>
+
+    <string name="mac_desktop_swap_alt_cmd">Tukar Alt ↔ Cmd</string>
+    <string name="mac_desktop_swap_alt_cmd_on">Alt bertindak sebagai Command (⌘) dan Meta/Win bertindak sebagai Option (⌥) — berguna pada papan kekunci Windows/Linux</string>
+    <string name="mac_desktop_swap_alt_cmd_off">Pemetaan standard: Alt → Option (⌥), Meta/Win/Cmd → Command (⌘)</string>
+    <string name="mac_desktop_natural_scroll">Tatal semula jadi</string>
+    <string name="mac_desktop_natural_scroll_on">Arah tatal sepadan dengan pergerakan jari pada pad jejak</string>
+    <string name="mac_desktop_natural_scroll_off">Arah tatal roda tetikus komputer standard</string>
+    <string name="mac_desktop_hide_overlay">Sembunyikan butang papan kekunci atas skrin</string>
+    <string name="mac_desktop_hide_overlay_on">Menyembunyikan butang terapung ⌨ semasa papan kekunci fizikal disambungkan</string>
+    <string name="mac_desktop_hide_overlay_off">Mengekalkan butang terapung ⌨ pada skrin apabila diaktifkan dalam Tetapan</string>
+    <string name="mac_desktop_forward_audio">Majukan audio ke komputer</string>
+    <string name="mac_desktop_forward_audio_on">Menstrim bunyi macOS melalui scrcpy ke pembesar suara komputer anda</string>
+    <string name="mac_desktop_forward_audio_off">Mengekalkan bunyi pada telefon (--no-audio)</string>
+    <string name="mac_desktop_turn_screen_off">Matikan skrin telefon</string>
+    <string name="mac_desktop_turn_screen_off_on">Mematikan skrin telefon semasa mencerminkan (--turn-screen-off)</string>
+    <string name="mac_desktop_turn_screen_off_off">Mengekalkan skrin telefon menyala semasa mencerminkan</string>
+    <string name="mac_desktop_footer">Resolusi dan nisbah aspek berkuat kuasa apabila macOS dimulakan atau dimulakan semula.</string>
+
+    <string name="mac_desktop_restart_title">Mulakan semula macOS pada %1$s?</string>
+    <string name="mac_desktop_restart_body">macOS kini berjalan pada %1$s. Mulakan semula sekarang supaya resolusi dan nisbah aspek baharu berkuat kuasa?</string>
+    <string name="mac_desktop_restart_body_unknown">macOS sudah berjalan dari sesi terdahulu. Mulakan semula sekarang supaya %1$s berkuat kuasa?</string>
+    <string name="mac_desktop_restart_now">Mulakan Semula &amp; Mula</string>
+    <string name="mac_desktop_open_without_restart">Buka sesi semasa</string>
+</resources>

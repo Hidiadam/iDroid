@@ -997,6 +997,84 @@ void test_reset_after_fork() {
   close(kq_fd);
 }
 
+void test_udata_and_user_data() {
+  ipc::mock_reset();
+  auto kr = kqueue_create();
+  check(!kr.err && kr.v0 > 0, "udata-touch: kqueue_create");
+  int kq_fd = static_cast<int>(kr.v0);
+  int kq = kq_slot_of(kq_fd);
+  Event64 ev{};
+
+  // EVFILT_USER registered with udata=0, then triggered via flags=0 NOTE_TRIGGER with new udata/data.
+  Event64 reg{301, EVFILT_USER, EV_ADD | EV_ENABLE | EV_CLEAR, 0, 0, 0, {}};
+  check(kevent64_call(kq_fd, &reg, 1, nullptr, 0, 0) == 0, "udata-touch: add user");
+  Event64 trig1{301, EVFILT_USER, 0, NOTE_TRIGGER, 42, 0x1234, {}};
+  check(kevent64_call(kq_fd, &trig1, 1, &ev, 1, 0) == 1 && ev.ident == 301 &&
+            ev.udata == 0x1234 && ev.data == 42,
+        "udata-touch: flags=0 NOTE_TRIGGER updates udata and data");
+  Event64 trig2{301, EVFILT_USER, 0, NOTE_TRIGGER, -7, 0x5678, {}};
+  check(kevent64_call(kq_fd, &trig2, 1, &ev, 1, 0) == 1 && ev.ident == 301 &&
+            ev.udata == 0x5678 && ev.data == -7,
+        "udata-touch: second trigger replaces udata and data");
+  Event64 trig3{301, EVFILT_USER, 0, NOTE_TRIGGER, 0, 0, {}};
+  check(kevent64_call(kq_fd, &trig3, 1, &ev, 1, 0) == 1 && ev.ident == 301 &&
+            ev.udata == 0 && ev.data == 0,
+        "udata-touch: zero trigger clears udata and data");
+
+  // Initial EV_ADD | NOTE_TRIGGER delivers its attach-time data and udata.
+  Event64 init_u{302, EVFILT_USER, EV_ADD | EV_CLEAR, NOTE_TRIGGER, 99, 0xabcd, {}};
+  check(kevent64_call(kq_fd, &init_u, 1, &ev, 1, 0) == 1 && ev.ident == 302 &&
+            ev.udata == 0xabcd && ev.data == 99,
+        "udata-touch: attach-time EVFILT_USER delivers data and udata");
+
+  // EV_UDATA_SPECIFIC keeps its udata key immutable on touch and distinguishes knotes by udata.
+  Event64 spec_a{303, EVFILT_USER, EV_ADD | EV_CLEAR | EV_UDATA_SPECIFIC, 0, 0, 0xbeef, {}};
+  Event64 spec_b{303, EVFILT_USER, EV_ADD | EV_CLEAR | EV_UDATA_SPECIFIC, 0, 0, 0xcafe, {}};
+  check(kevent64_call(kq_fd, &spec_a, 1, nullptr, 0, 0) == 0 &&
+            kevent64_call(kq_fd, &spec_b, 1, nullptr, 0, 0) == 0,
+        "udata-touch: add two udata-specific knotes");
+  Event64 spec_miss{303, EVFILT_USER, EV_UDATA_SPECIFIC, NOTE_TRIGGER, 12, 0xdead, {}};
+  check(kevent64_call(kq_fd, &spec_miss, 1, nullptr, 0, 0) == -d::ENOENT_,
+        "udata-touch: mismatched EV_UDATA_SPECIFIC returns ENOENT");
+  Event64 spec_ta{303, EVFILT_USER, EV_UDATA_SPECIFIC, NOTE_TRIGGER, 11, 0xbeef, {}};
+  check(kevent64_call(kq_fd, &spec_ta, 1, &ev, 1, 0) == 1 && ev.ident == 303 &&
+            ev.udata == 0xbeef && ev.data == 11,
+        "udata-touch: udata-specific delivers matching udata and data");
+  Event64 spec_tb{303, EVFILT_USER, EV_UDATA_SPECIFIC, NOTE_TRIGGER, 22, 0xcafe, {}};
+  check(kevent64_call(kq_fd, &spec_tb, 1, &ev, 1, 0) == 1 && ev.ident == 303 &&
+            ev.udata == 0xcafe && ev.data == 22,
+        "udata-touch: sibling udata-specific knote stays distinct");
+
+  // EV_DISPATCH preserves updated data and udata across EV_ENABLE redelivery.
+  Event64 disp{304, EVFILT_USER, EV_ADD | EV_DISPATCH, NOTE_TRIGGER, 77, 0x777, {}};
+  check(kevent64_call(kq_fd, &disp, 1, &ev, 1, 0) == 1 && ev.ident == 304 &&
+            ev.udata == 0x777 && ev.data == 77,
+        "udata-touch: EV_DISPATCH initial data and udata");
+  Event64 disp_en{304, EVFILT_USER, EV_ENABLE, 0, 88, 0x888, {}};
+  check(kevent64_call(kq_fd, &disp_en, 1, &ev, 1, 0) == 1 && ev.ident == 304 &&
+            ev.udata == 0x888 && ev.data == 88,
+        "udata-touch: EV_DISPATCH EV_ENABLE updates data and udata");
+  Event64 disp_del{304, EVFILT_USER, EV_DELETE, 0, 0, 0, {}};
+  check(kevent64_call(kq_fd, &disp_del, 1, nullptr, 0, 0) == 0, "udata-touch: delete dispatch");
+
+  // Non-EVFILT_USER filter also updates udata on non-EV_ADD touch (e.g. EV_ENABLE).
+  int p[2];
+  check(pipe(p) == 0 && write(p[1], "x", 1) == 1, "udata-touch: pipe setup");
+  Event64 r_add{static_cast<uint64_t>(p[0]), EVFILT_READ, EV_ADD | EV_CLEAR, 0, 0, 0x11, {}};
+  check(kevent64_call(kq_fd, &r_add, 1, &ev, 1, 1000) == 1 && ev.udata == 0x11,
+        "udata-touch: pipe initial udata");
+  Event64 r_en{static_cast<uint64_t>(p[0]), EVFILT_READ, EV_ENABLE, 0, 0, 0x22, {}};
+  check(kevent64_call(kq_fd, &r_en, 1, &ev, 1, 1000) == 1 && ev.udata == 0x22,
+        "udata-touch: EV_ENABLE updates non-EV_UDATA_SPECIFIC udata");
+  check_active_invariants(kq, 0, "udata-touch: drained");
+
+  fd_closed(p[0]);
+  close(p[0]);
+  close(p[1]);
+  fd_closed(kq_fd);
+  close(kq_fd);
+}
+
 }  // namespace
 }  // namespace kevent
 }  // namespace idroid
@@ -1009,6 +1087,7 @@ int main() {
   idroid::kevent::test_ending_workloop_waiter();
   idroid::kevent::test_readd_pins_workloop();
   idroid::kevent::test_reset_after_fork();
+  idroid::kevent::test_udata_and_user_data();
   if (idroid::kevent::g_failures) return 1;
   puts("keventactivetest: all ok");
   return 0;

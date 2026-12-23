@@ -14,6 +14,8 @@
 #include <netinet/in.h>
 #include <pthread.h>
 #include <sys/socket.h>
+#include <sys/stat.h>
+#include <sys/un.h>
 #include <unistd.h>
 
 #include <algorithm>
@@ -25,19 +27,24 @@
 #include <vector>
 
 #include "darwin.h"
+#include "identity.h"
 #include "log.h"
+#include "network_route.h"
 #include "shm.h"
 #include "signals.h"
 #include "vm.h"
+
+namespace idroid {
+extern bool g_carplay;
+extern char g_exe_path[1024];
+namespace trap { int carplay_socket_alias(int closing, dev_t dev, ino_t ino); }
+}
 
 namespace idroid::wifi {
 namespace {
 
 namespace d = idroid::darwin;
 using trap::Sys;
-
-template <typename T>
-T* gp(uint64_t addr) { return reinterpret_cast<T*>(addr); }
 
 // ---- Darwin kernel event constants (sys/kern_event.h, net/if_var.h, netinet/in_var.h) ----
 
@@ -163,6 +170,9 @@ struct Shared {
   // this boot. Turning it on shows Android's latest state again, whatever that is.
   bool guest_off = false;
   Report report{};
+  char bind_path[sizeof(sockaddr_un::sun_path)]{};
+  uint32_t revoked_session = 0;
+  uint32_t carplay_epoch = 0;  // also changes on disconnect/reconnect to the same Network
   uint32_t effective_ipv4_addr = 0;
   uint32_t effective_ipv4_mask = 0;
   uint64_t last_scan_cmd_ms = 0;
@@ -196,6 +206,17 @@ struct KevSocket {
 std::mutex g_kev_lock;
 std::vector<KevSocket> g_kev_sockets;
 bool g_kev_watching = false;
+
+// Only in the sender. The Wi-Fi reader lives in another process, so it
+// cannot itself shut down a listener when the panel drops its request.
+struct ScopedSocket {
+  int fd;
+  dev_t dev;
+  ino_t ino;
+  CarPlayLink link;
+};
+std::vector<ScopedSocket> g_scoped;
+bool g_scoped_watching = false;
 uint32_t g_kev_id_counter = 1;
 
 uint32_t freq_to_channel(uint32_t freq) {
@@ -219,11 +240,20 @@ A80211Channel make_channel(uint32_t freq) {
 
 bool give_guest(const A80211Req& req, const void* src, size_t n) {
   if (!req.req_data || req.req_len == 0) return true;
-  size_t copy = std::min<size_t>(req.req_len, n);
   if (!vm::range_in_guest(req.req_data, req.req_len)) return false;
-  memset(gp<void>(req.req_data), 0, req.req_len);
-  memcpy(gp<void>(req.req_data), src, copy);
+  size_t copy = std::min<size_t>(req.req_len, n);
+  if (copy && !trap::copy_out(req.req_data, src, copy)) return false;
+  static constexpr uint8_t kZeros[4096]{};
+  for (size_t off = copy; off < req.req_len;) {
+    size_t chunk = std::min<size_t>(req.req_len - off, sizeof kZeros);
+    if (!trap::copy_out(req.req_data + off, kZeros, chunk)) return false;
+    off += chunk;
+  }
   return true;
+}
+
+Sys put_req(uint64_t arg, const A80211Req& req) {
+  return trap::copy_out(arg, &req, sizeof req) ? Sys::ok() : Sys::fail(d::EFAULT_);
 }
 
 Report default_fallback_report() {
@@ -252,6 +282,25 @@ Report effective_report_locked() {
     r.security = 0;
   }
   return r;
+}
+
+// Never infer a head unit from the default gateway or grant the whole prefix
+// access. Require two different unicast addresses on a real, contiguous link.
+CarPlayLink carplay_locked() {
+  const Report& r = g_shared->report;
+  if (!g_carplay || !g_shared->enabled || !g_shared->client_connected || g_shared->guest_off ||
+      !r.powered || !r.associated || !r.carplay_session || r.carplay_session == g_shared->revoked_session ||
+      !r.ipv4_mask || r.ipv4_addr == r.carplay_peer || ((r.ipv4_addr ^ r.carplay_peer) & r.ipv4_mask))
+    return {};
+  uint32_t host = ~ntohl(r.ipv4_mask);
+  if (host & (host + 1)) return {};
+  auto unicast = [host](uint32_t ip) {
+    uint32_t addr = ntohl(ip), first = addr >> 24;
+    return first && first != 127 && first < 224 &&
+           (host == 1 || ((addr & host) && (addr & host) != host));
+  };
+  if (!unicast(r.ipv4_addr) || !unicast(r.carplay_peer)) return {};
+  return {r.ipv4_addr, r.ipv4_mask, r.carplay_peer, r.carplay_session, g_shared->carplay_epoch};
 }
 
 uint32_t enqueue_command_locked(CommandOp op, uint32_t arg = 0) {
@@ -461,9 +510,10 @@ Sys fill_scan_entry(const A80211Req& req, const ScanEntry& e) {
   if (!req.req_data || req.req_len < 0x90) return Sys::fail(d::EINVAL_);
   if (!vm::range_in_guest(req.req_data, req.req_len)) return Sys::fail(d::EFAULT_);
 
-  std::vector<uint8_t> buf(req.req_len, 0);
+  uint8_t buf[0x8c + 1024]{};
   uint16_t caller_ie_room = 0;
-  memcpy(&caller_ie_room, gp<uint8_t>(req.req_data) + 0x8a, 2);
+  if (!trap::copy_in(&caller_ie_room, req.req_data + 0x8a, sizeof caller_ie_room))
+    return Sys::fail(d::EFAULT_);
   size_t max_ie = req.req_len > 0x8c ? std::min<size_t>(req.req_len - 0x8c, 1024) : 0;
   if (caller_ie_room > 0 && caller_ie_room < max_ie) max_ie = caller_ie_room;
 
@@ -483,26 +533,25 @@ Sys fill_scan_entry(const A80211Req& req, const ScanEntry& e) {
   static constexpr uint32_t kRates[12] = {1, 2, 5, 11, 6, 9, 12, 18, 24, 36, 48, 54};
   uint8_t slen = std::min<uint8_t>(e.ssid_len, 32);
 
-  memcpy(buf.data() + 0x00, &ver, 4);
-  memcpy(buf.data() + 0x04, &ch, sizeof ch);
-  memcpy(buf.data() + 0x10, &noise_known, 2);
-  memcpy(buf.data() + 0x12, &noise, 2);
-  memcpy(buf.data() + 0x14, &snr, 2);
-  memcpy(buf.data() + 0x16, &rssi, 2);
-  memcpy(buf.data() + 0x18, &beacon_iv, 2);
-  memcpy(buf.data() + 0x1a, &cap, 2);
-  memcpy(buf.data() + 0x1c, e.bssid, 6);
+  memcpy(buf + 0x00, &ver, 4);
+  memcpy(buf + 0x04, &ch, sizeof ch);
+  memcpy(buf + 0x10, &noise_known, 2);
+  memcpy(buf + 0x12, &noise, 2);
+  memcpy(buf + 0x14, &snr, 2);
+  memcpy(buf + 0x16, &rssi, 2);
+  memcpy(buf + 0x18, &beacon_iv, 2);
+  memcpy(buf + 0x1a, &cap, 2);
+  memcpy(buf + 0x1c, e.bssid, 6);
   buf[0x22] = rate_count;
-  memcpy(buf.data() + 0x24, kRates, sizeof kRates);
+  memcpy(buf + 0x24, kRates, sizeof kRates);
   buf[0x60] = slen;
-  if (slen) memcpy(buf.data() + 0x61, e.ssid, slen);
+  if (slen) memcpy(buf + 0x61, e.ssid, slen);
   // age_ms = 0 at 0x84, flags = 0 at 0x88
-  size_t ie_len = max_ie ? copy_raw_ies(e, buf.data() + 0x8c, max_ie) : 0;
+  size_t ie_len = max_ie ? copy_raw_ies(e, buf + 0x8c, max_ie) : 0;
   uint16_t ie_len16 = static_cast<uint16_t>(ie_len);
-  memcpy(buf.data() + 0x8a, &ie_len16, 2);
+  memcpy(buf + 0x8a, &ie_len16, 2);
 
-  memcpy(gp<void>(req.req_data), buf.data(), buf.size());
-  return Sys::ok();
+  return give_guest(req, buf, sizeof buf) ? Sys::ok() : Sys::fail(d::EFAULT_);
 }
 
 Sys fill_scan_result_from_report(const A80211Req& req, const Report& r) {
@@ -597,14 +646,12 @@ Sys handle_get_a80211(uint64_t arg, A80211Req& req) {
     }
     case 15:  // OP_MODE: station (APPLE80211_M_STA = 1)
       req.req_val = 1;
-      memcpy(gp<void>(arg), &req, sizeof req);
-      return Sys::ok();
+      return put_req(arg, req);
     case 5:   // POWERSAVE
     case 18:  // INT_MIT
     case 96:  // VIRTUAL_IF_ROLE (0 = primary infrastructure interface)
       req.req_val = 0;
-      memcpy(gp<void>(arg), &req, sizeof req);
-      return Sys::ok();
+      return put_req(arg, req);
     case 97: {  // VIRTUAL_IF_PARENT
       char parent[16] = "en0";
       if (!give_guest(req, parent, sizeof parent)) return Sys::fail(d::EFAULT_);
@@ -612,16 +659,14 @@ Sys handle_get_a80211(uint64_t arg, A80211Req& req) {
     }
     case 7:  // TXPOWER (dBm)
       req.req_val = 20;
-      memcpy(gp<void>(arg), &req, sizeof req);
-      return Sys::ok();
+      return put_req(arg, req);
     case 8:  // RATE (Mbps)
       req.req_val = assoc ? static_cast<int32_t>(r.link_speed ? r.link_speed : 866) : 0;
-      memcpy(gp<void>(arg), &req, sizeof req);
-      return Sys::ok();
+      return put_req(arg, req);
     case 13: {  // STATE: 4=RUN, 0=INIT; also fill {version=1, state} when req_data is given
       int32_t st = assoc ? 4 : 0;
       req.req_val = st;
-      memcpy(gp<void>(arg), &req, sizeof req);
+      if (!trap::copy_out(arg, &req, sizeof req)) return Sys::fail(d::EFAULT_);
       if (req.req_data && req.req_len >= 8) {
         int32_t ans[2] = {1, st};
         if (!give_guest(req, ans, sizeof ans)) return Sys::fail(d::EFAULT_);
@@ -636,16 +681,13 @@ Sys handle_get_a80211(uint64_t arg, A80211Req& req) {
     }
     case 21:  // ASSOCIATE_RESULT: 1=success, 2=failure
       req.req_val = assoc ? 1 : 2;
-      memcpy(gp<void>(arg), &req, sizeof req);
-      return Sys::ok();
+      return put_req(arg, req);
     case 28:  // LOCALE (1 = FCC/US)
       req.req_val = 1;
-      memcpy(gp<void>(arg), &req, sizeof req);
-      return Sys::ok();
+      return put_req(arg, req);
     case 39:  // TX_NSS
       req.req_val = 2;
-      memcpy(gp<void>(arg), &req, sizeof req);
-      return Sys::ok();
+      return put_req(arg, req);
     case 43:  // DRIVER_VERSION
     case 44: {  // HARDWARE_VERSION
       char ver[256] = "iDroid Android Wi-Fi Bridge";
@@ -657,13 +699,11 @@ Sys handle_get_a80211(uint64_t arg, A80211Req& req) {
       char cc[4] = "US";
       if (!give_guest(req, cc, 3)) return Sys::fail(d::EFAULT_);
       req.req_len = 2;
-      memcpy(gp<void>(arg), &req, sizeof req);
-      return Sys::ok();
+      return put_req(arg, req);
     }
     case 57:  // WOW_PARAMETERS / WoW state
       req.req_val = 0;
-      memcpy(gp<void>(arg), &req, sizeof req);
-      return Sys::ok();
+      return put_req(arg, req);
     case 106: {  // RSSI_BOUNDS: {version=1, min, max, threshold}
       int32_t ans[4] = {1, -100, -20, -80};
       if (!give_guest(req, ans, sizeof ans)) return Sys::fail(d::EFAULT_);
@@ -702,8 +742,7 @@ Sys handle_get_a80211(uint64_t arg, A80211Req& req) {
       uint32_t slen = std::min<uint32_t>(r.ssid_len, 32);
       if (!give_guest(req, r.ssid, slen)) return Sys::fail(d::EFAULT_);
       req.req_len = slen;
-      memcpy(gp<void>(arg), &req, sizeof req);
-      return Sys::ok();
+      return put_req(arg, req);
     }
     case 2: {  // AUTH_TYPE: lower OPEN (1), upper matched to host-reported security
       if (!assoc) return Sys::fail(d::ENXIO_);
@@ -864,15 +903,16 @@ Sys handle_set_a80211(const A80211Req& req) {
       uint32_t ch_count = 0;
       uint32_t ch_list[kMaxScanChannels]{};
       // SCAN_REQ (10) carries the channel count at +0x44 and 12-byte A80211Channel entries from +0x48.
-      if (req.req_type == 10 && req.req_data && req.req_len >= 0x48 &&
-          vm::range_in_guest(req.req_data, req.req_len)) {
+      if (req.req_type == 10 && req.req_data && req.req_len >= 0x48) {
+        if (!vm::range_in_guest(req.req_data, req.req_len)) return Sys::fail(d::EFAULT_);
         uint32_t n = 0;
-        memcpy(&n, gp<uint8_t>(req.req_data) + 0x44, 4);
+        if (!trap::copy_in(&n, req.req_data + 0x44, sizeof n)) return Sys::fail(d::EFAULT_);
         uint32_t avail = (req.req_len - 0x48) / sizeof(A80211Channel);
         ch_count = std::min<uint32_t>({n, avail, static_cast<uint32_t>(kMaxScanChannels)});
         for (uint32_t i = 0; i < ch_count; ++i) {
           A80211Channel ch{};
-          memcpy(&ch, gp<uint8_t>(req.req_data) + 0x48 + i * sizeof(A80211Channel), sizeof ch);
+          if (!trap::copy_in(&ch, req.req_data + 0x48 + i * sizeof(A80211Channel), sizeof ch))
+            return Sys::fail(d::EFAULT_);
           ch_list[i] = ch.channel;
         }
       }
@@ -926,10 +966,19 @@ Sys handle_set_a80211(const A80211Req& req) {
       if (!g_shared) return Sys::ok();
       uint32_t en0_addr = 0, en0_mask = 0;
       trap::net_en0_ipv4(&en0_addr, &en0_mask);
-      bool changed = false, notify = false;
+      bool changed = false, notify = false, leave = false;
       {
         shm::Hold hold(g_shared->lock);
         const Report prev = effective_report_locked();
+        // A request owns a session before Android starts associating.
+        // Power-off cancels it even if DHCP has not supplied an address.
+        const uint32_t session = g_shared->report.carplay_session;
+        if (!on && session && session != g_shared->revoked_session) {
+          g_shared->revoked_session = session;
+          ++g_shared->carplay_epoch;
+          enqueue_command_locked(kCmdLeaveCarPlay, session);
+          leave = true;
+        }
         g_shared->guest_off = !on;
         const Report now = effective_report_locked();
         // One POWER_CHANGED when what the guest sees flips, and nothing for a request that
@@ -946,6 +995,7 @@ Sys handle_set_a80211(const A80211Req& req) {
           notify = push_transition_locked(prev, now, addr, mask, addr, mask);
         }
       }
+      if (leave) shm::futex_wake_all(&g_shared->cmd_wake_gen);
       if (changed) {
         shm::futex_wake_all(&g_shared->generation);
         if (notify) shm::futex_wake_all(&g_shared->event_seq);
@@ -1004,8 +1054,150 @@ bool enabled() {
 
 void set_client_connected(bool connected) {
   if (!g_shared) return;
+  bool revoke = false;
+  {
+    shm::Hold hold(g_shared->lock);
+    g_shared->client_connected = connected;
+    if (!connected && g_shared->report.carplay_session) {
+      g_shared->report.carplay_peer = 0;
+      g_shared->report.carplay_session = 0;
+      ++g_shared->carplay_epoch;
+      g_shared->generation.fetch_add(1, std::memory_order_release);
+      revoke = true;
+    }
+  }
+  if (revoke) shm::futex_wake_all(&g_shared->generation);
+}
+
+// NetworkLink deliberately omits the physical transport bits for VPNs.
+// The panel also checks Android capabilities when authorizing each bind.
+static bool vpn_route() {
+  const auto route = trap::network_route();
+  return route.published && (route.flags & 4) && !route.functional_type();
+}
+
+CarPlayLink carplay_link() {
+  if (!g_carplay || !g_shared ||
+      (strcmp(g_exe_path, "/usr/libexec/airplayd") && strcmp(g_exe_path, "/usr/sbin/mDNSResponder")) ||
+      !identity::phone())
+    return {};
   shm::Hold hold(g_shared->lock);
-  g_shared->client_connected = connected;
+  return carplay_locked();
+}
+
+// Do not retain a second open reference to a socket: the guest's last
+// close must still release its port. Pin and identify it only at revocation.
+static void* watch_carplay(void*) {
+  for (;;) {
+    uint32_t seen = g_shared->generation.load(std::memory_order_acquire);
+    {
+      std::lock_guard<std::mutex> hold(g_kev_lock);
+      const auto active = carplay_link();
+      std::erase_if(g_scoped, [&](const ScopedSocket& s) {
+        if (s.link == active) return false;
+        int copy = fcntl(s.fd, F_DUPFD_CLOEXEC, 0);
+        if (copy >= 0) {
+          struct stat st{};
+          if (!fstat(copy, &st) && st.st_dev == s.dev && st.st_ino == s.ino)
+            shutdown(copy, SHUT_RDWR);
+          close(copy);
+        }
+        return true;
+      });
+      if (g_scoped.empty()) {
+        g_scoped_watching = false;
+        return nullptr;
+      }
+    }
+    shm::wait(&g_shared->generation, seen, -1);
+  }
+}
+
+bool watch_carplay_socket(int fd, const CarPlayLink& link, int pinned) {
+  if (!link || strcmp(g_exe_path, "/usr/libexec/airplayd") || vpn_route()) return false;
+  std::lock_guard<std::mutex> hold(g_kev_lock);
+  struct stat st{};
+  if (fstat(fd, &st) || !S_ISSOCK(st.st_mode)) return false;
+  if (pinned >= 0) {
+    struct stat expected{};
+    if (fstat(pinned, &expected) || expected.st_dev != st.st_dev || expected.st_ino != st.st_ino) return false;
+  }
+  if (carplay_link() != link) return false;
+  if (!g_scoped_watching) {
+    pthread_t watcher;
+    if (create_host_thread(&watcher, nullptr, watch_carplay, nullptr)) return false;
+    pthread_detach(watcher);
+    g_scoped_watching = true;
+  }
+  std::erase_if(g_scoped, [fd](const ScopedSocket& s) { return s.fd == fd; });
+  g_scoped.push_back({fd, st.st_dev, st.st_ino, link});
+  return true;
+}
+
+void set_bind_socket_path(const char* wifi_path) {
+  if (!g_shared || !g_carplay || !wifi_path) return;
+  shm::Hold hold(g_shared->lock);
+  g_shared->bind_path[0] = 0;
+  size_t n = strlen(wifi_path);
+  if (n + sizeof ".bind" > sizeof g_shared->bind_path) return;
+  memcpy(g_shared->bind_path, wifi_path, n);
+  memcpy(g_shared->bind_path + n, ".bind", sizeof ".bind");
+}
+
+// Network.bindSocket belongs to the Android panel. Transfer one descriptor
+// on its private Unix socket, with the session checked on both sides. Never
+// hold the arena lock while waiting for Android.
+BindResult bind_carplay_socket(int fd, const CarPlayLink& link) {
+  if (!link || strcmp(g_exe_path, "/usr/libexec/airplayd") || carplay_link() != link || vpn_route()) return BindResult::kNotSent;
+  int family = 0, protocol = 0;
+  socklen_t size = sizeof family;
+  if (getsockopt(fd, SOL_SOCKET, SO_DOMAIN, &family, &size) ||
+      (family != AF_INET && family != AF_INET6) ||
+      getsockopt(fd, SOL_SOCKET, SO_PROTOCOL, &protocol, &size) ||
+      (protocol != IPPROTO_TCP && protocol != IPPROTO_UDP)) return BindResult::kNotSent;
+  sockaddr_un sun{};
+  sun.sun_family = AF_UNIX;
+  {
+    shm::Hold hold(g_shared->lock);
+    if (!g_shared->bind_path[0]) return BindResult::kNotSent;
+    memcpy(sun.sun_path, g_shared->bind_path, sizeof sun.sun_path);
+  }
+  int ctrl = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+  if (ctrl < 0) return BindResult::kNotSent;
+  timeval timeout{0, 500000};
+  ucred peer{};
+  socklen_t len = sizeof peer;
+  BindResult result = BindResult::kNotSent;
+  if (!setsockopt(ctrl, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof timeout) &&
+      !setsockopt(ctrl, SOL_SOCKET, SO_SNDTIMEO, &timeout, sizeof timeout) &&
+      !connect(ctrl, reinterpret_cast<sockaddr*>(&sun), sizeof sun) &&
+      !getsockopt(ctrl, SOL_SOCKET, SO_PEERCRED, &peer, &len) && peer.uid == getuid()) {
+    uint8_t bytes[5] = {'B'};
+    memcpy(bytes + 1, &link.session, 4);
+    iovec iov{bytes, sizeof bytes};
+    alignas(cmsghdr) char control[CMSG_SPACE(sizeof(int))]{};
+    msghdr msg{};
+    msg.msg_iov = &iov;
+    msg.msg_iovlen = 1;
+    msg.msg_control = control;
+    msg.msg_controllen = sizeof control;
+    auto* c = CMSG_FIRSTHDR(&msg);
+    c->cmsg_level = SOL_SOCKET;
+    c->cmsg_type = SCM_RIGHTS;
+    c->cmsg_len = CMSG_LEN(sizeof fd);
+    memcpy(CMSG_DATA(c), &fd, sizeof fd);
+    // Unix streams deliver SCM_RIGHTS with the first byte. Even a short
+    // write may have handed the socket to the panel.
+    ssize_t sent = sendmsg(ctrl, &msg, MSG_NOSIGNAL);
+    if (sent > 0) {
+      result = BindResult::kUnconfirmed;
+      char answer;
+      if (sent == sizeof bytes && recv(ctrl, &answer, 1, 0) == 1 && answer == '1')
+        result = BindResult::kConfirmed;
+    }
+  }
+  close(ctrl);
+  return result;
 }
 
 std::atomic<uint32_t>* cmd_generation() {
@@ -1082,6 +1274,8 @@ void report_scans(uint32_t scan_seq, const ScanEntry* entries, size_t count) {
 void report(const Report& r) {
   uint32_t eff_addr = 0, eff_mask = 0;
   trap::net_en0_ipv4(&eff_addr, &eff_mask);
+  const bool block = r.carplay_session && (!g_carplay || !identity::phone() || vpn_route());
+  bool reply = false;
   bool first = false;
   bool notify_events = false;
   {
@@ -1091,7 +1285,29 @@ void report(const Report& r) {
     uint32_t prev_eff_addr = g_shared->effective_ipv4_addr;
     uint32_t prev_eff_mask = g_shared->effective_ipv4_mask;
 
+    const auto previous = carplay_locked();
+    const uint32_t prior = g_shared->report.carplay_session;
+    if (r.carplay_session && g_carplay && g_shared->client_connected) {
+      // The panel publishes a zero peer before requesting a network.
+      // Serializing the grant and POWER under the same lock orders a
+      // racing leave after the grant, even if callbacks arrive late.
+      if (block || g_shared->guest_off || r.carplay_session == g_shared->revoked_session) {
+        if (prior != r.carplay_session || g_shared->revoked_session != r.carplay_session) {
+          enqueue_command_locked(kCmdLeaveCarPlay, r.carplay_session);
+          reply = true;
+        }
+        g_shared->revoked_session = r.carplay_session;
+      } else if (!r.carplay_peer && r.carplay_session != prior) {
+        enqueue_command_locked(kCmdApproveCarPlay, r.carplay_session);
+        reply = true;
+      }
+    }
     g_shared->report = r;
+    if (block || !g_shared->client_connected) {
+      g_shared->report.carplay_peer = 0;
+      g_shared->report.carplay_session = 0;
+    }
+    if (previous != carplay_locked()) ++g_shared->carplay_epoch;
     g_shared->effective_ipv4_addr = eff_addr;
     g_shared->effective_ipv4_mask = eff_mask;
     g_shared->has_report = true;
@@ -1107,6 +1323,7 @@ void report(const Report& r) {
   shm::futex_wake_all(&g_shared->generation);
   if (notify_events) shm::futex_wake_all(&g_shared->event_seq);
 
+  if (reply) shm::futex_wake_all(&g_shared->cmd_wake_gen);
   if (first || notify_events) {
     // This log is shared in bug reports. Keep network names and addresses out of it.
     logf("ikernel: wifi: %s, %s, sec=%u, rssi=%d dBm, freq=%u MHz, %u Mbps, en0 IPv4=%s",
@@ -1153,12 +1370,11 @@ int open_kev_socket() {
 }
 
 bool set_kev_filter(int fd, uint64_t arg, Sys* out) {
-  if (!arg || !vm::range_in_guest(arg, 12)) {
+  uint32_t req[3];
+  if (!trap::copy_in(req, arg, sizeof req)) {
     *out = Sys::fail(d::EFAULT_);
     return true;
   }
-  uint32_t req[3];
-  memcpy(req, gp<void>(arg), sizeof req);
   int notify_fd = -1;
   {
     std::lock_guard<std::mutex> hold(g_kev_lock);
@@ -1204,6 +1420,9 @@ bool set_kev_filter(int fd, uint64_t arg, Sys* out) {
 
 void on_fd_closed(int fd) {
   std::lock_guard<std::mutex> hold(g_kev_lock);
+  for (auto& s : g_scoped)
+    if (s.fd == fd) s.fd = trap::carplay_socket_alias(fd, s.dev, s.ino);
+  std::erase_if(g_scoped, [](const ScopedSocket& s) { return s.fd < 0; });
   std::erase_if(g_kev_sockets, [&](const KevSocket& s) {
     if (s.guest_fd != fd) return false;
     close(s.write_fd);
@@ -1222,12 +1441,11 @@ bool is_internal_fd(int fd) {
 bool handle_ioctl(int /*fd*/, uint32_t cmd, uint64_t arg, Sys* out) {
   if (!enabled()) return false;
   if (cmd == 0xc02869c9u || cmd == 0x802869c8u) {  // SIOCGA80211 / SIOCSA80211
-    if (!arg || !vm::range_in_guest(arg, sizeof(A80211Req))) {
+    A80211Req req{};
+    if (!trap::copy_in(&req, arg, sizeof req)) {
       *out = Sys::fail(d::EFAULT_);
       return true;
     }
-    A80211Req req{};
-    memcpy(&req, gp<void>(arg), sizeof req);
     req.if_name[15] = 0;
     if (strcmp(req.if_name, "en0") != 0) {
       *out = Sys::fail(d::ENXIO_);
@@ -1256,6 +1474,8 @@ void after_fork(bool child) {
     for (const auto& s : g_kev_sockets) close(s.write_fd);
     g_kev_sockets.clear();
     g_kev_watching = false;
+    g_scoped.clear();
+    g_scoped_watching = false;
   }
   g_kev_lock.unlock();
 }

@@ -1,0 +1,7 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="panel_brightness">iDroid উজ্জ্বলতা</string>
+    <string name="panel_brightness_follow">সিস্টেমের উজ্জ্বলতা অনুসরণ করুন</string>
+    <string name="panel_guest">গেস্ট সিস্টেমের উজ্জ্বলতা ব্যবহার করুন</string>
+    <string name="panel_guest_detail">গেস্ট সিস্টেম চলার সময় উপরের সেটিংসের পরিবর্তে Control Center স্লাইডার ব্যবহার করুন। এটি কেবল এই উইন্ডোকে প্রভাবিত করে।</string>
+</resources>

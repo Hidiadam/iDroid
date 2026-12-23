@@ -1,0 +1,19 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="gpu_required">iOS потрібен GPU, здатний виконувати її рендеринг, але GPU цього пристрою не підтримує це. Усе встановлене збережено.</string>
+    <string name="gpu_unsupported">GPU не може виконувати рендеринг для iOS: цей пристрій не підтримується.</string>
+    <string name="gpu_start_failed">Не вдалося запустити рендеринг GPU для iOS. Ваші встановлені застосунки та дані збережено.</string>
+    <string name="gpu_check_failed">Не вдалося завершити перевірку GPU. Спробуйте перевірити ще раз.</string>
+    <string name="gpu_required_before">Раніші версії відтворювали iOS на процесорі без запиту. Тепер це ваш вибір — унизу цієї сторінки. Усе встановлене збережено.</string>
+    <string name="gpu_required_android">Апаратний рендеринг потребує Android 11 або новішої версії: цей пристрій не підтримується.</string>
+    <string name="gpu_required_build">Ця збірка застосунку не має підтримки GPU.</string>
+    <string name="gpu_required_report">Щоб повідомити про GPU цього пристрою, скопіюйте наведені нижче дані.</string>
+    <string name="gpu_cpu_anyway">Усе одно використовувати рендеринг CPU</string>
+    <string name="gpu_cpu_title">Використовувати рендеринг CPU?</string>
+    <string name="gpu_cpu_detail">Під час відтворення на процесорі замість GPU iOS працює ривками з низькою частотою кадрів, а деякі екрани й застосунки відображаються неправильно.\n\nЦе очікувана поведінка, а не помилка: проблеми зі швидкістю чи зображенням на цьому пристрої не розглядатимуться.</string>
+    <string name="gpu_cpu_confirm">Усе одно використовувати</string>
+    <string name="gpu_cpu_wait">Усе одно використовувати (%1$d)</string>
+    <string name="settings_cpu_rendering">Дозволити резервний рендеринг CPU (не підтримується)</string>
+    <string name="settings_cpu_rendering_detail">Якщо рендеринг GPU недоступний, iOS може запускатися на CPU. Рендеринг CPU повільний і може спричиняти проблеми з відображенням.</string>
+    <string name="settings_cpu_rendering_lighter">Коли CPU відтворює екран iPhone, iOS використовує роздільну здатність 2× і вмикає параметр «Зменшити прозорість». Зміни застосуються під час наступного завантаження iPhone.</string>
+</resources>

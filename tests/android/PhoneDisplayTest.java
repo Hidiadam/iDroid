@@ -32,6 +32,15 @@ public final class PhoneDisplayTest {
         if (!new PhoneDisplay(-1, 0).standard()) throw new AssertionError();
         if (!new PhoneDisplay(390, 3).mode().equals("1170x2532")) throw new AssertionError();
         if (!new PhoneDisplay(390, 2).mode().equals("780x1688")) throw new AssertionError();
+        // On a 20:9 panel, the fixed preset must use the firmware layout at either scale.
+        PhoneDisplay fixed = new PhoneDisplay(PhoneDisplay.IPHONE_14, 3, false, 1080, 2400);
+        if (fixed.requestedWidth != PhoneDisplay.IPHONE_14 || fixed.points != 390
+                || fixed.effective(java.util.Collections.emptyList()) != null || !fixed.standard())
+            throw new AssertionError(fixed.spec());
+        PhoneDisplay saver = new PhoneDisplay(PhoneDisplay.IPHONE_14, PhoneDisplay.AUTO, true, 1080, 2400);
+        if (!saver.spec().equals("780x1688@2")) throw new AssertionError(saver.spec());
+        if (!fixed.effective(java.util.Arrays.asList("--phone-display", "1170x2598@3"))
+                .spec().equals("1170x2598@3")) throw new AssertionError("tall override of fixed preset");
         PhoneDisplay tall = new PhoneDisplay(390, 3, false, 1200, 2670);
         if (!tall.spec().equals("1170x2604@3") || tall.standard()) throw new AssertionError(tall.spec());
         if (!new PhoneDisplay(390, 3, true, 1200, 2670).spec().equals(tall.spec()))

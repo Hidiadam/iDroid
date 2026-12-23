@@ -1,0 +1,19 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="gpu_required">iOS wymaga GPU zdolnego do renderowania dla niego, a to urządzenie takiego nie ma. Zainstalowane dane zostały zachowane.</string>
+    <string name="gpu_unsupported">Ten GPU nie może renderować dla iOS: to urządzenie nie jest obsługiwane.</string>
+    <string name="gpu_start_failed">Nie udało się uruchomić renderowania GPU dla iOS. Zainstalowane aplikacje i dane zostały zachowane.</string>
+    <string name="gpu_check_failed">Nie udało się zakończyć sprawdzania GPU. Spróbuj ponownie.</string>
+    <string name="gpu_required_before">Wcześniejsze wersje renderowały tu iOS na procesorze bez pytania. Teraz możesz o tym zdecydować na dole tej strony. Zainstalowane dane zostały zachowane.</string>
+    <string name="gpu_required_android">Renderowanie sprzętowe wymaga Androida 11 lub nowszego: to urządzenie nie jest obsługiwane.</string>
+    <string name="gpu_required_build">Ta kompilacja aplikacji nie obsługuje GPU.</string>
+    <string name="gpu_required_report">Aby zgłosić GPU tego urządzenia, skopiuj poniższe szczegóły.</string>
+    <string name="gpu_cpu_anyway">Mimo to użyj renderowania CPU</string>
+    <string name="gpu_cpu_title">Użyć renderowania CPU?</string>
+    <string name="gpu_cpu_detail">Podczas renderowania na procesorze zamiast na GPU system iOS zacina się, ma niską liczbę FPS, a niektóre ekrany i aplikacje nie wyświetlają się poprawnie.\n\nJest to oczekiwane zachowanie, a nie błąd: problemy z wydajnością lub wyświetlaniem na tym urządzeniu nie będą rozpatrywane.</string>
+    <string name="gpu_cpu_confirm">Użyj mimo to</string>
+    <string name="gpu_cpu_wait">Użyj mimo to (%1$d)</string>
+    <string name="settings_cpu_rendering">Zezwól na renderowanie CPU (nieobsługiwane)</string>
+    <string name="settings_cpu_rendering_detail">Jeśli renderowanie GPU jest niedostępne, iOS może uruchomić się z użyciem CPU. Renderowanie CPU jest wolne i może powodować problemy z wyświetlaniem.</string>
+    <string name="settings_cpu_rendering_lighter">Gdy CPU renderuje ekran iPhone\'a, iOS używa rozdzielczości 2× i włącza opcję Zmniejsz przezroczystość. Zmiany zaczną obowiązywać przy następnym uruchomieniu iPhone\'a.</string>
+</resources>

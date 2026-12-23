@@ -30,7 +30,9 @@ using namespace idroid::gen;
 constexpr uint64_t KERN_SUCCESS = 0;
 constexpr uint64_t KERN_INVALID_ARGUMENT = 4;
 constexpr uint64_t KERN_FAILURE = 5;
+constexpr uint64_t KERN_MEMORY_ERROR = 10;  // XNU's answer for most failed copies
 constexpr uint64_t KERN_NOT_SUPPORTED = 46;
+constexpr uint64_t MACH_RCV_INVALID_ARGUMENTS = 0x10004013;
 
 }  // namespace
 }  // namespace idroid::trap
@@ -41,17 +43,41 @@ uint32_t new_port_name() { return ipc::port_allocate(1); }
 namespace idroid::trap {
 namespace {
 
+// Guest memory is copied in place, with the fault recovery of entry.S's guest helpers: these
+// traps are too frequent for the system calls of copy_in / copy_out. A pointer the guest left
+// unmapped (or read-only, for a write) fails the copy rather than faulting here; only the
+// guest's range counts, as ikernel's own memory is mapped in the same process.
+bool read_guest(void* dst, uint64_t src, size_t n) {
+  return vm::range_in_guest(src, n) && idroid_guest_write(dst, reinterpret_cast<const void*>(src), n) == 0;
+}
+bool write_guest(uint64_t dst, const void* src, size_t n) {
+  return vm::range_in_guest(dst, n) && idroid_guest_write(reinterpret_cast<void*>(dst), src, n) == 0;
+}
+
 template <typename T>
-void put(uint64_t addr, T v) { memcpy(reinterpret_cast<void*>(addr), &v, sizeof v); }
+bool put(uint64_t addr, T v) {
+  if constexpr (sizeof v == 4) {
+    // One store: another guest thread never sees half a port name.
+    return vm::range_in_guest(addr, 4) &&
+           idroid_guest_store32(reinterpret_cast<void*>(addr), static_cast<uint32_t>(v)) == 0;
+  } else {
+    return write_guest(addr, &v, sizeof v);
+  }
+}
 template <typename T>
-T get(uint64_t addr) { T v; memcpy(&v, reinterpret_cast<void*>(addr), sizeof v); return v; }
+bool get(uint64_t addr, T* v) { return read_guest(v, addr, sizeof *v); }
 
 int host_prot(uint64_t p) { return static_cast<int>(p & 7); }
 
 uint64_t vm_allocate(uint64_t addr_ptr, uint64_t size, uint64_t flags, uint64_t mask, int prot) {
-  uint64_t addr = get<uint64_t>(addr_ptr);
+  uint64_t addr = 0;
+  if (!get(addr_ptr, &addr)) return KERN_MEMORY_ERROR;
   int kr = vm::map_anon(&addr, size, mask, static_cast<uint32_t>(flags), prot);
-  if (kr == 0) put<uint64_t>(addr_ptr, addr);
+  if (kr == 0 && !put<uint64_t>(addr_ptr, addr)) {
+    // The address could not be handed back: the mapping just made goes again.
+    vm::deallocate(addr, size);
+    return KERN_MEMORY_ERROR;
+  }
   return static_cast<uint64_t>(kr);
 }
 
@@ -64,14 +90,19 @@ uint64_t mach_msg2(Ctx& c, const uint64_t* a) {
     // [0] is the message, [1] auxiliary data (none is ever produced here).
     uint32_t nsend = static_cast<uint32_t>(a[2] >> 32), nrcv = static_cast<uint32_t>(a[6]);
     uint32_t n = nsend > nrcv ? nsend : nrcv;
+    // An unreadable vector array fails the send half (MACH_SEND_INVALID_DATA; with no vector
+    // to read, MACH_SEND_MSG_TOO_SMALL), or a receive-only call (MACH_RCV_INVALID_ARGUMENTS).
+    const uint64_t bad_vector = !(options & 1) ? MACH_RCV_INVALID_ARGUMENTS
+                                : n            ? ipc::MACH_SEND_INVALID_DATA
+                                               : ipc::MACH_SEND_MSG_TOO_SMALL;
     uint64_t v0[3];
-    memcpy(v0, reinterpret_cast<void*>(a[0]), 24);
+    if (!read_guest(v0, a[0], 24)) return bad_vector;
     m.buf = v0[0];
     m.send_size = static_cast<uint32_t>(v0[2]);
     m.rcv_size = static_cast<uint32_t>(v0[2] >> 32);
     if (n > 1) {
       uint64_t v1[3];
-      memcpy(v1, reinterpret_cast<void*>(a[0] + 24), 24);
+      if (!read_guest(v1, a[0] + 24, 24)) return bad_vector;
       aux_rcv = v1[1] ? v1[1] : v1[0];
       if (static_cast<uint32_t>(v1[2] >> 32) < 8) aux_rcv = 0;
     }
@@ -157,7 +188,11 @@ uint64_t mach(Ctx& c, int n, const uint64_t* a) {
       uint32_t n = 0;
       if (int kr = ipc::port_allocate_task(static_cast<uint32_t>(a[0]), static_cast<uint32_t>(a[1]), &n))
         return static_cast<uint64_t>(kr);
-      put<uint32_t>(a[2], n);
+      if (!put<uint32_t>(a[2], n)) {
+        // The name cannot be returned: the right just made goes again.
+        ipc::port_mod_refs_task(static_cast<uint32_t>(a[0]), n, static_cast<uint32_t>(a[1]), -1);
+        return KERN_MEMORY_ERROR;
+      }
       return KERN_SUCCESS;
     }
     // The name-taking traps below act in the space of the task named (a name may be another
@@ -168,7 +203,11 @@ uint64_t mach(Ctx& c, int n, const uint64_t* a) {
       int kr = 0;
       uint32_t n = ipc::port_construct(a[1], a[2], &kr);
       if (kr) return static_cast<uint64_t>(kr);
-      put<uint32_t>(a[3], n);
+      if (!put<uint32_t>(a[3], n)) {
+        // The name cannot be returned: the port just made goes again, with its send right.
+        ipc::port_destruct(n, -1, 0);
+        return KERN_MEMORY_ERROR;
+      }
       return KERN_SUCCESS;
     }
     case M__kernelrpc_mach_port_destruct_trap:   // (task, name, srdelta, guard)
@@ -203,13 +242,19 @@ uint64_t mach(Ctx& c, int n, const uint64_t* a) {
       uint64_t kr = static_cast<uint64_t>(ipc::port_request_notification_task(
           static_cast<uint32_t>(a[0]), static_cast<uint32_t>(a[1]), static_cast<int32_t>(a[2]),
           static_cast<uint32_t>(a[3]), static_cast<uint32_t>(a[4]), static_cast<uint32_t>(a[5]), &prev));
-      if (a[6]) put<uint32_t>(a[6], prev);
+      // A failed request leaves `previous` alone.
+      if (!kr && a[6] && !put<uint32_t>(a[6], prev)) {
+        // The request is made; the previous right it returned, which is in this task's space
+        // whichever task was named, goes again.
+        if (prev) ipc::port_deallocate(prev);
+        return KERN_MEMORY_ERROR;
+      }
       return kr;
     }
     case M__kernelrpc_mach_port_type_trap: {  // (task, name, type*)
       uint32_t t = 0;
       uint64_t kr = static_cast<uint64_t>(ipc::port_type_task(static_cast<uint32_t>(a[0]), static_cast<uint32_t>(a[1]), &t));
-      if (!kr) put<uint32_t>(a[2], t);
+      if (!kr && !put<uint32_t>(a[2], t)) return KERN_MEMORY_ERROR;
       return kr;
     }
     case M__kernelrpc_mach_port_get_attributes_trap:  // (task, name, flavor, info, count*)
@@ -223,7 +268,8 @@ uint64_t mach(Ctx& c, int n, const uint64_t* a) {
     case M_mk_timer_cancel_trap: {
       uint64_t t = 0;
       uint64_t kr = static_cast<uint64_t>(ipc::mk_timer_cancel(static_cast<uint32_t>(a[0]), &t));
-      if (a[1]) put<uint64_t>(a[1], t);
+      // The time is returned only for a timer that was cancelled.
+      if (!kr && a[1] && !put<uint64_t>(a[1], t)) return KERN_FAILURE;
       return kr;
     }
 
@@ -238,7 +284,7 @@ uint64_t mach(Ctx& c, int n, const uint64_t* a) {
       if (a[3]) return KERN_SUCCESS;  // set_maximum: no maximum protections kept
       return static_cast<uint64_t>(vm::protect(a[1], a[2], host_prot(a[4])));
     case M__kernelrpc_mach_vm_purgable_control_trap:
-      if (a[3]) put<int32_t>(a[3], 0);
+      if (a[3] && !put<int32_t>(a[3], 0)) return KERN_MEMORY_ERROR;
       return KERN_SUCCESS;
     case M_mach_vm_reclaim_update_kernel_accounting_trap: {
       // (target_task, uint64_t* bytes_reclaimed_out, uint64_t* timestamp_out)
@@ -258,12 +304,23 @@ uint64_t mach(Ctx& c, int n, const uint64_t* a) {
       // mach_msg(msg, option, send_size, rcv_size, rcv_name, timeout, notify)
       ipc::MsgArgs m{};
       m.options = static_cast<uint32_t>(a[1]);
-      m.bits = get<uint32_t>(a[0]);
       m.send_size = static_cast<uint32_t>(a[2]);
-      m.remote = get<uint32_t>(a[0] + 8);
-      m.local = get<uint32_t>(a[0] + 12);
-      m.voucher = get<uint32_t>(a[0] + 16);
-      m.id = get<uint32_t>(a[0] + 20);
+      // The header belongs to the send half. If it cannot be read, a send fails; a receive-only
+      // call goes on without it (it only needs the buffer address).
+      // A send of 28 bytes or more has the descriptor count after its header.
+      uint32_t hdr[7];
+      if (read_guest(hdr, a[0], (m.options & 1) && m.send_size >= 28 ? 28 : 24)) {
+        m.bits = hdr[0];
+        m.remote = hdr[2];
+        m.local = hdr[3];
+        m.voucher = hdr[4];
+        m.id = hdr[5];
+      } else if (m.options & 1) {
+        // The send size is checked before the header is read.
+        if (m.send_size < 24 || (m.send_size & 3)) return ipc::MACH_SEND_MSG_TOO_SMALL;
+        if (m.send_size > ipc::kMaxSendSize) return ipc::MACH_SEND_TOO_LARGE;
+        return ipc::MACH_SEND_INVALID_DATA;
+      }
       m.buf = a[0];
       m.rcv_size = static_cast<uint32_t>(a[3]);
       m.rcv_name = static_cast<uint32_t>(a[4]);
@@ -273,7 +330,7 @@ uint64_t mach(Ctx& c, int n, const uint64_t* a) {
 
     case M_mach_timebase_info_trap: {
       uint32_t tb[2] = {commpage::kTimebaseNumer, commpage::kTimebaseDenom};
-      memcpy(reinterpret_cast<void*>(a[0]), tb, 8);
+      write_guest(a[0], tb, 8);  // as XNU, a failed write is ignored
       return KERN_SUCCESS;
     }
     case M_mach_wait_until_trap: return commpage::wait_until(a[0]);
@@ -299,7 +356,7 @@ uint64_t mach(Ctx& c, int n, const uint64_t* a) {
       // (task, int* pid)
       uint64_t t = 0;
       if (static_cast<uint32_t>(a[0]) == ipc::kTaskName) {
-        put<int32_t>(a[1], proc::self_pid());
+        put<int32_t>(a[1], proc::self_pid());  // as XNU, a failed write is ignored
         return KERN_SUCCESS;
       }
       mig::Kobj k = ipc::kobject_of(static_cast<uint32_t>(a[0]), &t);
@@ -316,7 +373,7 @@ uint64_t mach(Ctx& c, int n, const uint64_t* a) {
         return KERN_FAILURE;
       }
       if (pid < 0) return KERN_FAILURE;
-      put<int32_t>(a[1], pid);
+      put<int32_t>(a[1], pid);  // as XNU, a failed write is ignored
       return KERN_SUCCESS;
     }
     case M_task_for_pid: {
@@ -324,6 +381,7 @@ uint64_t mach(Ctx& c, int n, const uint64_t* a) {
       int32_t pid = static_cast<int32_t>(a[1]);
       int t = proc::task_of_pid(pid);
       uint32_t name = t >= 0 ? ipc::task_port_name(t, pid) : 0;
+      // As XNU, a failed write is ignored.
       put<uint32_t>(a[2], name);
       return name ? KERN_SUCCESS : KERN_FAILURE;
     }
@@ -332,12 +390,14 @@ uint64_t mach(Ctx& c, int n, const uint64_t* a) {
       int32_t pid = static_cast<int32_t>(a[1]);
       int t = proc::task_of_pid(pid);
       uint32_t name = t >= 0 ? ipc::task_name_port_name(t, pid) : 0;
+      // As XNU, a failed write is ignored.
       put<uint32_t>(a[2], name);
       return name ? KERN_SUCCESS : KERN_FAILURE;
     }
     case M_mach_generate_activity_id: {
       static std::atomic<uint64_t> next{1};
-      put<uint64_t>(a[2], next.fetch_add(a[1] ? a[1] : 1));
+      // XNU returns its copy's errno here, EFAULT, not a kern_return_t.
+      if (!put<uint64_t>(a[2], next.fetch_add(a[1] ? a[1] : 1))) return 14;
       return KERN_SUCCESS;
     }
     case M_host_create_mach_voucher_trap: {
@@ -352,9 +412,12 @@ uint64_t mach(Ctx& c, int n, const uint64_t* a) {
       uint32_t persona = 0;
       bool have = false;
       if (a[2] > 5120) return KERN_INVALID_ARGUMENT;
+      // Copied in whole, once: all of it has to be readable, what the loop skips too.
+      uint8_t recipes[5120];
+      if (a[2] && !read_guest(recipes, a[1], a[2])) return KERN_MEMORY_ERROR;
       for (uint64_t off = 0; off + 16 <= a[2];) {
         uint32_t r[4];
-        memcpy(r, reinterpret_cast<void*>(a[1] + off), 16);
+        memcpy(r, recipes + off, 16);
         if (r[3] > a[2] - off - 16) return KERN_INVALID_ARGUMENT;
         bool bank = r[0] == kKeyBank;
         if ((r[0] == kKeyAll && r[1] == kCopy) || (bank && (r[1] == kCopy || r[1] == kRedeem))) {
@@ -375,7 +438,7 @@ uint64_t mach(Ctx& c, int n, const uint64_t* a) {
         } else if (bank && r[1] == kModifyPersona && r[3] >= 4) {
           // struct persona_modify_info { persona_id; unique_pid }. (XNU asks for the
           // persona-management entitlement; entitlements are not enforced here.)
-          memcpy(&persona, reinterpret_cast<void*>(a[1] + off + 16), 4);
+          memcpy(&persona, recipes + off + 16, 4);
           have = true;
         } else if ((bank || r[0] == kKeyAll) && r[1] == kRemove) {
           have = false;
@@ -384,11 +447,15 @@ uint64_t mach(Ctx& c, int n, const uint64_t* a) {
         }
         off += 16 + r[3];
       }
-      put<uint32_t>(a[3], have ? ipc::kobject_port(mig::Kobj::kVoucher, persona) : 0);
+      const uint32_t voucher = have ? ipc::kobject_port(mig::Kobj::kVoucher, persona) : 0;
+      if (!put<uint32_t>(a[3], voucher)) {
+        if (voucher) ipc::port_deallocate(voucher);
+        return KERN_MEMORY_ERROR;
+      }
       return KERN_SUCCESS;
     }
     case M_task_dyld_process_info_notify_get_trap:
-      if (a[1]) put<uint32_t>(a[1], 0);
+      if (a[1] && !put<uint32_t>(a[1], 0)) return KERN_MEMORY_ERROR;
       return KERN_SUCCESS;
     case M_macx_triggers: return KERN_SUCCESS;
     case M_iokit_user_client_trap: return iokit::user_client_trap(a);

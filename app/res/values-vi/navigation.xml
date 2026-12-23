@@ -22,4 +22,7 @@
     <string name="nav_back">Quay lại</string>
     <string name="nav_switcher">Chuyển ứng dụng</string>
     <string name="nav_output">Đầu ra âm thanh Android</string>
+    <string name="nav_pin">Ghim màn hình (chặn cử chỉ Android)</string>
+    <string name="nav_unpin">Bỏ ghim màn hình</string>
+    <string name="nav_pin_unavailable">Trước tiên, hãy bật Ghim ứng dụng trong phần cài đặt Bảo mật của Android</string>
 </resources>

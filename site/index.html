@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <!--#head-->
-<title><span class="en">iDroid: Run iOS on Android natively, no root or flashing</span><span class="zh">iDroid：在安卓手机上原生运行 iOS，不刷机、不 root</span></title>
-<meta name="description" content="iDroid runs iOS on your Android phone inside an ordinary app: no flashing, no root, no emulator. Boots in under a minute, up to 120 FPS. Free and open source." data-zh-content="iDroid 是一个普通的 Android App，在你的安卓手机上原生运行 iOS：不刷机、不 root、不是模拟器。不到一分钟启动到主屏幕，最高 120 FPS，免费开源。">
+<title><span class="en">iDroid: Run iOS on Android, plus iPadOS, macOS and more</span><span class="zh">iDroid：在安卓手机上运行 iOS，也能运行 iPadOS、macOS 等系统</span></title>
+<meta name="description" content="iDroid runs iOS on your Android phone inside an ordinary app, and iPadOS, macOS, watchOS and tvOS too: no flashing, no root, no emulator. Free and open source." data-zh-content="iDroid 是一个普通的 Android App，在你的安卓手机上原生运行 iOS，也能运行 iPadOS、macOS、watchOS 和 tvOS：不刷机、不 root、不是模拟器，免费开源。">
 <!-- The build (scripts/build-site.py) adds the page's WebPage, its breadcrumbs and its FAQ
      (from the questions below, in the page's language) to these. -->
 <script type="application/ld+json">
@@ -25,7 +25,7 @@
    "@id": "https://idroid.run/#app",
    "name": "iDroid",
    "url": "https://idroid.run/",
-   "description": "iDroid runs an unmodified iOS system natively on an arm64 Android phone, inside an ordinary app: no flashing, no root and no CPU emulation. A small program, ikernel, stands in for Apple's XNU kernel.",
+   "description": "iDroid runs an unmodified iOS system natively on an arm64 Android phone, inside an ordinary app: no flashing, no root and no CPU emulation. It also runs iPadOS and, as experiments, macOS, watchOS, tvOS and HomeView Software. A small program, ikernel, stands in for Apple's XNU kernel.",
    "applicationCategory": "UtilitiesApplication",
    "operatingSystem": "Android 11 or later",
    "softwareVersion": "{{version}}",
@@ -73,7 +73,10 @@
 }
 </script>
 <link rel="stylesheet" href="/phone.css">
+<link rel="stylesheet" href="/demos.css">
 <script src="/phone.js" defer></script>
+<script src="/demos.js" defer></script>
+<script src="/systems.js" defer></script>
 </head>
 <body>
 <!--#nav-->
@@ -83,9 +86,34 @@
     <div>
       <span class="badge"><i></i><span class="en">Work in progress · version {{version}}</span><span class="zh">开发中 · {{version}} 版</span></span>
       <h1>
-        <span class="en">Open an app.<br>You're in <em>iOS</em>.</span>
-        <span class="zh">打开 App，<br>就是 <em>iOS</em>。</span>
+        <span class="en">Open an app.<br>You're in <button class="sysname" type="button" data-widest="HomeView."><span><b>iOS</b>.</span></button></span>
+        <span class="zh">打开 App，<br>就是 <button class="sysname" type="button" data-widest="HomeView。"><span><b>iOS</b>。</span></button></span>
       </h1>
+      <script>
+      // The first time, the system's name is typed, once. Here and not in systems.js, so that it is
+      // not seen whole before; without scripts, or with less motion asked for, it is just there.
+      (function () {
+        var w = document.querySelector(".sysname > span"), b = w && w.firstChild;
+        if (!w || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+        w.classList.add("typed");
+        [].slice.call(b.textContent + w.lastChild.data).forEach(function (c, i, all) {
+          var l = document.createElement("i");
+          l.textContent = c; l.style.setProperty("--n", i);
+          if (i === all.length - 1) { l.className = "end"; w.replaceChild(l, w.lastChild); return; }
+          if (i === 0) b.textContent = "";
+          b.appendChild(l);
+        });
+      })();
+      </script>
+      <div class="pick" role="group" aria-label="Choose a system" data-zh-aria-label="选择系统">
+        <button type="button" data-sys="ios" aria-pressed="true">iOS</button>
+        <button type="button" data-sys="ipados" aria-pressed="false">iPadOS</button>
+        <button type="button" data-sys="macos" aria-pressed="false">macOS</button>
+        <button type="button" data-sys="watchos" aria-pressed="false">watchOS</button>
+        <button type="button" data-sys="tvos" aria-pressed="false">tvOS</button>
+        <button type="button" data-sys="homeview" aria-pressed="false">HomeView</button>
+      </div>
+      <a class="picked" href="#ios"><span class="what">iPhone 14 · <span class="en">The default</span><span class="zh">默认</span></span> ↓</a>
       <p class="lede">
         <span class="en"><b>No flashing. Native speed. Up to 120 FPS.</b><br>iDroid runs iOS on your Android phone as an ordinary app, and your Android stays as it is: tap it, and a real iOS boots to the Home Screen in under a minute.</span>
         <span class="zh"><b>不刷机，原生速度，最高 120 FPS。</b><br>iDroid 以普通 App 的形式在 Android 手机上运行 iOS，Android 原封不动：点开它，真正的 iOS 不到一分钟启动到主屏幕。</span>
@@ -102,15 +130,26 @@
         <span class="en">Open source</span><span class="zh">开源</span>
       </div>
     </div>
-    <div class="stage">
-      <div class="phone" role="group" aria-label="A demo of iOS inside iDroid">
-        <div class="screen"><img src="/idroid-boot.svg" alt=""></div>
+    <div class="stage" data-sys="ios">
+      <div class="stand">
+        <div class="phone" role="group" aria-label="A demo of iOS inside iDroid">
+          <div class="screen"><img src="/idroid-boot.svg" alt=""></div>
+        </div>
+        <!-- The other systems' devices, each with a small demo (demos.js): the project's own drawing. -->
+        <div class="device"><div class="glass"></div><button class="crown" type="button" tabindex="-1" aria-label="Digital Crown" data-zh-aria-label="数码表冠"></button></div>
       </div>
+      <div class="notes">
+      <p class="demo-note" data-for="ipados" hidden><span class="en">A small demo of iPadOS: tap an app to open it, and the bar at the bottom to go home.</span><span class="zh">iPadOS 的小演示：点图标打开 App，点底部的横条回到主屏幕。</span></p>
+      <p class="demo-note" data-for="macos" hidden><span class="en">A small demo of macOS: move the windows, close them, open others from the Dock.</span><span class="zh">macOS 的小演示：窗口可以拖动、关闭，也可以从程序坞打开别的。</span></p>
+      <p class="demo-note" data-for="watchos" hidden><span class="en">A small demo of watchOS: tap the face or the crown for the apps, the crown again to go back.</span><span class="zh">watchOS 的小演示：点表盘或表冠进入 App 列表，再点表冠返回。</span></p>
+      <p class="demo-note" data-for="tvos" hidden><span class="en">A small demo of tvOS: swipe or tap to move, tap the chosen one to open it, and tap again to go back.</span><span class="zh">tvOS 的小演示：滑动或轻点来移动，再点一下选中的就能打开，打开后轻点返回。</span></p>
+      <p class="demo-note" data-for="homeview" hidden><span class="en">A small demo of HomeView: tap the clock for the apps, and the bar at the bottom to go back.</span><span class="zh">HomeView 的小演示：点时钟进入应用列表，点底部的横条返回。</span></p>
       <p class="demo-note">
         <span class="en">iDroid's boot animation, then iOS. Tap and swipe the phone, try its side buttons: it's a demo of what the app gives you.</span>
         <span class="zh">先是 iDroid 的开机动画，然后是 iOS。点一点、滑一滑，按按侧边的按键：这是演示，真正的 iOS 在 App 里。</span>
         <br><button class="replay" type="button" hidden><span class="en">↻ Replay boot</span><span class="zh">↻ 重新开机</span></button>
       </p>
+      </div>
     </div>
   </div>
 </header>
@@ -136,7 +175,81 @@
   </div>
 </div>
 
-<section id="highlights">
+<section id="systems">
+  <div class="wrap">
+    <div class="eyebrow reveal"><span class="en">Systems</span><span class="zh">支持的系统</span></div>
+    <h2 class="reveal"><span class="en">One app. Six systems.</span><span class="zh">一个 App，六个系统。</span></h2>
+    <p class="sub reveal">
+      <span class="en">The iPhone, the iPad, the Mac, the Apple Watch, the Apple TV and HomeView all stand on the same kernel. iDroid replaces that kernel, so it can run them all. Install the ones you want side by side, each with its own apps and data, and switch between them in Settings; one runs at a time.</span>
+      <span class="zh">iPhone、iPad、Mac、Apple Watch、Apple TV 和 HomeView 用的是同一个内核。iDroid 替换的正是这个内核，所以它们都能运行。想用哪些就装哪些，各有各的应用和数据，在设置里切换，一次运行一个。</span>
+    </p>
+    <div class="systems">
+      <div class="sys reveal" id="ios">
+        <div class="syshead">
+          <svg viewBox="0 0 48 48" aria-hidden="true"><rect x="15" y="5" width="18" height="38" rx="4"/><path d="M21 38h6"/></svg>
+          <span class="state on"><span class="en">The default</span><span class="zh">默认</span></span>
+        </div>
+        <h3><a href="/systems/#ios">iOS 27.2.1</a></h3>
+        <div class="tag">iPhone 14</div>
+        <p><span class="en">The system iDroid is built around: up to 120 FPS, the phone's cameras, location, Bluetooth, and apps from IPA files.</span><span class="zh">iDroid 的核心：最高 120 FPS，能用手机的摄像头、定位和蓝牙，还能从 IPA 文件安装 App。</span></p>
+        <div class="facts"><span class="en">11 GB download · 50 GB free</span><span class="zh">下载 11 GB · 需 50 GB 可用空间</span></div>
+      </div>
+      <div class="sys reveal" id="ipados">
+        <div class="syshead">
+          <svg viewBox="0 0 48 48" aria-hidden="true"><rect x="9" y="6" width="30" height="36" rx="4"/><path d="M20 37h8"/></svg>
+          <span class="state on"><span class="en">Supported</span><span class="zh">支持</span></span>
+        </div>
+        <h3><a href="/systems/#ipados">iPadOS 27.2.1</a></h3>
+        <div class="tag"><span class="en">iPad mini (6th generation)</span><span class="zh">iPad mini（第六代）</span></div>
+        <p><span class="en">The iPad's own layout, for a tablet or an unfolded phone. It installs IPA files too.</span><span class="zh">iPad 自己的界面布局，适合平板和展开的折叠屏。同样可以安装 IPA。</span></p>
+        <div class="facts"><span class="en">10.5 GB download · 50 GB free</span><span class="zh">下载 10.5 GB · 需 50 GB 可用空间</span></div>
+      </div>
+      <div class="sys reveal" id="macos">
+        <div class="syshead">
+          <svg viewBox="0 0 48 48" aria-hidden="true"><rect x="9" y="10" width="30" height="21" rx="2.5"/><path d="M4 37h40"/></svg>
+          <span class="state "><span class="en">Experiment</span><span class="zh">实验性</span></span>
+        </div>
+        <h3><a href="/systems/#macos">macOS 27.2.1</a></h3>
+        <div class="tag">MacBook Air (M1)</div>
+        <p><span class="en">Finder, Terminal and Mac apps from disk images, with a mouse and a keyboard or just a finger.</span><span class="zh">有访达、终端，也能从磁盘映像安装 Mac App。可以接鼠标键盘，也可以直接用手指。</span></p>
+        <div class="facts"><span class="en">14 GB download · 65 GB free</span><span class="zh">下载 14 GB · 需 65 GB 可用空间</span></div>
+      </div>
+      <div class="sys reveal" id="watchos">
+        <div class="syshead">
+          <svg viewBox="0 0 48 48" aria-hidden="true"><rect x="13" y="13" width="22" height="22" rx="6"/><path d="M17 13l1.5-8h11l1.5 8M17 35l1.5 8h11l1.5-8M38 21v5"/></svg>
+          <span class="state "><span class="en">Experiment</span><span class="zh">实验性</span></span>
+        </div>
+        <h3><a href="/systems/#watchos">watchOS 27.2</a></h3>
+        <div class="tag">Apple Watch Series 9</div>
+        <p><span class="en">The watch's own interface, on your phone's screen. It needs the least storage of the six.</span><span class="zh">把手表自己的界面放到手机屏幕上，需要的存储空间最少。</span></p>
+        <div class="facts"><span class="en">5 GB download · 24 GB free</span><span class="zh">下载 5 GB · 需 24 GB 可用空间</span></div>
+      </div>
+      <div class="sys reveal" id="tvos">
+        <div class="syshead">
+          <svg viewBox="0 0 48 48" aria-hidden="true"><rect x="4" y="9" width="40" height="25" rx="2.5"/><path d="M17 40h14"/></svg>
+          <span class="state "><span class="en">Experiment</span><span class="zh">实验性</span></span>
+        </div>
+        <h3><a href="/systems/#tvos">tvOS 27.3</a></h3>
+        <div class="tag">Apple TV 4K</div>
+        <p><span class="en">Your screen is the remote: swipe to move, tap to select. A keyboard or a D-pad works too.</span><span class="zh">手机屏幕就是遥控器：滑动移动焦点，轻点选择。也可以用键盘或方向键。</span></p>
+        <div class="facts"><span class="en">5 GB download · 26 GB free</span><span class="zh">下载 5 GB · 需 26 GB 可用空间</span></div>
+      </div>
+      <div class="sys reveal" id="homeview">
+        <div class="syshead">
+          <svg viewBox="0 0 48 48" aria-hidden="true"><rect x="9" y="5" width="30" height="30" rx="5"/><path d="M15 42h18l-3-7H18z"/></svg>
+          <span class="state "><span class="en">Experiment</span><span class="zh">实验性</span></span>
+        </div>
+        <h3><a href="/systems/#homeview">HomeView Software 27.3</a></h3>
+        <div class="tag">Apple HomeView</div>
+        <p><span class="en">The square tabletop display: its clock, launcher, calendar and timers, touched directly.</span><span class="zh">方形的桌面智能屏：时钟、应用列表、日历和计时器，直接触摸操作。</span></p>
+        <div class="facts"><span class="en">7.4 GB download · 29 GB free</span><span class="zh">下载 7.4 GB · 需 29 GB 可用空间</span></div>
+      </div>
+    </div>
+    <p class="fine reveal"><span class="en">iOS is the furthest along. In an experiment, expect system services and apps that do not run yet.</span><span class="zh">其中 iOS 最成熟。实验性的系统里，会有系统服务和 App 还不能运行。</span></p>
+  </div>
+</section>
+
+<section id="highlights" style="padding-top: 24px">
   <div class="wrap">
     <div class="eyebrow reveal"><span class="en">Why iDroid</span><span class="zh">为什么选 iDroid</span></div>
     <h2 class="reveal"><span class="en">Your Android stays. iOS is one tap away.</span><span class="zh">Android 不动，iOS 随开随用。</span></h2>
@@ -192,8 +305,8 @@
     <div class="eyebrow reveal"><span class="en">How it works</span><span class="zh">原理</span></div>
     <h2 class="reveal"><span class="en">Only the kernel is swapped.</span><span class="zh">只换掉了内核。</span></h2>
     <p class="sub reveal">
-      <span class="en">Android phones and iPhones share the same kind of processor. So instead of emulating one, iDroid lets iOS's code run as it is, and replaces just the one part an Android app can't have: Apple's XNU kernel. A small program, <code>ikernel</code>, answers every request iOS makes of it.</span>
-      <span class="zh">Android 手机和 iPhone 用的是同一类处理器。所以 iDroid 不去模拟处理器，而是让 iOS 的代码原样运行，只替换掉 Android 应用里不可能有的那一部分：Apple 的 XNU 内核。一个叫 <code>ikernel</code> 的小程序负责应答 iOS 对内核提出的每一个请求。</span>
+      <span class="en">Android phones and iPhones share the same kind of processor. So instead of emulating one, iDroid lets iOS's code run as it is, and replaces just the one part an Android app can't have: Apple's XNU kernel. A small program, <code>ikernel</code>, answers every request iOS makes of it. The other systems are built on XNU too, and run on the same <code>ikernel</code>.</span>
+      <span class="zh">Android 手机和 iPhone 用的是同一类处理器。所以 iDroid 不去模拟处理器，而是让 iOS 的代码原样运行，只替换掉 Android 应用里不可能有的那一部分：Apple 的 XNU 内核。一个叫 <code>ikernel</code> 的小程序负责应答 iOS 对内核提出的每一个请求。其他几个系统同样建立在 XNU 之上，用的也是这个 <code>ikernel</code>。</span>
     </p>
 
     <div class="stackcmp reveal">
@@ -300,9 +413,9 @@
         <tr><td><span class="en">Processor</span><span class="zh">处理器</span></td><td><span class="en">arm64 with LSE atomics</span><span class="zh">arm64，支持 LSE 原子指令</span> <span class="mono" style="color: var(--muted)"><span class="en">(PAuth, RCpc and JSCVT are not needed)</span><span class="zh">（不要求 PAuth、RCpc、JSCVT）</span></span></td></tr>
         <tr><td><span class="en">Kernel</span><span class="zh">内核</span></td><td>Linux 5.13 <span class="en">or later</span><span class="zh">或更新</span> <span class="mono" style="color: var(--muted)"><span class="en">(5.10 with PAC key control backported, 4.19 without PAuth)</span><span class="zh">（已回移 PAC 密钥控制时为 5.10，没有 PAuth 时为 4.19）</span></span></td></tr>
         <tr><td><span class="en">Memory</span><span class="zh">内存</span></td><td><span class="en">6 GB, 8 GB recommended. Support for 4 GB is experimental. Enable memory expansion if available.</span><span class="zh">6 GB，推荐 8 GB。4 GB 仅提供实验性支持，建议在设备支持时开启内存扩展。</span></td></tr>
-        <tr><td><span class="en">Free storage</span><span class="zh">可用存储</span></td><td>50 GB <span class="mono" style="color: var(--muted)"><span class="en">(about 39 GB with your own IPSW file)</span><span class="zh">（使用自己的 IPSW 文件时约 39 GB）</span></span></td></tr>
+        <tr><td><span class="en">Free storage</span><span class="zh">可用存储</span></td><td>50 GB <span class="mono" style="color: var(--muted)"><span class="en">(for iOS; about 39 GB with your own IPSW file, and 24 to 65 GB for <a href="/systems/">the other systems</a>)</span><span class="zh">（iOS；使用自己的 IPSW 文件时约 39 GB。<a href="/systems/">其他系统</a>为 24 到 65 GB）</span></span></td></tr>
         <tr><td><span class="en">GPU</span><span class="zh">GPU</span></td><td><span class="en">Android 11 or later and a <a href="https://github.com/tiann/iDroid/blob/main/KNOWN-ISSUES.md#gpu">supported GPU</a>: most Adreno, and the Mali and PowerVR models tested so far. Other devices are not supported (CPU rendering by choice)</span><span class="zh">Android 11 及以上，以及<a href="https://github.com/tiann/iDroid/blob/main/KNOWN-ISSUES.md#gpu">受支持的 GPU</a>：大多数 Adreno，以及已测试的 Mali、PowerVR 型号。其他设备不受支持（可自行选择 CPU 渲染）</span></td></tr>
-        <tr><td><span class="en">Firmware</span><span class="zh">固件</span></td><td><span class="en">iOS 27.2.1 for iPhone 14 (about 11 GB), downloaded from Apple during setup or taken from an IPSW file on the phone</span><span class="zh">iPhone 14 的 iOS 27.2.1（约 11 GB），设置时从 Apple 下载，或使用手机上的 IPSW 文件</span></td></tr>
+        <tr><td><span class="en">Firmware</span><span class="zh">固件</span></td><td><span class="en">iOS 27.2.1 for iPhone 14 (about 11 GB), or <a href="#systems">another system's</a>, downloaded from Apple during setup or taken from a firmware file on the phone (an IPSW; for tvOS, the full OTA update)</span><span class="zh">iPhone 14 的 iOS 27.2.1（约 11 GB），或<a href="#systems">其他系统</a>的固件，设置时从 Apple 下载，或使用手机上的固件文件（IPSW；tvOS 用完整的 OTA 更新包）</span></td></tr>
       </table>
       <div class="note reveal">
         <h3><span class="en">What to expect today</span><span class="zh">现阶段能做什么</span></h3>
@@ -310,13 +423,14 @@
           <li><span class="en">Boots to the Home Screen; built-in apps such as Settings, Safari, Camera, Maps and Files open.</span><span class="zh">能启动到主屏幕，“设置”、Safari、“相机”、“地图”、“文件”等系统自带应用都能打开。</span></li>
           <li><span class="en">iOS is online through your phone's network connection.</span><span class="zh">iOS 通过手机的网络连接上网。</span></li>
           <li><span class="en">Touch, edge gestures, volume keys, sound and haptics work; so do the cameras, location and the motion sensors.</span><span class="zh">触控、边缘手势、音量键、声音和振动都能用；摄像头、定位和运动传感器也能用。</span></li>
+          <li><span class="en">Keyboards, mice and game controllers connected to Android work in iOS, and Bluetooth headsets pair from it (Android 17 or later).</span><span class="zh">连接到 Android 的键盘、鼠标和游戏手柄在 iOS 里也能用；蓝牙耳机可以在 iOS 里配对（需要 Android 17 或更新版本）。</span></li>
           <li><span class="en">Files go both ways between Android and iOS, and unencrypted <code>.ipa</code> apps install. App Store apps do not run.</span><span class="zh">文件可以在 Android 和 iOS 之间互传，未加密的 <code>.ipa</code> 应用可以安装。App Store 的应用不能运行。</span></li>
           <li><span class="en">Hardware rendering at up to 120 Hz on supported GPUs: Adreno, and tested Mali and PowerVR models.</span><span class="zh">在支持的 GPU 上硬件渲染，最高 120 Hz：Adreno，以及已测试的 Mali、PowerVR 型号。</span></li>
           <li><span class="en">iOS keeps running when you switch away; force-stopping the app shuts it down.</span><span class="zh">切到别的应用时 iOS 继续运行；强行停止应用就会关机。</span></li>
-          <li><span class="en">iPadOS on an iPad mini can be chosen too; macOS and watchOS are experiments.</span><span class="zh">也可以选择 iPad mini 的 iPadOS；macOS 和 watchOS 还是实验性的。</span></li>
+          <li><span class="en">This list is about iOS. iPadOS is supported too; <a href="#systems">the other systems</a> are experiments.</span><span class="zh">以上说的是 iOS。iPadOS 也受支持；<a href="#systems">其他系统</a>还是实验性的。</span></li>
         </ul>
         <p style="margin: 14px 0 0"><a href="/devices/"><span class="en">All requirements, GPUs and tested phones</span><span class="zh">完整的设备要求、GPU 和已测试的手机</span> →</a></p>
-        <p style="margin: 14px 0 0"><span class="en">iDroid is a work in progress: expect rough edges, things that don't work yet, and changes. This page describes version 0.10 (December 17, 2026); the <a href="https://github.com/tiann/iDroid/releases">release notes</a> say what changed since.</span><span class="zh">iDroid 还在开发中：会有粗糙的地方、还不能用的功能，也会经常变化。本页内容对应 0.10 版（2026 年 12 月 17 日）；之后的变化见<a href="https://github.com/tiann/iDroid/releases">发布说明</a>。</span></p>
+        <p style="margin: 14px 0 0"><span class="en">iDroid is a work in progress: expect rough edges, things that don't work yet, and changes. This page describes version 0.12; the <a href="https://github.com/tiann/iDroid/releases">release notes</a> say what changed since.</span><span class="zh">iDroid 还在开发中：会有粗糙的地方、还不能用的功能，也会经常变化。本页内容对应 0.12 版；之后的变化见<a href="https://github.com/tiann/iDroid/releases">发布说明</a>。</span></p>
       </div>
     </div>
   </div>
@@ -334,6 +448,10 @@
       <details>
         <summary><span class="en">Is iDroid an iOS emulator for Android?</span><span class="zh">iDroid 是 Android 上的 iOS 模拟器吗？</span></summary>
         <p><span class="en">No. Nothing translates or interprets iOS's instructions, and there is no virtual machine: no QEMU, no hypervisor. iOS's code runs directly on your phone's processor, as it would on an iPhone; only the kernel underneath is new. That is why it runs at native speed.</span><span class="zh">不是。没有任何东西在翻译或解释 iOS 的指令，也没有虚拟机：不用 QEMU，也没有 hypervisor。iOS 的代码直接在你手机的处理器上执行，和在 iPhone 上一样，只有底下的内核是新写的。所以它是原生速度。</span></p>
+      </details>
+      <details>
+        <summary><span class="en">Which systems can iDroid run besides iOS?</span><span class="zh">除了 iOS，iDroid 还能运行哪些系统？</span></summary>
+        <p><span class="en">iPadOS, and as experiments macOS, watchOS, tvOS and HomeView Software. Choose one in the setup guide and add others in Settings → Device. Each has its own apps and data, and one runs at a time. <a href="/systems/">Versions, downloads and storage</a>.</span><span class="zh">还有 iPadOS，以及实验性的 macOS、watchOS、tvOS 和 HomeView Software。在设置向导里选一个，其他的可以在 设置 → 设备 中添加。每个系统有自己的应用和数据，一次运行一个。<a href="/systems/">各系统的版本、下载量和存储要求</a>。</span></p>
       </details>
       <details>
         <summary><span class="en">Does iDroid include Apple's software?</span><span class="zh">iDroid 里包含 Apple 的软件吗？</span></summary>
@@ -365,7 +483,7 @@
       </details>
       <details>
         <summary><span class="en">Is this the iDroid project from 2010?</span><span class="zh">这是 2010 年的那个 iDroid 项目吗？</span></summary>
-        <p><span class="en">No. That was a different project, which ported Android to the first iPhones. This iDroid, released in 2026, does the reverse: it runs iOS on Android phones. The two share only the name.</span><span class="zh">不是。那是另一个项目，把 Android 移植到早期的 iPhone 上。这个 iDroid 发布于 2026 年，方向正好相反：在 Android 手机上运行 iOS。两者只是同名。</span></p>
+        <p><span class="en">No. That was a different project, which ported Android to the first iPhones. This iDroid, released in 2026, does the reverse: it runs iOS and Apple's other systems on Android phones. The two share only the name.</span><span class="zh">不是。那是另一个项目，把 Android 移植到早期的 iPhone 上。这个 iDroid 发布于 2026 年，方向正好相反：在 Android 手机上运行 iOS。两者只是同名。</span></p>
       </details>
       <details>
         <summary><span class="en">Is iDroid affiliated with Apple or Google?</span><span class="zh">iDroid 和 Apple 或 Google 有关系吗？</span></summary>

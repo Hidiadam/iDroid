@@ -226,7 +226,7 @@ public final class SetupActivity extends Activity {
         stepLabel.setText(n <= 0 ? "" : getString(R.string.setup_step, n, of));
         stepLabel.setVisibility(n <= 0 ? View.GONE : View.VISIBLE);  // the welcome step has none: no empty line
         back.setVisibility(n <= 0 ? View.INVISIBLE : View.VISIBLE);
-        back.setEnabled(!DownloadService.running());
+        back.setEnabled(!shownCleaning && !DownloadService.running());
         next.setText(R.string.next);
         next.setEnabled(!shownCleaning);
         next.setOnClickListener(v -> {
@@ -237,6 +237,7 @@ public final class SetupActivity extends Activity {
         if (shownCleaning) {
             title.setText(words(getText(R.string.firmware_title)));
             text(body, getText(R.string.staging_working), 16, WHITE);
+            ui.progress(body, dp(12)).setIndeterminate(true);
         } else switch (step) {
             case WELCOME: welcome(); break;
             case DEVICE: device(); break;
@@ -585,7 +586,10 @@ public final class SetupActivity extends Activity {
         int what = gpu.message(Device.current(this), allowed);
         int color = blocked ? RED : gpu == Gpu.Probe.YES || gpu == Gpu.Probe.APPS ? GREEN
                 : gpu == Gpu.Probe.EXPERIMENTAL ? BLUE : AMBER;
-        item(R.string.gpu_title, getString(what), color);
+        item(R.string.gpu_title, getString(what), color,
+                gpu == Gpu.Probe.EXPERIMENTAL ? Ui.Verdict.INFO
+                        : color == GREEN ? Ui.Verdict.OK
+                        : color == RED ? Ui.Verdict.ERROR : Ui.Verdict.WARN);
         boolean unsupported = blocked && gpu != Gpu.Probe.FAILED;
         if (unsupported) sayWhatChanged();
         if (gpu == Gpu.Probe.NO_HOST || gpu == Gpu.Probe.REFUSED || gpu == Gpu.Probe.FAILED) {
@@ -645,7 +649,7 @@ public final class SetupActivity extends Activity {
             boolean step1 = guide.showStep1();
             text(body, getString(R.string.phantom_steps), 15, WHITE);
             item(R.string.phantom_step1, getString(step1 ? R.string.phantom_step_skip : R.string.phantom_step_done),
-                    step1 ? BLUE : GREEN);
+                    step1 ? BLUE : GREEN, step1 ? Ui.Verdict.INFO : Ui.Verdict.OK);
             if (step1) {
                 text(body, getText(R.string.phantom_how_devoptions), 15, WHITE);
                 button(body, getString(R.string.phantom_open_about), v -> open(Settings.ACTION_DEVICE_INFO_SETTINGS, "build_number"));
@@ -676,14 +680,18 @@ public final class SetupActivity extends Activity {
                 copy.setText(R.string.phantom_copied);
             });
             body.addView(row);
-            // The monitor flag cannot distinguish a stock cap from one raised via device_config.
-            text(body, getString(R.string.phantom_adb_verify, getString(R.string.phantom_did_adb)), 15, WHITE);
-            code("adb shell \"dumpsys activity settings | grep max_phantom_processes\"");
-            button(body, getString(R.string.phantom_did_adb), v -> {
-                Setup.phantomLiftedWithAdb(this);
-                render();
-            });
-            text(body, getString(R.string.phantom_adb_note), 13, GREY);
+            // Android 12: the monitor flag cannot distinguish a stock cap from one raised via
+            // device_config, so the user checks and tells. From 13 on the commands turn the flag
+            // off, and this page turns green by itself.
+            if (guide.takesWord()) {
+                text(body, getString(R.string.phantom_adb_verify, getString(R.string.phantom_did_adb)), 15, WHITE);
+                code("adb shell \"dumpsys activity settings | grep max_phantom_processes\"");
+                button(body, getString(R.string.phantom_did_adb), v -> {
+                    Setup.phantomLiftedWithAdb(this);
+                    render();
+                });
+                text(body, getString(R.string.phantom_adb_note), 13, GREY);
+            }
         }
 
         boolean battery = Setup.batteryUnrestricted(this);
@@ -725,11 +733,11 @@ public final class SetupActivity extends Activity {
         Device device = Device.current(this);
         button(body, getString(R.string.staging_clean), v -> Dialogs.builder(this)
                 .setTitle(getString(R.string.staging_title, device.name))
-                .setMessage(R.string.staging_detail)
+                .setMessage(words(getText(R.string.staging_detail)))
                 .setNegativeButton(android.R.string.cancel, null)
                 .setPositiveButton(R.string.staging_clean, (dialog, which) -> {
                     if (device == Device.current(this) && hasStaging()) DownloadService.clean(this, device);
-                    else render();
+                    render();  // show the pending request immediately, before the service starts
                 }).show());
     }
 
@@ -901,7 +909,7 @@ public final class SetupActivity extends Activity {
                 break;
             default: break;
         }
-        progressDetail.setText(detail);
+        progressDetail.setText(words(detail));
         progressDetail.setTextColor(color);
     }
 
@@ -961,6 +969,11 @@ public final class SetupActivity extends Activity {
     /** A line of the checks: a mark in the colour of the verdict, what was checked, the finding. */
     private void item(int label, String finding, int color) {
         ui.check(body, getText(label), finding, color);
+    }
+
+    /** As {@link #item(int, String, int)}, with the verdict named so the mark never follows colour. */
+    private void item(int label, String finding, int color, Ui.Verdict verdict) {
+        ui.check(body, getText(label), finding, color, verdict);
     }
 
     private void code(String s) {

@@ -1,0 +1,7 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="safe_start">Pornește în modul sigur</string>
+    <string name="safe_detail">Salvează-ți mai întâi munca. Această pornire folosește randarea CPU, omite configurarea camerei și ignoră argumentele personalizate ale nucleului și comenzile de pornire. Următoarea repornire va folosi setările tale obișnuite.</string>
+    <string name="safe_failed">Nu s-a putut porni modul sigur.</string>
+    <string name="safe_setup">Finalizează configurarea iDroid înainte de a porni în modul sigur.</string>
+</resources>

@@ -1405,8 +1405,8 @@ int apply(int kq, const Kev& c) {
   if (recheck && !(c.flags & EV_DISABLE) && k.edge_fd >= 0 && k.watch_key && !k.active) {
     if (int err = arm_edge(i, k.edge_fd, EPOLL_CTL_MOD)) return err;
   }
+  if (!(k.kev.flags & EV_UDATA_SPECIFIC)) k.kev.udata = c.udata;
   if (c.flags & EV_ADD) {
-    k.kev.udata = c.udata;
     // XNU keeps the original delivery mode on a descriptor re-add (kqrearm).
     // Keep its epoll registration too, including an EV_CLEAR private duplicate.
     uint16_t keep = c.filter == EVFILT_USER ? EV_CLEAR : 0;
@@ -1446,6 +1446,7 @@ int apply(int kq, const Kev& c) {
     if (ctrl == 0x40000000u) k.kev.fflags &= ff;        // NOTE_FFAND
     else if (ctrl == 0x80000000u) k.kev.fflags |= ff;   // NOTE_FFOR
     else if (ctrl == 0xc0000000u) k.kev.fflags = ff;    // NOTE_FFCOPY
+    k.kev.data = c.data;
     if (c.fflags & NOTE_TRIGGER) activate(i);
   }
   if (c.flags & EV_DISABLE) {
@@ -1530,6 +1531,7 @@ bool produce(int i, Kev* out, uint64_t* data_top, uint64_t data_bottom, bool sta
       k.active = false;
       break;
     case EVFILT_USER:
+      out->data = k.kev.data;
       if (k.kev.flags & EV_CLEAR) k.active = false;
       break;
     case EVFILT_READ:

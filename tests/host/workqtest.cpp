@@ -49,6 +49,7 @@
 
 namespace idroid {
 char g_exe_path[1024];  // the test replaces kernel/main.cpp
+bool g_carplay = false;
 }
 
 namespace {
@@ -1493,6 +1494,142 @@ bool test_workq_override_qos_separation() {
   return true;
 }
 
+struct PthreadNiceReport {
+  uint32_t port;
+  uint32_t qos_state;
+  int32_t host_nice;
+  int32_t nice_ok;
+};
+
+[[noreturn]] void bsdthread_nice_upcall(uint64_t, uint64_t port, uint64_t, uint64_t interactive,
+                                        uint64_t, uint64_t) {
+  auto send_report = [port] {
+    uint64_t tp = 0;
+    asm volatile("mrs %0, tpidr_el0" : "=r"(tp));
+    const auto* th = reinterpret_cast<const idroid::ThreadHost*>(tp);
+    const long prio = linux_getpriority();
+    PthreadNiceReport rep{
+        static_cast<uint32_t>(port),
+        th->qos_policy_state,
+        prio > 0 ? static_cast<int32_t>(20 - prio) : 0,
+        prio > 0 ? 1 : 0,
+    };
+    linux_write(events[1], &rep, sizeof rep);
+  };
+  send_report();
+  if (interactive) {
+    uint8_t cmd = 0;
+    for (;;) {
+      linux_read(ctl_pipe[0], &cmd, 1);
+      if (cmd == 0) break;
+      send_report();
+    }
+  }
+  guest_darwin_trap(idroid::gen::B_bsdthread_terminate, 0, 0, port, 0);
+  for (;;) asm volatile("wfe");
+}
+
+bool test_bsdthread_create_setsched_and_policy_nice() {
+  using namespace idroid;
+  namespace qn = idroid::qos_nice;
+  struct rlimit want_rl{40, 40};
+  (void)setrlimit(RLIMIT_NICE, &want_rl);
+  threads::qos_nice_init();
+
+  errno = 0;
+  const int base_nice = getpriority(PRIO_PROCESS, 0);
+  struct rlimit cur_rl{};
+  const bool have_prio = !(base_nice == -1 && errno != 0) && getrlimit(RLIMIT_NICE, &cur_rl) == 0;
+  const int min_nice =
+      !have_prio ? 20
+      : (cur_rl.rlim_cur == RLIM_INFINITY || cur_rl.rlim_cur >= 40) ? -20
+      : cur_rl.rlim_cur > 0 ? 20 - static_cast<int>(cur_rl.rlim_cur)
+                            : 20;
+  const bool nice_usable = have_prio && min_nice <= base_nice;
+  bool can_verify_nice = false;
+  if (nice_usable) {
+    const int probe = qn::target_nice(base_nice, min_nice, qn::kNiceHighPriority);
+    if (setpriority(PRIO_PROCESS, 0, probe) == 0) {
+      can_verify_nice = true;
+      (void)setpriority(PRIO_PROCESS, 0, base_nice);
+    }
+  }
+
+  ThreadHost* th = thread_prepare();
+  ucontext_t uc{};
+  trap::Ctx ctx{&uc, th};
+  threads::g_reg = {reinterpret_cast<uint64_t>(bsdthread_nice_upcall), 0, 16384, 0, 16, 8};
+
+  // Boost creator to UI (-4) to verify child threads never inherit creator niceness.
+  threads::qos_nice_apply(qn::kQosUserInteractive);
+
+  alignas(16) static uint8_t child_stacks[3][16384];
+  alignas(16) static uint8_t child_pthreads[3][256];
+  auto read_report = [](PthreadNiceReport* out) {
+    pollfd p{events[0], POLLIN, 0};
+    return poll(&p, 1, 2000) == 1 && read(events[0], out, sizeof(*out)) == sizeof(*out);
+  };
+  auto check_report = [&](const char* label, const PthreadNiceReport& rep, int32_t want_imp,
+                          int want_delta) {
+    const int want_nice = qn::target_nice(base_nice, min_nice, want_delta);
+    if (qn::unpack_importance(rep.qos_state) != want_imp ||
+        qn::effective_nice_delta(rep.qos_state) != want_delta ||
+        (can_verify_nice && (!rep.nice_ok || rep.host_nice != want_nice))) {
+      fprintf(stderr, "%s mismatch: imp=%d(want %d) delta=%d(want %d) nice=%d(ok=%d want %d)\n",
+              label, qn::unpack_importance(rep.qos_state), want_imp,
+              qn::effective_nice_delta(rep.qos_state), want_delta, rep.host_nice, rep.nice_ok,
+              want_nice);
+      return false;
+    }
+    return true;
+  };
+  auto spawn_pthread = [&](int idx, uint32_t flags, bool interactive, PthreadNiceReport* out) {
+    uint64_t args[5] = {
+        0, interactive ? 1ull : 0ull,
+        reinterpret_cast<uint64_t>(child_stacks[idx] + sizeof(child_stacks[idx])),
+        reinterpret_cast<uint64_t>(child_pthreads[idx]), flags,
+    };
+    return threads::bsdthread_create(ctx, args).err == 0 && read_report(out);
+  };
+  auto tell = [](uint8_t cmd) { return write(ctl_pipe[1], &cmd, 1) == 1; };
+
+  // 1. PTHREAD_START_SETSCHED SCHED_RR priority 63 (e.g. CA::Render::Server) -> nice -5.
+  PthreadNiceReport rep{};
+  const uint32_t f_rr63 =
+      0x01000000u | qn::kPthreadStartSetSched | (qn::kPolicyRr << qn::kPthreadStartPolicyShift) | 63u;
+  if (!spawn_pthread(0, f_rr63, false, &rep) ||
+      !check_report("bsdthread_create RR 63", rep, 32, qn::kNiceHighPriority))
+    return false;
+
+  // 2. PTHREAD_START_SETSCHED SCHED_OTHER priority 15 -> utility nice +2.
+  const uint32_t f_ts15 = 0x01000000u | qn::kPthreadStartSetSched |
+                          (qn::kPolicyTimeshare << qn::kPthreadStartPolicyShift) | 15u;
+  if (!spawn_pthread(1, f_ts15, false, &rep) ||
+      !check_report("bsdthread_create TS 15", rep, -16, qn::kNiceUtility))
+    return false;
+
+  // 3. Plain thread resets from boosted creator to base nice, then takes cross-thread
+  //    THREAD_PRECEDENCE_POLICY (+32 -> -5) and legacy thread_policy (47 -> -4).
+  if (!spawn_pthread(2, 0x01000000u, true, &rep) ||
+      !check_report("bsdthread_create default reset", rep, 0, qn::kNiceDefault))
+    return false;
+  const uint32_t child_port = rep.port;
+  const int32_t prec_hi[1] = {32}, ext_fp[1] = {0}, ts47[1] = {47};
+  if (!threads::qos_nice_apply_policy(child_port, {0, qn::PolicyOp::kSetQos, qn::kQosUserInteractive}) ||
+      !threads::qos_nice_apply_policy(child_port, qn::decode_thread_policy_set(qn::kPolicyStandard, 1, ext_fp)) ||
+      !threads::qos_nice_apply_policy(child_port, qn::decode_thread_policy_set(qn::kPolicyPrecedence, 1, prec_hi)) ||
+      !tell(1) || !read_report(&rep) ||
+      !check_report("cross-thread fixed+precedence +32", rep, 32, qn::kNiceHighPriority))
+    return false;
+  if (!threads::qos_nice_apply_policy(child_port, qn::decode_thread_policy(qn::kPolicyTimeshare, 1, ts47)) ||
+      !tell(1) || !read_report(&rep) ||
+      !check_report("cross-thread legacy thread_policy 47", rep, 16, qn::kNiceUserInteractive) ||
+      !tell(0))
+    return false;
+
+  return true;
+}
+
 }  // namespace
 
 int main() {
@@ -1516,6 +1653,7 @@ int main() {
   if (!run_in_fork(test_failed_worker_create_cleanup)) return 1;
   if (!run_in_fork(test_constrained_wake_burst_stress)) return 1;
   if (!run_in_fork(test_workq_override_qos_separation)) return 1;
+  if (!run_in_fork(test_bsdthread_create_setsched_and_policy_nice)) return 1;
   threads::g_reg = {0, reinterpret_cast<uint64_t>(manager), 16384, 0, 16, 8};
   if (!delivered(1)) return 1;
   auto child = proc::fork();

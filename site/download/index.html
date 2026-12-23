@@ -11,7 +11,7 @@
   <div class="wrap">
     <!--#crumbs-->
     <h1><span class="en">Download iDroid</span><span class="zh">下载 iDroid</span></h1>
-    <p class="lede"><span class="en">iDroid is one Android app, free and open source. It installs like any other APK; the app then downloads iOS from Apple's servers and prepares it on the phone.</span><span class="zh">iDroid 就是一个 Android App，免费开源，像其他 APK 一样安装。之后由 App 从 Apple 的服务器下载 iOS，并在手机上完成准备。</span></p>
+    <p class="lede"><span class="en">iDroid is one Android app, free and open source. It installs like any other APK; the app then downloads iOS, or <a href="/systems/">another of the systems it runs</a>, from Apple's servers and prepares it on the phone.</span><span class="zh">iDroid 就是一个 Android App，免费开源，像其他 APK 一样安装。之后由 App 从 Apple 的服务器下载 iOS（或<a href="/systems/">其他可以运行的系统</a>），并在手机上完成准备。</span></p>
 
     <div class="dlcard">
       <p class="ver">iDroid {{version}}</p>
@@ -32,19 +32,19 @@
     </ul>
 
     <h2><span class="en">Before you install</span><span class="zh">安装之前</span></h2>
-    <p><span class="en">The phone needs an arm64 processor with LSE atomics, 6 GB of memory (8 GB recommended), 50 GB of free storage, and Android 11 or later with a GPU that can draw iOS. <a href="/devices/">Which phones run iDroid</a> has the details and the GPUs tested so far. The setup downloads about 11 GB from Apple: use Wi-Fi.</span><span class="zh">手机需要支持 LSE 原子指令的 arm64 处理器、6 GB 内存（推荐 8 GB）、50 GB 可用存储，以及 Android 11 或更新版本和能绘制 iOS 的 GPU。详情和目前测试过的 GPU 见<a href="/devices/">哪些手机能运行 iDroid</a>。设置过程要从 Apple 下载约 11 GB，建议使用 Wi-Fi。</span></p>
+    <p><span class="en">The phone needs an arm64 processor with LSE atomics, 6 GB of memory (8 GB recommended), 50 GB of free storage, and Android 11 or later with a GPU that can draw iOS. <a href="/devices/">Which phones run iDroid</a> has the details and the GPUs tested so far. For iOS the setup downloads about 11 GB from Apple: use Wi-Fi. <a href="/systems/">Other systems</a> download 5 to 14 GB and need 24 to 65 GB free.</span><span class="zh">手机需要支持 LSE 原子指令的 arm64 处理器、6 GB 内存（推荐 8 GB）、50 GB 可用存储，以及 Android 11 或更新版本和能绘制 iOS 的 GPU。详情和目前测试过的 GPU 见<a href="/devices/">哪些手机能运行 iDroid</a>。安装 iOS 要从 Apple 下载约 11 GB，建议使用 Wi-Fi。<a href="/systems/">其他系统</a>的下载量为 5 到 14 GB，需要 24 到 65 GB 可用空间。</span></p>
 
     <h2><span class="en">Install and set up</span><span class="zh">安装和设置</span></h2>
     <ol class="steps-list">
       <li><span class="en">Download the APK on the phone and open it. Android asks once to let your browser or file manager install apps.</span><span class="zh">在手机上下载 APK 并打开。Android 会询问一次，是否允许浏览器或文件管理器安装应用。</span></li>
-      <li><span class="en">Open iDroid. Its guide checks the processor, kernel, memory, storage and GPU, then asks you to lift Android's limit on child processes (<b>Disable child process restrictions</b> in Developer options on Android 13 and later, ADB on Android 12) and to let the app run in the background.</span><span class="zh">打开 iDroid。设置向导会检查处理器、内核、内存、存储和 GPU，然后请你解除 Android 的子进程限制（Android 13 及以上在开发者选项中打开<b>停用子进程限制</b>，Android 12 需要用 ADB），并允许 App 在后台运行。</span></li>
+      <li><span class="en">Open iDroid and choose the system to run. The guide checks the processor, kernel, memory, storage and GPU, then asks you to lift Android's limit on child processes (<b>Disable child process restrictions</b> in Developer options on Android 13 and later, ADB on Android 12) and to let the app run in the background.</span><span class="zh">打开 iDroid，选择要运行的系统。设置向导会检查处理器、内核、内存、存储和 GPU，然后请你解除 Android 的子进程限制（Android 13 及以上在开发者选项中打开<b>停用子进程限制</b>，Android 12 需要用 ADB），并允许 App 在后台运行。</span></li>
       <li><span class="en">It downloads the firmware from Apple's servers, resumably, and prepares it on the phone in about two minutes.</span><span class="zh">App 从 Apple 的服务器下载固件（可断点续传），然后在手机上准备，大约两分钟。</span></li>
       <li><span class="en">The first boot takes a while, as after restoring an iPhone. After that, iOS starts in under a minute. To go back, swipe in from the left edge; for the Home Screen, swipe in from the right edge.</span><span class="zh">第一次启动比较久，就像 iPhone 刚刷完机。之后每次不到一分钟。返回：从左边缘向右滑；回到主屏幕：从右边缘向左滑。</span></li>
     </ol>
     <p><span class="en">Then: <a href="/install-ipa/">install apps from IPA files</a>.</span><span class="zh">接下来可以<a href="/install-ipa/">从 IPA 文件安装 App</a>。</span></p>
 
     <h2><span class="en">Updates and beta builds</span><span class="zh">更新和测试版</span></h2>
-    <p><span class="en">A new version installs over the one before and keeps the iOS system and its data; <b>Settings → About and updates</b> offers it. Between releases every change is built as a beta, published without being tested: turn on <b>Beta builds</b> there to be offered them. Every version and its notes: <a href="/releases/">Releases</a>.</span><span class="zh">新版本可以覆盖安装在旧版本上，iOS 系统和数据都会保留；<b>设置 → 关于与更新</b> 会提示新版本。两个正式版之间，每次改动都会构建一个测试版，发布前未经测试：在同一页打开<b>接收测试版</b>即可收到。所有版本和更新说明见<a href="/releases/">版本</a>。</span></p>
+    <p><span class="en">A new version installs over the one before and keeps the installed systems and their data; <b>Settings → About and updates</b> offers it. Between releases every change is built as a beta, published without being tested: turn on <b>Beta builds</b> there to be offered them. Every version and its notes: <a href="/releases/">Releases</a>.</span><span class="zh">新版本可以覆盖安装在旧版本上，已安装的系统和数据都会保留；<b>设置 → 关于与更新</b> 会提示新版本。两个正式版之间，每次改动都会构建一个测试版，发布前未经测试：在同一页打开<b>接收测试版</b>即可收到。所有版本和更新说明见<a href="/releases/">版本</a>。</span></p>
   </div>
 </main>
 <!--#footer-->

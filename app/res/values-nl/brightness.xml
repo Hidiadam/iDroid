@@ -1,0 +1,7 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="panel_brightness">iDroid-helderheid</string>
+    <string name="panel_brightness_follow">Systeemhelderheid volgen</string>
+    <string name="panel_guest">Helderheid van gastsysteem gebruiken</string>
+    <string name="panel_guest_detail">Gebruik de schuifregelaar in Control Center in plaats van de bovenstaande instellingen terwijl het gastsysteem actief is. Heeft alleen invloed op dit venster.</string>
+</resources>

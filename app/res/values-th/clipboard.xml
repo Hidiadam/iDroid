@@ -1,0 +1,13 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="clip_send">ส่งข้อความไปยัง iOS</string>
+    <string name="clip_get">คัดลอกข้อความจาก iOS</string>
+    <string name="clip_send_mac">คัดลอกข้อความจาก Android ไปยังคลิปบอร์ดของ Mac</string>
+    <string name="clip_get_mac">คัดลอกข้อความจาก Mac ไปยังคลิปบอร์ดของ Android</string>
+    <string name="clip_ok">คัดลอกข้อความแล้ว</string>
+    <string name="clip_failed">ไม่มีข้อความหรือคลิปบอร์ดไม่พร้อมใช้งาน</string>
+    <string name="clip_long">ข้อความเกิน 4087 ไบต์ UTF-8</string>
+    <string name="clip_long_mac">ข้อความเกิน 65,534 ไบต์ UTF-8</string>
+    <string name="clip_title">คลิปบอร์ด</string>
+    <string name="clip_detail">ถ่ายโอนข้อความธรรมดาผ่าน iDroid Assistant</string>
+</resources>

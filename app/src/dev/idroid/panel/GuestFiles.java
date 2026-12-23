@@ -56,6 +56,11 @@ final class GuestFiles {
             registry(c, root);
             return;
         }
+        if (device.tvos()) {
+            // Interrupted boots can otherwise send PreBoard into hardware recovery.
+            new File(root, "private/var/mobile/Library/Caches/com.apple.PreBoard/BootCount").delete();
+            timeZone(root, device);
+        }
         if (!device.ios()) {  // the daemons and the driver are built for iOS
             // fwprep's part of an update all the same: its daemon lists and the cache's code
             // patches for a root an older build prepared (iDroid's own jobs it leaves out there).
@@ -66,15 +71,24 @@ final class GuestFiles {
         if (device == Device.PHONE) MicLink.prepare(c, root.getParentFile());
         copyCached(c, "assets/audio/iDroidAudio.driver/", new File(root, "Library/Audio/Plug-Ins/HAL/iDroidAudio.driver"));
         copyCached(c, "assets/daemons/", new File(root, "usr/libexec"));
-        // The HEVC encoder of screen mirroring. The cache patch it needs is the phone's (tools/fwprep/cache.go).
-        if (device == Device.PHONE)
-            copyCached(c, "assets/airplay/", new File(root, "System/Library/VideoEncoders"));
+        // The HEVC (screen mirroring) and opt-in CarPlay ftvc encoders in H264H7.videoencoder.
+        // The cache patch mirroring needs is the phone's (tools/fwprep/cache.go).
+        int videoEncoders = device == Device.PHONE
+                ? copyCached(c, "assets/airplay/", new File(root, "System/Library/VideoEncoders")) : 0;
+        if (CarPlay.enabled(c) && videoEncoders == 0) {
+            Log.w(TAG, "CarPlay disabled for this boot: the display encoder could not be installed");
+            CarPlay.stop();
+        }
         copyCached(c, "assets/gamepad/", new File(root, "System/Library/HIDPlugins/ServiceFilters"));
         appCryptex(c, root, device);
         // With the launch daemons of the bootstrap's packages where that setting is on: a
         // boot without it (off, or a safe boot) runs none of them.
-        daemonJobs(c, root, enableSileo && SileoBootstrap.isInstalled(root),
+        boolean jobsReady = daemonJobs(c, root, enableSileo && SileoBootstrap.isInstalled(root),
                 device == Device.PHONE ? (islandFill ? "yes" : "no") : null);
+        if (!jobsReady && CarPlay.enabled(c)) {
+            Log.w(TAG, "CarPlay disabled for this boot: the guest services could not be prepared");
+            CarPlay.stop();
+        }
         shallowFramebuffer(root);
         timeZone(root, device);
         registry(c, root);
@@ -453,18 +467,19 @@ final class GuestFiles {
      * a root needs (an older prune version, a missing stamp, iDroid's jobs, the guest daemons
      * present) and changes nothing where it is current, so it runs before every boot.
      */
-    private static void daemonJobs(Context c, File root, boolean packages, String islandFill) {
+    private static boolean daemonJobs(Context c, File root, boolean packages, String islandFill) {
         if (!new File(root, "System/Library/xpc/launchd.plist").exists()
-                && !new File(root, "System/Library/xpc/launchd.plist.orig").exists()) return;
+                && !new File(root, "System/Library/xpc/launchd.plist.orig").exists()) return false;
         try {
             File fwprep = new File(c.getApplicationInfo().nativeLibraryDir, "libfwprep.so");
             if (!fwprep.exists()) {
                 Log.w(TAG, "no fwprep in this build: cannot register guest daemons");
-                return;
+                return false;
             }
             java.util.List<String> command = new java.util.ArrayList<>(
                     java.util.Arrays.asList(fwprep.getPath(), "job", "-root", root.getPath()));
             if (packages) command.add("-packages");
+            if (CarPlay.enabled(c)) command.add("-carplay");
             if (islandFill != null) {
                 command.add("-island-fill");
                 command.add(islandFill);
@@ -474,12 +489,14 @@ final class GuestFiles {
                     .redirectOutput(new File(root.getParentFile(), "fwprep-job.log"))
                     .start();
             if (!BootWait.exited(p, 30)) p.destroy();
-            else if (p.exitValue() != 0) Log.w(TAG, "fwprep job failed (files/fwprep-job.log)");
+            else if (p.exitValue() == 0) return true;
+            else Log.w(TAG, "fwprep job failed (files/fwprep-job.log)");
         } catch (IOException e) {
             Log.w(TAG, "cannot register guest daemons", e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
+        return false;
     }
 
     /**

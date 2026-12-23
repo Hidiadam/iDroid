@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="ipa_history">IPA इंस्टॉलेशन इतिहास</string>
+    <string name="ipa_history_detail">प्रगति, पंजीकरण और रोलबैक परिणाम</string>
+    <string name="ipa_status_error">इंस्टॉलेशन स्थिति सहेजने में असमर्थ।</string>
+    <string name="ipa_none">इस वातावरण में अभी तक कोई इंस्टॉलेशन नहीं हुआ है।</string>
+    <string name="ipa_note">पंजीकरण पहले लॉन्च की पुष्टि नहीं करता है। इंस्टॉलेशन जारी रहने के दौरान आप इस पैनल को बंद कर सकते हैं।</string>
+    <string name="ipa_queued_job">कतारबद्ध</string>
+    <string name="ipa_unpacking">अनपैक हो रहा है</string>
+    <string name="ipa_waiting">iOS की प्रतीक्षा है</string>
+    <string name="ipa_checking">ऐप की जांच की जा रही है</string>
+    <string name="ipa_moving">ऐप बंडल बदला जा रहा है</string>
+    <string name="ipa_registering">iOS के साथ पंजीकरण हो रहा है</string>
+    <string name="ipa_installed">iOS में पंजीकृत</string>
+    <string name="ipa_restoring">पिछला संस्करण बहाल किया जा रहा है</string>
+    <string name="ipa_restored">अपडेट विफल · पिछला संस्करण बहाल किया गया</string>
+    <string name="ipa_recovery">रिकवरी लंबित · पुनः प्रयास के लिए iOS को पुनरारंभ करें</string>
+    <string name="ipa_invalid">ऐप सत्यापन विफल</string>
+    <string name="ipa_failed">इंस्टॉलेशन विफल</string>
+    <string name="ipa_unpack_failed">अनपैक करना विफल</string>
+    <string name="ipa_interrupted">अनपैक करना बाधित · IPA फिर से चुनें</string>
+    <string name="ipa_unpacked">%1$s अनपैक हो गया</string>
+    <string name="ipa_result_unknown">इंस्टॉलेशन परिणाम की प्रतीक्षा है</string>
+    <string name="ipa_move_reason">ऐप बंडल को ले जाने में विफल।</string>
+    <string name="ipa_register_reason">LaunchServices ऐप को पंजीकृत करने में विफल रहा।</string>
+    <string name="ipa_interrupted_reason">इंस्टॉलेशन बाधित हो गया।</string>
+    <string name="ipa_bad_executable">ऐप एक्ज़ीक्यूटेबल गायब है या अधूरा है।</string>
+    <string name="ipa_no_arm64">इस ऐप में ARM64 समर्थन नहीं है। एक ARM64 बिल्ड चुनें।</string>
+    <string name="ipa_store_encrypted">App Store ने इस ऐप को एन्क्रिप्ट किया है। डेवलपर से एक अनएन्क्रिप्टेड बिल्ड चुनें।</string>
+    <string name="ipa_bad_info">Info.plist में ऐप मेटाडेटा गायब या अमान्य है।</string>
+    <string name="ipa_bad_payload">Payload में ठीक एक ऐप होना चाहिए।</string>
+    <string name="ipa_no_receipt">इंस्टॉलेशन परिणाम उपलब्ध नहीं है। होम स्क्रीन जांचें।</string>
+</resources>

@@ -131,8 +131,10 @@ public final class AvcProtocolTest {
         // libx264 Baseline, 320x192 black frame at 30 Hz. Preserve the SPS escape bytes.
         byte[] sps = hex("6742c00dd901419b0110000003001000000303c0f142a480"), pps = hex("68cb83cb20");
         byte[] first = concat(hex("00000001"), sps), second = concat(hex("000001"), pps);
-        if (!Arrays.equals(AvcProtocol.encoderParameterSet(ByteBuffer.wrap(first), 7), sps) ||
-                !Arrays.equals(AvcProtocol.encoderParameterSet(ByteBuffer.wrap(second), 8), pps))
+        byte[][] expected = {sps, pps};
+        ByteBuffer a = ByteBuffer.wrap(first), b = ByteBuffer.wrap(second);
+        if (!Arrays.deepEquals(AvcProtocol.encoderParameterSets(a, b), expected) ||
+                a.position() != 0 || b.position() != 0)
             throw new AssertionError("separate AVC parameter sets");
 
         // A read-only view with nonzero position and unrelated bytes outside its limits.
@@ -141,27 +143,37 @@ public final class AvcProtocolTest {
         storage.put((byte) 1).put(both).put((byte) 2);
         ByteBuffer view = storage.asReadOnlyBuffer().order(ByteOrder.LITTLE_ENDIAN);
         view.limit(both.length + 1).position(1);
-        if (!Arrays.equals(AvcProtocol.encoderParameterSet(view, 7), sps) ||
-                !Arrays.equals(AvcProtocol.encoderParameterSet(view, 8), pps) ||
+        ByteBuffer empty = ByteBuffer.wrap(second);
+        empty.position(empty.limit());
+        if (!Arrays.deepEquals(AvcProtocol.encoderParameterSets(view, null), expected) ||
+                !Arrays.deepEquals(AvcProtocol.encoderParameterSets(view, empty), expected) ||
                 view.position() != 1 || view.limit() != both.length + 1 || view.order() != ByteOrder.LITTLE_ENDIAN)
             throw new AssertionError("combined AVC configuration");
 
-        reject("missing AVC configuration", IOException.class, () -> AvcProtocol.encoderParameterSet(null, 7));
-        reject("missing AVC PPS", IOException.class,
-                () -> AvcProtocol.encoderParameterSet(ByteBuffer.wrap(first), 8));
+        // A packed buffer and a non-empty companion cannot describe a single pair.
+        reject("extra PPS in csd-0", IOException.class, () -> AvcProtocol.encoderParameterSets(view, b));
+        reject("extra SPS in csd-1", IOException.class, () -> AvcProtocol.encoderParameterSets(a, view));
+        reject("two packed buffers", IOException.class, () -> AvcProtocol.encoderParameterSets(view, view));
+        reject("missing AVC configuration", IOException.class, () -> AvcProtocol.encoderParameterSets(null, b));
+        reject("missing AVC PPS", IOException.class, () -> AvcProtocol.encoderParameterSets(a, null));
+        reject("reversed parameter sets", IOException.class, () -> AvcProtocol.encoderParameterSets(b, a));
+        reject("truncated packed PPS", IOException.class, () ->
+                AvcProtocol.encoderParameterSets(ByteBuffer.wrap(concat(first, hex("00000168"))), null));
+        reject("extra packed PPS", IOException.class, () ->
+                AvcProtocol.encoderParameterSets(ByteBuffer.wrap(concat(first, second, second)), null));
         for (String invalid : new String[]{"", "6764", "000001", "00000167", "000001e742",
                 "0000016542", "0000016742000001", "00000167420000016742"})
             reject("AVC configuration " + invalid, IOException.class,
-                    () -> AvcProtocol.encoderParameterSet(ByteBuffer.wrap(hex(invalid)), 7));
+                    () -> AvcProtocol.encoderParameterSets(ByteBuffer.wrap(hex(invalid)), b));
         byte[] large = new byte[4 + 65536];
         large[3] = 1;
         large[4] = 0x67;
         Arrays.fill(large, 5, large.length, (byte) 0x55);
         ByteBuffer max = ByteBuffer.wrap(large, 0, large.length - 1);
-        if (AvcProtocol.encoderParameterSet(max, 7).length != 65535)
+        if (AvcProtocol.encoderParameterSets(max, b)[0].length != 65535)
             throw new AssertionError("maximum encoder SPS");
         reject("oversized encoder SPS", IOException.class,
-                () -> AvcProtocol.encoderParameterSet(ByteBuffer.wrap(large), 7));
+                () -> AvcProtocol.encoderParameterSets(ByteBuffer.wrap(large), b));
     }
 
     private static ByteBuffer hevc(String sps) {

@@ -2996,6 +2996,19 @@ int remap_remote(int target_task, uint64_t* addr_io, uint64_t size, uint64_t mas
   return 0;
 }
 
+bool remote_pending(uint64_t addr) {
+  if (!g || addr < kRemoteLo || addr >= kRemoteHi) return false;
+  int self_task = ipc::current_task();
+  for (int i = 0; i < kRemoteMaps; ++i) {
+    const RemoteMap& rm = g->remote[i];
+    uint32_t st = rm.state.load(std::memory_order_acquire);
+    if ((st == 1 || st == 2) && rm.target_task.load(std::memory_order_relaxed) == self_task &&
+        addr >= rm.addr.load(std::memory_order_relaxed) && addr < rm.end.load(std::memory_order_relaxed))
+      return true;
+  }
+  return false;
+}
+
 bool on_remote_fault(uint64_t fault_addr) {
   if (!g || fault_addr < kRemoteLo || fault_addr >= kRemoteHi) return false;
   int self_task = ipc::current_task();

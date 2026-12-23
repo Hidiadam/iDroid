@@ -1,0 +1,30 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="net_lan">Rețea locală</string>
+    <string name="net_lan_on">Permis · Gestionează accesul în setările Android</string>
+    <string name="net_lan_off">Permite aplicațiilor din sistemul oaspete să se conecteze la dispozitive din rețeaua locală</string>
+    <string name="net_check">Diagnosticare rețea</string>
+    <string name="net_check_detail">Verifică conectivitatea Android, precum și DNS și HTTPS din sistemul oaspete</string>
+    <string name="net_host">Android · %s</string>
+    <string name="net_validated">Internet verificat</string>
+    <string name="net_unverified">Internet neverificat</string>
+    <string name="net_unknown">Stare necunoscută</string>
+    <string name="net_offline">Nicio rețea activă</string>
+    <string name="net_consent">Rețeaua sistemului oaspete nu a fost testată încă. Rulezi o verificare în %1$s? Aceasta va verifica interfața, va rezolva example.com și va trimite o cerere HTTPS HEAD către https://example.com/ fără cookie-uri, date de autentificare sau fișiere. Site-ul îți poate vedea adresa IP publică.</string>
+    <string name="net_run">Rulează verificarea</string>
+    <string name="net_not_running">Sistemul oaspete nu a fost testat. Pornește sistemul selectat și încearcă din nou.</string>
+    <string name="net_unavailable">Niciun rezultat de la sistemul oaspete. Verifică dacă acesta rulează versiunea curentă a aplicației auxiliare iDroid.</string>
+    <string name="net_in_progress">Se verifică %s…</string>
+    <string name="net_busy">O verificare anterioară încă rulează în %s. Încearcă din nou mai târziu.</string>
+    <string name="net_previous">Verificarea anterioară\n\n%s</string>
+    <string name="net_report">%1$s · example.com\nInterfață (en0 IPv4) · %2$s\nDNS · %3$s\nHTTPS · %4$s</string>
+    <string name="net_ok">Reușit</string>
+    <string name="net_failed">Eșuat</string>
+    <string name="net_timeout">Timp expirat</string>
+    <string name="net_skipped">Netestat</string>
+    <string name="net_http">Conectat, dar serverul a returnat un cod diferit de 2xx</string>
+    <string name="net_tls">Eroare TLS sau de certificat</string>
+    <string name="net_context">VPN · %1$s\nDNS privat · %2$s</string>
+    <string name="net_enabled">Activat</string>
+    <string name="net_disabled">Dezactivat</string>
+</resources>

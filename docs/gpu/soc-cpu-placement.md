@@ -20,20 +20,27 @@ A frame crosses the host in stages, each on a thread that wakes for it:
 | `m2v-submit`, `m2v-complete` | the library's submissions and their completions |
 | `gpu-service` | the host's own service thread (the accelerator's interrupt work) |
 | `display-link` | the display relay's |
-| `rvg-control`, `rvg-refresh`, `rvg-ring0-*`, `rvg-queue`, `rvg-lane`, `rvg-helper`, `rvg-surfaces-*` | the vGPU workers, including numbered queues and lanes |
+| `rvg-control`, `rvg-refresh`, `rvg-ring0-*`, `rvg-queue`, `rvg-lane`, `rvg-helper`, `rvg-surfaces-*`, `rvg-views-<N>`, `rvg-into-pages-` | the vGPU workers, including numbered queues, lanes, view builders, and staged surface-download workers (`reims-vgpu.graphics-into-pages-*` truncated at 15 bytes) |
+| `reims-vgpu.rt-h` | the completion-handoff queue (`reims-vgpu.rt-handed-on`, truncated at 15 bytes), which merges back `Copied` buffers and posts guest completions on drivers without host-pointer imports |
+| `reims-vgpu.page` | the parallel surface-cache copy pool (`reims-vgpu.page-copy.*`, truncated at 15 bytes) invoked synchronously during large staged fills and downloads |
 | `ImageReader-*` | the `AImageReader` display output listener thread |
 | `mali-event-hand` | the Arm Mali CSF driver event handler thread (truncated from `mali-event-handler`) |
 | `gpu-client-*` | the host threads serving guest requests |
 
 The host matches specific thread names because the background shader compile pool shares
-the window thread's prefix, and `mali-event-hand` must be matched by name because
-`libGLES_mali.so` spawns it internally during `vkCreateDevice` with no Vulkan API exposing
-driver TIDs, alongside background threads like `mali-utility-wo` and `mali-mem-purge` that
-must stay unboosted. In capped ADPF hint sessions, `ImageReader-*` and `mali-event-hand` sit
-in the vGPU tier below `reims-vgpu.wind` and the four core frame threads (`m2v-submit`,
-`m2v-complete`, `gpu-service`, `display-link`) so early TIDs cannot evict them. The host
-scans for frame threads during startup and on successful `QueueCreate` calls. The service
-and client threads also place themselves directly when they start, even during the cooldown.
+the window thread's prefix, `rvg-views-<N>` shares its prefix with background cleanup threads
+(`rvg-views-age` and `rvg-views-let-g`) that stay excluded, and `mali-event-hand` must be
+matched by name because `libGLES_mali.so` spawns it internally during `vkCreateDevice` with no
+Vulkan API exposing driver TIDs, alongside background threads like `mali-utility-wo` and
+`mali-mem-purge` that must stay unboosted. On Vulkan drivers without `VK_EXT_external_memory_host`
+(such as Arm Mali-G720 `v1.r49p1` on MT6899), `reims-vgpu` falls back to `Copied` buffers and
+staged surface-cache copies, putting `reims-vgpu.rt-h`, `rvg-into-pages-`, and `reims-vgpu.page`
+directly on the frame completion and surface copy path. In capped ADPF hint sessions, these
+workers along with `ImageReader-*` and `mali-event-hand` sit in the vGPU tier below
+`reims-vgpu.wind` and the four core frame threads (`m2v-submit`, `m2v-complete`, `gpu-service`,
+`display-link`) so early TIDs cannot evict them. The host scans for frame threads during startup
+and on successful `QueueCreate` calls. The service and client threads also place themselves
+directly when they start, even during the cooldown.
 
 Ring and lane workers can retire after idle time and be replaced while the same queue
 stays open. The present thread signals a nonblocking eventfd and the listener scans
@@ -55,11 +62,13 @@ from placement scans. The hint accepts a snapshot at most
 after a pause can report on the existing session while the listener collects a fresh
 list. With no eventfd the hint keeps its own periodic scan. Core window, translation and
 display threads take the first slots; within the vGPU tier, recently active threads (with
-single-tick hysteresis) and held or newly spawned control, `ring0` and `lane` workers
-outrank sleeping `rvg-queue-*` threads, while held members stay put at idle so `setThreads`
-does not ping-pong. If background workers change but the same threads make the cut, the
-session stays as it is. When the process TID list is unchanged and the session remains
-intact, an accepted smaller cap is retained across same-TID rotations.
+single-tick hysteresis) and held or newly spawned control, `ring0`, completion-handoff
+(`reims-vgpu.rt-h`), and `lane` workers take precedence, followed by held or newly spawned
+support, staged-copy, display-reader, and driver-event threads ahead of sleeping
+`rvg-queue-*` threads, while held members stay put at idle so `setThreads` does not
+ping-pong. If background workers change but the same threads make the cut, the session
+stays as it is. When the process TID list is unchanged and the session remains intact, an
+accepted smaller cap is retained across same-TID rotations.
 
 On a Xiaomi 15, the idle Home Screen still produced a picture about every 100 ms. These
 updates leave the listener asleep. They also keep the frame hint from seeing a 250 ms

@@ -706,7 +706,6 @@ Sys kern_procargs2(int32_t pid, uint64_t oldp, uint64_t oldlenp, uint64_t newp) 
 
 // sysctl(int* name, u_int namelen, void* oldp, size_t* oldlenp, void* newp, size_t newlen)
 Sys sysctl(Ctx& c, const uint64_t* a) {
-  if (!g_boottime.sec) g_boottime.sec = time(nullptr) - 60;
   const int* name = reinterpret_cast<const int*>(a[0]);
   unsigned n = static_cast<unsigned>(a[1]);
   if (n >= 2 && name[0] == 0 && name[1] == 3) {
@@ -812,7 +811,6 @@ Sys sysctl(Ctx& c, const uint64_t* a) {
 
 // sysctlbyname(const char* name, size_t namelen, void* oldp, size_t* oldlenp, void* newp, size_t newlen)
 Sys sysctlbyname(Ctx& c, const uint64_t* a) {
-  if (!g_boottime.sec) g_boottime.sec = time(nullptr) - 60;
   const char* nm = reinterpret_cast<const char*>(a[0]);
   if (a[1] == sizeof(kIfCountName) - 1 && !memcmp(nm, kIfCountName, a[1]))
     return net_mib(kIfCountOid, 5, a[2], a[3]);
@@ -850,12 +848,18 @@ Sys sysctlbyname(Ctx& c, const uint64_t* a) {
   return read_value(*e, a[2], a[3]);
 }
 
-void init_boot_session_uuid() {
+void init_boot_session() {
   if (g_boot_session_uuid[0]) return;
+  // A quick guest restart must not backdate the new boot by a fixed minute.
+  // Use the same epoch as mach_absolute_time, including its initial offset.
+  timespec ts{};
+  clock_gettime(CLOCK_REALTIME, &ts);
+  const int64_t uptime_us = commpage::ticks_to_ns_saturating(commpage::absolute_time()) / 1000;
+  const int64_t boot_us = ts.tv_sec * 1000000LL + ts.tv_nsec / 1000 - uptime_us;
+  g_boottime = {boot_us / 1000000, static_cast<int32_t>(boot_us % 1000000), 0};
+
   uint8_t b[16]{};
   if (getrandom(b, sizeof b, 0) != static_cast<ssize_t>(sizeof b)) {
-    struct timespec ts{};
-    clock_gettime(CLOCK_REALTIME, &ts);
     uint64_t s1 = static_cast<uint64_t>(ts.tv_nsec) ^ (static_cast<uint64_t>(getpid()) << 32);
     uint64_t s2 = static_cast<uint64_t>(ts.tv_sec) ^ 0x9e3779b97f4a7c15ULL;
     memcpy(b, &s1, 8);

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="tv_remote">Pilot</string>
+    <string name="tv_remote_hint">Przesuń, aby nawigować · Stuknij, aby wybrać</string>
+    <string name="tv_show_here">Pokaż na tym urządzeniu</string>
+    <string name="tv_show_external">Pokaż na %1$s</string>
+    <string name="tv_external_unnamed">Zewnętrzny wyświetlacz</string>
+    <string name="tv_back">Wstecz</string>
+    <string name="tv_home">Ekran główny</string>
+</resources>

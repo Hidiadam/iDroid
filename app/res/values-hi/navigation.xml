@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="nav_wifi">Wi-Fi सेटिंग्स</string>
+    <string name="nav_location">स्थान सेटिंग्स</string>
+    <string name="nav_switch">सिस्टम बदलें</string>
+    <string name="nav_restart">iOS को पुनरारंभ करने के लिए दबाए रखें</string>
+    <string name="nav_unavailable">शॉर्टकट उपलब्ध नहीं है</string>
+    <string name="nav_control">Control Center</string>
+    <string name="nav_offline">ऑफ़लाइन</string>
+    <string name="nav_mobile">सेल्युलर</string>
+    <string name="nav_ethernet">ईथरनेट</string>
+    <string name="nav_network">नेटवर्क</string>
+    <string name="nav_online">ऑनलाइन</string>
+    <string name="nav_limited">असत्यापित</string>
+    <string name="nav_enable_assist">iOS AssistiveTouch सक्षम करें</string>
+    <string name="nav_control_hint">Control Center के लिए टैप करें, Notification Center के लिए दबाए रखें</string>
+    <string name="nav_title">गेस्ट त्वरित क्रियाएं</string>
+    <string name="nav_detail">AssistiveTouch, Wi-Fi, स्थान और गेस्ट नियंत्रण</string>
+    <string name="nav_button">फ़्लोटिंग त्वरित क्रिया बटन</string>
+    <string name="nav_button_detail">गेस्ट त्वरित क्रियाएं खोलने के लिए टैप करें। iOS में होम पर जाने के लिए दबाए रखें। बटन को ले जाने के लिए ड्रैग करें।</string>
+    <string name="nav_confirm_restart">वर्तमान iOS गेस्ट को पुनरारंभ करें?</string>
+    <string name="nav_back">पीछे</string>
+    <string name="nav_switcher">ऐप स्विचर</string>
+    <string name="nav_output">Android मीडिया आउटपुट</string>
+    <string name="nav_pin">स्क्रीन पिन करें (Android जेस्चर ब्लॉक करें)</string>
+    <string name="nav_unpin">स्क्रीन अनपिन करें</string>
+    <string name="nav_pin_unavailable">पहले Android सुरक्षा सेटिंग्स में ऐप पिनिंग सक्षम करें</string>
+</resources>

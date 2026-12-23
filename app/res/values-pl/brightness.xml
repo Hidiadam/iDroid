@@ -1,0 +1,7 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="panel_brightness">Jasność iDroid</string>
+    <string name="panel_brightness_follow">Zgodnie z jasnością systemu</string>
+    <string name="panel_guest">Użyj jasności systemu gościa</string>
+    <string name="panel_guest_detail">Gdy system gościa działa, używaj suwaka w Control Center zamiast powyższych ustawień. Dotyczy tylko tego okna.</string>
+</resources>

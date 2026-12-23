@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<!--#head-->
+<title><span class="en">Use macOS on Android with iDroid</span><span class="zh">用 iDroid 在安卓上使用 macOS</span></title>
+<meta name="description" content="Sign in to macOS on an Android phone, use touch, trackpad and keyboard, show it on an external display or a computer, and install apps from DMG files." data-zh-content="在安卓手机上登录 macOS，使用触屏、触控板和键盘，连接外接显示器或电脑，以及从 DMG 安装 App。">
+</head>
+<body>
+<!--#nav-->
+<main class="page docs">
+  <div class="wrap">
+<!--#docs-->
+  <article>
+    <!--#crumbs-->
+    <h1><span class="en">Using macOS</span><span class="zh">使用 macOS</span></h1>
+    <p class="lede"><span class="en">macOS in iDroid is an experiment. The desktop, Finder and Terminal work; some system services and apps do not run yet.</span><span class="zh">iDroid 中的 macOS 是实验性的。桌面、访达和终端可以使用，部分系统服务和 App 还不能运行。</span></p>
+
+    <h2 id="login"><span class="en">Sign in</span><span class="zh">登录</span></h2>
+    <p><span class="en">Choose macOS in <b>Settings → Device</b>; installing needs 65 GB free. At the login window, sign in as <code>darwin</code> with the password <code>darwin</code>. This user is an administrator. Change the password if you keep anything private there.</span><span class="zh">在<b>设置 → 设备</b>中选择 macOS，安装时需要 65 GB 可用空间。在登录窗口使用账户 <code>darwin</code>、密码 <code>darwin</code> 登录，该用户是管理员。如果要存放私人内容，请修改密码。</span></p>
+    <h2 id="touch"><span class="en">Touch and trackpad</span><span class="zh">触屏与触控板</span></h2>
+    <p><span class="en">Touch works directly at first. Pull down the small tab at the top centre of the screen to open the Mac bar, where you can change the mode.</span><span class="zh">默认可以直接触摸操作。下拉屏幕顶部中央的小拉手可以展开 Mac 控制栏，在那里切换模式。</span></p>
+    <div class="tablewrap"><table>
+      <tr><th><span class="en">In trackpad mode</span><span class="zh">触控板模式</span></th><th><span class="en">Do this</span><span class="zh">操作</span></th></tr>
+      <tr><td><span class="en">Move the pointer</span><span class="zh">移动指针</span></td><td><span class="en">Slide one finger</span><span class="zh">单指滑动</span></td></tr>
+      <tr><td><span class="en">Click</span><span class="zh">点按</span></td><td><span class="en">Tap</span><span class="zh">轻点</span></td></tr>
+      <tr><td><span class="en">Right-click</span><span class="zh">右键点按</span></td><td><span class="en">Tap with two fingers</span><span class="zh">双指轻点</span></td></tr>
+      <tr><td><span class="en">Scroll</span><span class="zh">滚动</span></td><td><span class="en">Slide two fingers</span><span class="zh">双指滑动</span></td></tr>
+      <tr><td><span class="en">Drag</span><span class="zh">拖动</span></td><td><span class="en">Hold for half a second, then slide</span><span class="zh">按住半秒，再滑动</span></td></tr>
+    </table></div>
+    <h2 id="keyboard"><span class="en">Keyboard</span><span class="zh">键盘</span></h2>
+    <p><span class="en">Tap the <b>⌨</b> button in the bottom right corner, or use the Mac bar, which also has Command and the other modifier keys. A keyboard and mouse connected to Android work too.</span><span class="zh">点击右下角的 <b>⌨</b> 按钮，或使用 Mac 控制栏，里面还有 Command 等修饰键。连接到 Android 的键盘和鼠标也能用。</span></p>
+    <h2 id="display"><span class="en">External display</span><span class="zh">外接显示器</span></h2>
+    <ol class="steps-list">
+      <li><span class="en">Connect a monitor by USB-C. The phone must support video output.</span><span class="zh">用 USB-C 连接显示器，手机需要支持视频输出。</span></li>
+      <li><span class="en">In iDroid's settings, open <b>Desktop on a computer</b>.</span><span class="zh">在 iDroid 设置中打开<b>电脑桌面模式</b>。</span></li>
+      <li><span class="en">Choose the mode <b>External Display / DeX</b> and tap <b>Start</b>.</span><span class="zh">选择<b>外接显示器 / DeX</b> 模式，点击<b>启动</b>。</span></li>
+    </ol>
+    <p><span class="en">macOS fills the monitor and the phone becomes its trackpad.</span><span class="zh">macOS 会显示在显示器上，手机变成触控板。</span></p>
+    <h2 id="computer"><span class="en">On a computer's screen</span><span class="zh">显示在电脑上</span></h2>
+    <p><span class="en">The same page can show macOS in a window on a computer. Install scrcpy 3.3 or later and ADB there, connect the phone, tap <b>Start</b>, and run the command the page shows. The full-screen mode with keyboard and mouse needs Android 15.</span><span class="zh">同一页还能把 macOS 显示在电脑窗口中。在电脑上安装 scrcpy 3.3 或更新版本和 ADB，连接手机，点击<b>启动</b>，然后运行页面显示的命令。带键鼠的全屏模式需要 Android 15 或更新版本。</span></p>
+    <h2 id="files"><span class="en">Files and text</span><span class="zh">文件与文字</span></h2>
+    <ul>
+      <li><span class="en">Android's Files app shows <b>Mac Downloads</b>, which is the Downloads folder in Finder. Files put there appear on both sides.</span><span class="zh">Android 文件管理器中有<b>Mac 下载</b>，就是访达里的“下载”文件夹，放进去的文件两边都能看到。</span></li>
+      <li><span class="en">The clipboard can be sent each way: <b>Copy Android text to the Mac clipboard</b> and <b>Copy Mac text to the Android clipboard</b>.</span><span class="zh">剪贴板可以双向传递：<b>将 Android 剪贴板文字复制到 Mac</b> 和<b>将 Mac 剪贴板文字复制到 Android</b>。</span></li>
+    </ul>
+    <h2 id="apps"><span class="en">Install apps</span><span class="zh">安装 App</span></h2>
+    <ol class="steps-list">
+      <li><span class="en">Download the app's <code>.dmg</code> in the Mac, or copy it to Mac Downloads.</span><span class="zh">在 Mac 中下载 App 的 <code>.dmg</code>，或把它拷到“Mac 下载”。</span></li>
+      <li><span class="en">Open it in Finder and drag the app to Applications.</span><span class="zh">在访达中打开，把 App 拖到“应用程序”。</span></li>
+      <li><span class="en">If it does not open, use <b>Settings → Apps and files → Extract apps from a DMG</b> in iDroid.</span><span class="zh">如果打不开，使用 iDroid 的<b>设置 → 应用与文件 → 从 DMG 提取应用</b>。</span></li>
+    </ol>
+    <p><span class="en">That tool takes unencrypted images with the app at the top level, not <code>.pkg</code> installers. IPA files do not install on the Mac.</span><span class="zh">这个工具支持顶层就是 App 的未加密映像，不支持 <code>.pkg</code> 安装包。Mac 上不能安装 IPA 文件。</span></p>
+  </article>
+  </div>
+</main>
+<!--#footer-->
+</body>
+</html>

@@ -1,0 +1,30 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="net_lan">เครือข่ายท้องถิ่น</string>
+    <string name="net_lan_on">อนุญาตแล้ว · จัดการสิทธิ์การเข้าถึงในการตั้งค่า Android</string>
+    <string name="net_lan_off">อนุญาตให้แอประบบเกสต์เชื่อมต่อกับอุปกรณ์ในเครือข่ายท้องถิ่นของคุณ</string>
+    <string name="net_check">การวินิจฉัยเครือข่าย</string>
+    <string name="net_check_detail">ตรวจสอบการเชื่อมต่อ Android, DNS และ HTTPS ของระบบเกสต์</string>
+    <string name="net_host">Android · %s</string>
+    <string name="net_validated">ยืนยันอินเทอร์เน็ตแล้ว</string>
+    <string name="net_unverified">ยังไม่ได้ยืนยันอินเทอร์เน็ต</string>
+    <string name="net_unknown">ไม่ทราบสถานะ</string>
+    <string name="net_offline">ไม่มีเครือข่ายที่ใช้งานอยู่</string>
+    <string name="net_consent">ยังไม่ได้ทดสอบเครือข่ายของระบบเกสต์ ต้องการรันการตรวจสอบภายใน %1$s หรือไม่ ระบบจะตรวจสอบอินเทอร์เฟซ แปลชื่อ example.com และส่งคำขอ HTTPS HEAD ไปที่ https://example.com/ โดยไม่มีคุกกี้ ข้อมูลรับรอง หรือไฟล์ เว็บไซต์สามารถเห็นที่อยู่ IP สาธารณะของคุณได้</string>
+    <string name="net_run">รันการตรวจสอบ</string>
+    <string name="net_not_running">ยังไม่ได้ทดสอบระบบเกสต์ โปรดเริ่มระบบที่เลือกแล้วลองอีกครั้ง</string>
+    <string name="net_unavailable">ไม่มีผลลัพธ์จากระบบเกสต์ โปรดตรวจสอบว่าระบบเกสต์ใช้ตัวช่วย iDroid เวอร์ชันปัจจุบันอยู่</string>
+    <string name="net_in_progress">กำลังตรวจสอบ %s…</string>
+    <string name="net_busy">การตรวจสอบก่อนหน้ายังทำงานอยู่ใน %s โปรดลองอีกครั้งภายหลัง</string>
+    <string name="net_previous">การตรวจสอบก่อนหน้า\n\n%s</string>
+    <string name="net_report">%1$s · example.com\nอินเทอร์เฟซ (en0 IPv4) · %2$s\nDNS · %3$s\nHTTPS · %4$s</string>
+    <string name="net_ok">ผ่าน</string>
+    <string name="net_failed">ไม่สำเร็จ</string>
+    <string name="net_timeout">หมดเวลา</string>
+    <string name="net_skipped">ไม่ได้ทดสอบ</string>
+    <string name="net_http">เชื่อมต่อแล้ว เซิร์ฟเวอร์ส่งคืนสถานะที่ไม่ใช่ 2xx</string>
+    <string name="net_tls">ข้อผิดพลาด TLS หรือใบรับรอง</string>
+    <string name="net_context">VPN · %1$s\nPrivate DNS · %2$s</string>
+    <string name="net_enabled">เปิด</string>
+    <string name="net_disabled">ปิด</string>
+</resources>

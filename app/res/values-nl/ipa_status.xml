@@ -1,0 +1,33 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="ipa_history">IPA-installatiegeschiedenis</string>
+    <string name="ipa_history_detail">Voortgang, registratie en terugdraairesultaten</string>
+    <string name="ipa_status_error">Kan de installatiestatus niet opslaan.</string>
+    <string name="ipa_none">Nog geen installaties in deze omgeving.</string>
+    <string name="ipa_note">Registratie controleert de eerste start niet. Je kunt dit paneel sluiten terwijl de installatie doorgaat.</string>
+    <string name="ipa_queued_job">In wachtrij</string>
+    <string name="ipa_unpacking">Uitpakken</string>
+    <string name="ipa_waiting">Wachten op iOS</string>
+    <string name="ipa_checking">App controleren</string>
+    <string name="ipa_moving">App-bundel vervangen</string>
+    <string name="ipa_registering">Registreren bij iOS</string>
+    <string name="ipa_installed">Geregistreerd in iOS</string>
+    <string name="ipa_restoring">Vorige versie herstellen</string>
+    <string name="ipa_restored">Update mislukt · Vorige versie hersteld</string>
+    <string name="ipa_recovery">Herstel in wachtrij · Herstart iOS om opnieuw te proberen</string>
+    <string name="ipa_invalid">App-validatie mislukt</string>
+    <string name="ipa_failed">Installatie mislukt</string>
+    <string name="ipa_unpack_failed">Uitpakken mislukt</string>
+    <string name="ipa_interrupted">Uitpakken onderbroken · Selecteer de IPA opnieuw</string>
+    <string name="ipa_unpacked">%1$s uitgepakt</string>
+    <string name="ipa_result_unknown">Wachten op het installatieresultaat</string>
+    <string name="ipa_move_reason">Kan de app-bundel niet verplaatsen.</string>
+    <string name="ipa_register_reason">LaunchServices kon de app niet registreren.</string>
+    <string name="ipa_interrupted_reason">De installatie is onderbroken.</string>
+    <string name="ipa_bad_executable">Het uitvoerbare bestand van de app ontbreekt of is onvolledig.</string>
+    <string name="ipa_no_arm64">Deze app mist ARM64-ondersteuning. Selecteer een ARM64-build.</string>
+    <string name="ipa_store_encrypted">De App Store heeft deze app versleuteld. Selecteer een niet-versleutelde build van de ontwikkelaar.</string>
+    <string name="ipa_bad_info">De app-metagegevens in Info.plist ontbreken of zijn ongeldig.</string>
+    <string name="ipa_bad_payload">Payload moet precies één app bevatten.</string>
+    <string name="ipa_no_receipt">Installatieresultaat niet beschikbaar. Controleer het beginscherm.</string>
+</resources>

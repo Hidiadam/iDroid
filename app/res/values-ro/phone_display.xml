@@ -1,0 +1,24 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="phone_display">Afișaj</string>
+    <string name="display_next_boot">Se aplică la următoarea pornire a iPhone-ului.</string>
+    <string name="phone_zoom">Dimensiunea interfeței</string>
+    <string name="phone_quality">Calitatea randării</string>
+    <string name="phone_quality_no_clock">fără ceas în bara de stare</string>
+    <string name="phone_pixel_perfect">Afișare pixel cu pixel</string>
+    <string name="phone_pixel_perfect_detail">Centrează afișajul iPhone la 1:1 cu benzi negre când încape. Îl micșorează pentru a încăpea în ferestre mai mici.</string>
+    <string name="phone_points">lățime %1$d pt · mai puține puncte măresc interfața</string>
+    <string name="phone_points_native">lățime %1$d pt · corespunde rezoluției acestui ecran la 3×</string>
+    <string name="phone_points_auto">Auto · %1$d pt (%2$s la %3$d×, se potrivește ecranului)</string>
+    <string name="phone_points_auto_native">Auto · %1$d pt (%2$s la %3$d×, nativ 1:1)</string>
+    <string name="phone_points_auto_min">Auto · %1$d pt (%2$s la %3$d×, lățime minimă)</string>
+    <string name="phone_points_auto_fallback">Auto · %1$d pt (%2$s la %3$d×)</string>
+    <string name="phone_points_auto_cpu">Auto · dacă se folosește CPU, %1$d pt (%2$s la 2×)</string>
+    <string name="phone_next_boot">Salvat. Oprește forțat iDroid din setările aplicației Android și redeschide-l pentru a aplica. Valoarea implicită este 390 pt la 3×.</string>
+    <string name="phone_quality_auto">Auto · 2× cu Economisire baterie Android activată la pornire, altfel 3×</string>
+    <string name="settings_dynamic_island">Dynamic Island</string>
+    <string name="settings_dynamic_island_off">Dezactivat</string>
+    <string name="settings_dynamic_island_activities">Cu Activități live</string>
+    <string name="settings_dynamic_island_always">Întotdeauna</string>
+    <string name="settings_dynamic_island_detail">iOS afișează propria Dynamic Island în locul decupajului de pe iPhone 14, dimensionată după interfață. Cu Activități live, insula apare doar când una rulează; Întotdeauna îi afișează pilula și în repaus, ca pe un iPhone. Se aplică la următoarea pornire a iPhone-ului.</string>
+</resources>

@@ -1,0 +1,30 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="net_lan">স্থানীয় নেটওয়ার্ক</string>
+    <string name="net_lan_on">অনুমোদিত · Android সেটিংসে অ্যাক্সেস পরিচালনা করুন</string>
+    <string name="net_lan_off">গেস্ট অ্যাপগুলোকে আপনার স্থানীয় নেটওয়ার্কের ডিভাইসগুলোতে সংযোগ করার অনুমতি দিন</string>
+    <string name="net_check">নেটওয়ার্ক ডায়াগনস্টিক্স</string>
+    <string name="net_check_detail">Android সংযোগ, গেস্ট DNS এবং HTTPS পরীক্ষা করুন</string>
+    <string name="net_host">Android · %s</string>
+    <string name="net_validated">ইন্টারনেট যাচাইকৃত</string>
+    <string name="net_unverified">ইন্টারনেট অযাচাইকৃত</string>
+    <string name="net_unknown">অবস্থা অজানা</string>
+    <string name="net_offline">কোনো সক্রিয় নেটওয়ার্ক নেই</string>
+    <string name="net_consent">গেস্ট নেটওয়ার্ক এখনও পরীক্ষা করা হয়নি। %1$s-এর ভিতরে পরীক্ষা চালাবেন? এটি ইন্টারফেস পরীক্ষা করবে, example.com রিজলভ করবে এবং কুকি, ক্রেডেনশিয়াল বা ফাইল ছাড়াই https://example.com/-এ একটি HTTPS HEAD অনুরোধ পাঠাবে। সাইটটি আপনার পাবলিক IP ঠিকানা দেখতে পাবে।</string>
+    <string name="net_run">পরীক্ষা চালান</string>
+    <string name="net_not_running">গেস্ট পরীক্ষা করা হয়নি। নির্বাচিত সিস্টেমটি শুরু করে আবার চেষ্টা করুন।</string>
+    <string name="net_unavailable">কোনো গেস্ট ফলাফল নেই। গেস্টে iDroid হেল্পারের বর্তমান সংস্করণ চলছে কিনা তা পরীক্ষা করুন।</string>
+    <string name="net_in_progress">%s পরীক্ষা করা হচ্ছে…</string>
+    <string name="net_busy">%s-এ আগের একটি পরীক্ষা এখনও চলছে। পরে আবার চেষ্টা করুন।</string>
+    <string name="net_previous">আগের পরীক্ষা\n\n%s</string>
+    <string name="net_report">%1$s · example.com\nইন্টারফেস (en0 IPv4) · %2$s\nDNS · %3$s\nHTTPS · %4$s</string>
+    <string name="net_ok">সফল</string>
+    <string name="net_failed">ব্যর্থ</string>
+    <string name="net_timeout">সময় শেষ হয়েছে</string>
+    <string name="net_skipped">পরীক্ষা করা হয়নি</string>
+    <string name="net_http">সংযুক্ত হয়েছে, সার্ভার একটি নন-2xx স্ট্যাটাস রিটার্ন করেছে</string>
+    <string name="net_tls">TLS বা সার্টিফিকেট ত্রুটি</string>
+    <string name="net_context">VPN · %1$s\nপ্রাইভেট DNS · %2$s</string>
+    <string name="net_enabled">চালু</string>
+    <string name="net_disabled">বন্ধ</string>
+</resources>

@@ -1,0 +1,33 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="ipa_history">Sejarah pemasangan IPA</string>
+    <string name="ipa_history_detail">Kemajuan, pendaftaran dan keputusan undur balik</string>
+    <string name="ipa_status_error">Tidak dapat menyimpan status pemasangan.</string>
+    <string name="ipa_none">Belum ada pemasangan dalam persekitaran ini.</string>
+    <string name="ipa_note">Pendaftaran tidak mengesahkan pelancaran pertama. Anda boleh menutup panel ini semasa pemasangan diteruskan.</string>
+    <string name="ipa_queued_job">Dalam giliran</string>
+    <string name="ipa_unpacking">Menyahpadatkan</string>
+    <string name="ipa_waiting">Menunggu iOS</string>
+    <string name="ipa_checking">Menyemak aplikasi</string>
+    <string name="ipa_moving">Menggantikan himpunan aplikasi</string>
+    <string name="ipa_registering">Mendaftar dengan iOS</string>
+    <string name="ipa_installed">Berdaftar dalam iOS</string>
+    <string name="ipa_restoring">Memulihkan versi sebelumnya</string>
+    <string name="ipa_restored">Kemas kini gagal · Versi sebelumnya dipulihkan</string>
+    <string name="ipa_recovery">Pemulihan belum selesai · Mulakan semula iOS untuk mencuba lagi</string>
+    <string name="ipa_invalid">Pengesahan aplikasi gagal</string>
+    <string name="ipa_failed">Pemasangan gagal</string>
+    <string name="ipa_unpack_failed">Nyahpadat gagal</string>
+    <string name="ipa_interrupted">Nyahpadat terganggu · Pilih IPA sekali lagi</string>
+    <string name="ipa_unpacked">%1$s dinyahpadatkan</string>
+    <string name="ipa_result_unknown">Menunggu keputusan pemasangan</string>
+    <string name="ipa_move_reason">Gagal mengalihkan himpunan aplikasi.</string>
+    <string name="ipa_register_reason">LaunchServices gagal mendaftarkan aplikasi.</string>
+    <string name="ipa_interrupted_reason">Pemasangan telah terganggu.</string>
+    <string name="ipa_bad_executable">Fail boleh laku aplikasi tiada atau tidak lengkap.</string>
+    <string name="ipa_no_arm64">Aplikasi ini tiada sokongan ARM64. Pilih binaan ARM64.</string>
+    <string name="ipa_store_encrypted">App Store menyulitkan aplikasi ini. Pilih binaan yang tidak disulitkan daripada pembangun.</string>
+    <string name="ipa_bad_info">Metadata aplikasi dalam Info.plist tiada atau tidak sah.</string>
+    <string name="ipa_bad_payload">Payload mesti mengandungi tepat satu aplikasi sahaja.</string>
+    <string name="ipa_no_receipt">Keputusan pemasangan tidak tersedia. Semak Skrin Utama.</string>
+</resources>

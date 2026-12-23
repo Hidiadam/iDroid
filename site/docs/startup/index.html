@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<!--#head-->
+<title><span class="en">iDroid: iOS does not start, is stuck or closes</span><span class="zh">iDroid 启动失败、卡在 Apple 标志或闪退怎么办</span></title>
+<meta name="description" content="What to do when iOS in iDroid stays on the Apple logo, shows a black screen, did not start, or closes by itself." data-zh-content="iDroid 里的 iOS 卡在 Apple 标志、黑屏、启动失败或自己关闭时，按现象排查的方法。">
+</head>
+<body>
+<!--#nav-->
+<main class="page docs">
+  <div class="wrap">
+<!--#docs-->
+  <article>
+    <!--#crumbs-->
+    <h1><span class="en">iOS does not start or closes</span><span class="zh">启动失败或闪退</span></h1>
+    <p class="lede"><span class="en">Find what you see below. These steps keep your iOS apps and data, unless they say otherwise.</span><span class="zh">按你看到的现象查找。除非另有说明，下面的步骤都会保留 iOS 里的应用和数据。</span></p>
+
+    <div class="callout">
+      <p><span class="en"><b>Share the logs first.</b> Each start overwrites most of the log of the one before. If you may want to report the problem, <a href="/docs/logs/">save the logs</a> before you open iDroid again.</span><span class="zh"><b>先保存日志。</b>每次启动都会覆盖上一次的大部分日志。如果你可能要反馈问题，请在重新打开 iDroid 之前<a href="/docs/logs/">导出日志</a>。</span></p>
+    </div>
+    <h2 id="logo"><span class="en">It stays on the Apple logo</span><span class="zh">一直停在 Apple 标志</span></h2>
+    <ol class="steps-list">
+      <li><span class="en">On a first start, wait several minutes. Later starts should take about a minute.</span><span class="zh">首次启动请等待几分钟。之后的启动应该在一分钟左右。</span></li>
+      <li><span class="en">If the time passes and nothing changes, save the logs, then restart iOS.</span><span class="zh">如果超过这个时间仍没有变化，先导出日志，再重启 iOS。</span></li>
+      <li><span class="en">Check that you have the <a href="/download/">latest version</a>. Updating keeps the installed system.</span><span class="zh">确认使用的是<a href="/download/">最新版本</a>。更新会保留已安装的系统。</span></li>
+      <li><span class="en">Try <a href="#safe">safe mode</a> once.</span><span class="zh">试一次<a href="#safe">安全模式</a>。</span></li>
+    </ol>
+    <p><span class="en">A system first prepared by version 0.1 does not get later fixes. In that case only, uninstall iDroid and set it up again; this deletes everything in iOS.</span><span class="zh">由 0.1 版准备的系统无法获得后来的修复。仅在这种情况下，需要卸载 iDroid 并重新设置，这会删除 iOS 里的所有内容。</span></p>
+    <h2 id="failed"><span class="en">It says “iOS did not start”</span><span class="zh">提示“iOS 没有启动”</span></h2>
+    <p><span class="en">The message about <code>files/ikernel.log</code> says where the log is, not what went wrong. You do not need to find that file: <b>Share logs</b> includes it.</span><span class="zh">提示中的 <code>files/ikernel.log</code> 只是日志的位置，并不是失败原因。你不需要去找这个文件，<b>分享日志</b>会包含它。</span></p>
+    <ul>
+      <li><span class="en">Restart the phone and try again. If you lifted the child-process limit with ADB, check that it is still lifted.</span><span class="zh">重启手机后再试。如果你是用 ADB 解除子进程限制的，请确认它仍然有效。</span></li>
+      <li><span class="en">Make sure the phone has free storage left.</span><span class="zh">确认手机还有剩余存储空间。</span></li>
+      <li><span class="en">If GPU rendering failed to start, see <a href="/docs/gpu/#start-failed">GPU support</a>.</span><span class="zh">如果提示 GPU 渲染启动失败，请看 <a href="/docs/gpu/#start-failed">GPU 支持</a>。</span></li>
+    </ul>
+    <h2 id="closes"><span class="en">iOS closes by itself</span><span class="zh">iOS 自己关闭</span></h2>
+    <p><span class="en">This is most often Android stopping it, not a crash.</span><span class="zh">多数情况是被 Android 结束的，而不是崩溃。</span></p>
+    <ol class="steps-list">
+      <li><span class="en"><a href="/docs/install/#processes">Lift the child-process limit</a>. A phone restart can bring it back if it was lifted with ADB.</span><span class="zh"><a href="/docs/install/#processes">解除子进程限制</a>。用 ADB 解除的，重启手机后可能会恢复限制。</span></li>
+      <li><span class="en">Turn off battery optimization for iDroid in Android's settings.</span><span class="zh">在 Android 设置中对 iDroid 关闭电池优化。</span></li>
+      <li><span class="en">Free memory: close other large apps, and turn on memory expansion if the phone has it. iOS needs 6 GB, and 8 GB is recommended.</span><span class="zh">释放内存：关闭其他占用较大的应用；手机有内存扩展功能的请打开。iOS 需要 6 GB 内存，推荐 8 GB。</span></li>
+      <li><span class="en">If it closes when you swipe it away from Recents, check <b>Shut down iOS on swipe</b> in iDroid's settings.</span><span class="zh">如果是从最近任务划掉时关闭的，请检查 iDroid 设置中的<b>划掉任务时关闭 iOS</b>。</span></li>
+    </ol>
+    <h2 id="black"><span class="en">The screen is black or frozen</span><span class="zh">黑屏或画面卡住</span></h2>
+    <p><span class="en">If only one app is black, the rest of iOS is running: go Home and open the app again. If the whole screen is frozen, share the logs before restarting. Drawing problems are covered in <a href="/docs/gpu/">GPU support</a>.</span><span class="zh">如果只有一个 App 黑屏，说明 iOS 仍在运行：回到主屏幕，重新打开这个 App。如果整个画面都卡住，请先导出日志再重启。显示问题请看 <a href="/docs/gpu/">GPU 支持</a>。</span></p>
+    <h2 id="app"><span class="en">One app closes, iOS keeps running</span><span class="zh">只有某个 App 闪退</span></h2>
+    <p><span class="en">Update iDroid, then open the app again. For an app you installed from an IPA file, check <a href="/install-ipa/">what can be installed</a>. If it still closes, report its name and version with the logs.</span><span class="zh">更新 iDroid 后重新打开。如果是从 IPA 文件安装的 App，请查看<a href="/install-ipa/">能安装什么</a>。仍然闪退的话，请附上日志反馈它的名称和版本。</span></p>
+    <h2 id="safe"><span class="en">Start in safe mode</span><span class="zh">以安全模式启动</span></h2>
+    <p><span class="en">In iDroid's settings, open <b>Device → Start in safe mode</b>. For that one start, iOS draws on the processor, skips the camera setup and ignores custom kernel arguments. It will be slow. If iOS starts this way but not normally, say so in your report: it points to graphics, the camera or custom arguments. The next restart is normal again.</span><span class="zh">在 iDroid 设置中打开<b>设备 → 以安全模式启动</b>。仅这一次，iOS 会用处理器绘制、跳过相机初始化，并忽略自定义内核参数，速度会很慢。如果安全模式能启动而正常模式不能，请在反馈中写明，这说明问题与图形、相机或自定义参数有关。下次重启会恢复正常。</span></p>
+    <p class="shot"><img class="en" src="/docs/img/device-en.webp" width="720" height="813" loading="lazy" alt="Start in safe mode, on the Device page"><img class="zh" src="/docs/img/device-zh.webp" width="720" height="795" loading="lazy" alt="“设备”页中的“以安全模式启动”"></p>
+    <h2><span class="en">Still not working</span><span class="zh">仍然不行</span></h2>
+    <p><span class="en">Look for the problem in the <a href="https://github.com/tiann/iDroid/blob/main/KNOWN-ISSUES.md">known issues</a>, then <a href="/docs/logs/">report it with the logs</a>. Deleting the system and installing it again is a last resort: it deletes the apps and data in it.</span><span class="zh">先在<a href="https://github.com/tiann/iDroid/blob/main/KNOWN-ISSUES.md">已知问题</a>中查找，然后<a href="/docs/logs/">附上日志反馈</a>。删除系统后重新安装是最后的办法，里面的应用和数据会一起删除。</span></p>
+  </article>
+  </div>
+</main>
+<!--#footer-->
+</body>
+</html>

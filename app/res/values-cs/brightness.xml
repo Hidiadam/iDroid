@@ -1,0 +1,7 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="panel_brightness">Jas iDroidu</string>
+    <string name="panel_brightness_follow">Sledovat jas systému</string>
+    <string name="panel_guest">Použít jas hosta</string>
+    <string name="panel_guest_detail">Během běhu hosta použít posuvník v Control Center místo výše uvedeného nastavení. Ovlivní pouze toto okno.</string>
+</resources>

@@ -7,6 +7,7 @@
     <string name="phone_quality_no_clock">状态栏不显示时间</string>
     <string name="phone_pixel_perfect">逐像素显示</string>
     <string name="phone_pixel_perfect_detail">窗口足够大时，iPhone 画面按 1:1 居中显示，留出黑边。窗口较小时，画面会缩小以适应窗口。</string>
+    <string name="phone_points_iphone14">iPhone 14 · 390 × 844 点，适用于键盘遮挡输入框的应用</string>
     <string name="phone_points">宽 %1$d 点 · 点数越少，界面越大</string>
     <string name="phone_points_native">宽 %1$d 点 · 以 3× 渲染时与当前屏幕的分辨率一致</string>
     <string name="phone_points_auto">自动 · 宽 %1$d 点（%2$s，按 %3$d× 渲染，适应屏幕）</string>

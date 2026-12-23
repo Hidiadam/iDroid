@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="tv_remote">Пульт</string>
+    <string name="tv_remote_hint">Проводьте для переміщення · Натисніть для вибору</string>
+    <string name="tv_show_here">Показати на цьому пристрої</string>
+    <string name="tv_show_external">Показати на %1$s</string>
+    <string name="tv_external_unnamed">Зовнішній дисплей</string>
+    <string name="tv_back">Назад</string>
+    <string name="tv_home">Додому</string>
+</resources>

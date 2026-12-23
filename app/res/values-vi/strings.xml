@@ -235,6 +235,12 @@
     <string name="settings_status_room">Chừa khoảng vuốt thanh trạng thái Android</string>
     <string name="settings_status_room_on">Chừa một dải nhỏ ở cạnh trên cho Android để giảm việc chạm/vuốt cạnh trên iOS bị Android bắt nhầm</string>
     <string name="settings_status_room_off">Hình ảnh chạm sát cạnh trên; Android có thể bắt nhầm thao tác vuốt/chạm ở đó</string>
+    <string name="settings_bottom_room">Chừa chỗ ở cạnh dưới cho cử chỉ Android</string>
+    <string name="settings_bottom_room_on">Chừa một dải đen ở cạnh dưới cho Android và vẫn ẩn thanh điều hướng. Nhờ vậy, vuốt lên từ mép dưới của iOS không kích hoạt thao tác về màn hình chính Android</string>
+    <string name="settings_bottom_room_off">Hình ảnh phủ đến cạnh dưới. Android có thể nhận thao tác vuốt lên ở đó để về màn hình chính</string>
+    <string name="settings_pin_screen">Ghim màn hình để chặn cử chỉ Android</string>
+    <string name="settings_pin_screen_on">Yêu cầu ghim màn hình Android khi mở iDroid để chặn cử chỉ về màn hình chính, mở danh sách ứng dụng gần đây và kéo bảng thông báo xuống</string>
+    <string name="settings_pin_screen_off">Các cử chỉ hệ thống Android vẫn hoạt động ở cạnh trên và cạnh dưới</string>
     <string name="location_access">Quyền vị trí Android</string>
     <string name="location_allowed">Đã cho phép. Mỗi ứng dụng vẫn cần được cấp quyền bên trong hệ thống khách.</string>
     <string name="location_denied">Đang tắt. Để dùng vị trí trong Bản đồ, mở Quyền → Vị trí và cho phép khi dùng iDroid.</string>

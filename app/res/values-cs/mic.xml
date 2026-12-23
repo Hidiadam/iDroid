@@ -1,0 +1,8 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="mic_input">Mikrofon</string>
+    <string name="mic_disabled">Vypnuto · Mikrofon bude při příštím spuštění iOS skryt.</string>
+    <string name="mic_enabled">Zapnuto · K dispozici od příštího spuštění iOS, když má iDroid fokus.</string>
+    <string name="mic_denied">Povolte přístup k mikrofonu pro iDroid v nastavení Androidu, poté se vraťte sem a mikrofon zapněte.</string>
+    <string name="mic_revoked">Zapnuto, chybí oprávnění. Klepnutím vypnete.</string>
+</resources>

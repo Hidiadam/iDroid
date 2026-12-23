@@ -3,7 +3,7 @@
 <head>
 <!--#head-->
 <title><span class="en">Which phones run iDroid: requirements and GPUs</span><span class="zh">哪些手机能运行 iDroid：设备要求和 GPU</span></title>
-<meta name="description" content="What an Android phone needs to run iOS with iDroid: an arm64 processor with LSE atomics, the kernel, 6 GB of memory, 50 GB of storage, and the Adreno, Mali and PowerVR GPUs tested so far." data-zh-content="用 iDroid 在安卓手机上运行 iOS 需要什么：支持 LSE 原子指令的 arm64 处理器、内核版本、6 GB 内存、50 GB 存储，以及目前测试过的 Adreno、Mali 和 PowerVR GPU。">
+<meta name="description" content="What an Android phone needs to run iOS with iDroid: processor, kernel, 6 GB of memory, 50 GB of storage, and the Adreno, Mali and PowerVR GPUs tested so far." data-zh-content="用 iDroid 在安卓手机上运行 iOS 需要什么：支持 LSE 原子指令的 arm64 处理器、内核版本、6 GB 内存、50 GB 存储，以及目前测试过的 Adreno、Mali 和 PowerVR GPU。">
 </head>
 <body>
 <!--#nav-->
@@ -19,15 +19,17 @@
       <tr><th><span class="en">Kernel</span><span class="zh">内核</span></th><td><span class="en">Linux 5.13 or later; a 5.10 kernel with PAC key control backported, as Android's 5.10 GKI kernels have; Linux 4.19 or later where the processor has no PAuth. Only a system update from the phone's maker can bring a newer kernel.</span><span class="zh">Linux 5.13 或更新；或已回移 PAC 密钥控制的 5.10 内核（Android 的 5.10 GKI 内核就是）；处理器没有 PAuth 时，Linux 4.19 或更新即可。更新内核只能靠手机厂商的系统更新。</span></td></tr>
       <tr><th>Android</th><td><span class="en">11 or later, for the GPU to draw. Android 10 starts iDroid but can only draw on the processor. On Android 12 lifting the limit on child processes needs ADB, from a computer; Android 13 and later have it in Developer options.</span><span class="zh">11 或更新，GPU 才能绘制。Android 10 可以启动 iDroid，但只能用处理器绘制。Android 12 解除子进程限制需要在电脑上用 ADB；Android 13 及以上在开发者选项里就能设置。</span></td></tr>
       <tr><th><span class="en">Memory</span><span class="zh">内存</span></th><td><span class="en">6 GB for iOS, 8 GB recommended. Support for 4 GB is experimental. Turn on memory expansion where the phone has it: Android may stop iOS when memory runs low.</span><span class="zh">iOS 需要 6 GB，推荐 8 GB。4 GB 仅为实验性支持。手机有内存扩展的话请打开：内存不足时 Android 可能会结束 iOS。</span></td></tr>
-      <tr><th><span class="en">Storage</span><span class="zh">存储</span></th><td><span class="en">50 GB free for the iPhone, or about 39 GB when the IPSW file is already on the phone.</span><span class="zh">iPhone 需要 50 GB 可用空间；如果手机上已有 IPSW 文件，约 39 GB 即可。</span></td></tr>
+      <tr><th><span class="en">Storage</span><span class="zh">存储</span></th><td><span class="en">50 GB free for the iPhone, or about 39 GB when the IPSW file is already on the phone. <a href="#systems">Other systems</a> need 24 to 65 GB.</span><span class="zh">iPhone 需要 50 GB 可用空间；如果手机上已有 IPSW 文件，约 39 GB 即可。<a href="#systems">其他系统</a>需要 24 到 65 GB。</span></td></tr>
     </table></div>
 
     <h2>GPU</h2>
     <p><span class="en">iOS draws with Metal, which iDroid carries to Vulkan on the phone's GPU. A phone whose GPU cannot draw iOS is not supported: the guide stops at its GPU step. CPU rendering can still be chosen there; it is slow, some screens do not draw correctly, and problems under it are not looked into.</span><span class="zh">iOS 用 Metal 绘图，iDroid 把它转到手机 GPU 的 Vulkan 上。GPU 无法绘制 iOS 的手机不受支持：设置向导会停在 GPU 这一步。在那里仍可选择 CPU 渲染，但它很慢，有些界面画不对，CPU 渲染下的问题也不会处理。</span></p>
     <div class="tablewrap"><table>
       <tr><th>GPU</th><th><span class="en">State</span><span class="zh">状态</span></th><th><span class="en">Tested on</span><span class="zh">已测试</span></th></tr>
-      <tr><td>Qualcomm Adreno</td><td><span class="en">Mostly supported</span><span class="zh">大多支持</span></td><td><span class="en">Adreno 840 (the project's test phone), 750, 825, 829 and 830. The Adreno 740 (Snapdragon 8 Gen 2), whose Qualcomm driver falls short, draws through Mesa's Turnip driver, which the app carries. Some fail the GPU check, such as the Snapdragon 7 Gen 4's.</span><span class="zh">Adreno 840（项目的测试机）、750、825、829、830。Adreno 740（骁龙 8 Gen 2）的高通驱动达不到要求，改用 App 自带的 Mesa Turnip 驱动绘制。也有通不过 GPU 检查的，如骁龙 7 Gen 4 的 GPU。</span></td></tr>
-      <tr><td>Arm Mali</td><td><span class="en">Supported where tested</span><span class="zh">已测试的型号支持</span></td><td>Mali-G715 (Pixel 9a, Pixel 9 Pro XL), Mali-G2 Ultra NX (<span class="en">Dimensity</span><span class="zh">天玑</span> 9600 Pro), Mali-G925-Immortalis (Xiaomi 15S Pro), Mali-G615 (motorola edge 60 pro)</td></tr>
+      <tr><td>Qualcomm Adreno</td><td><span class="en">Mostly supported</span><span class="zh">大多支持</span></td><td><span class="en">Adreno 840 (the project's test phone), 750, 825, 829 and 830. The Adreno 619 and 640 draw through Mesa's Turnip driver, which the app carries, and so does the Adreno 740 (Snapdragon 8 Gen 2), whose Qualcomm driver falls short. Some fail the GPU check, such as the Snapdragon 7 Gen 4's.</span><span class="zh">Adreno 840（项目的测试机）、750、825、829、830。Adreno 619、640 用 App 自带的 Mesa Turnip 驱动绘制；Adreno 740（骁龙 8 Gen 2）的高通驱动达不到要求，也用 Turnip。也有通不过 GPU 检查的，如骁龙 7 Gen 4 的 GPU。</span></td></tr>
+      <tr><td>Arm Mali</td><td><span class="en">Supported where tested</span><span class="zh">已测试的型号支持</span></td><td>Mali-G715 (Pixel 9a, Pixel 9 Pro XL), Mali-G2 Ultra NX (<span class="en">Dimensity</span><span class="zh">天玑</span> 9600 Pro), Mali-G925-Immortalis (Xiaomi 15S Pro), Mali-G615 (motorola edge 60 pro), Mali-G57 MC2 (Helio G100), Mali-G78 (<span class="en">Exynos 2100; the Pixel 6 and Galaxy S21 FE through Mesa's PanVK driver, which the app carries</span><span class="zh">Exynos 2100；Pixel 6 和 Galaxy S21 FE 用 App 自带的 Mesa PanVK 驱动</span>), Mali-G610 (<span class="en">Dimensity 8100, through PanVK</span><span class="zh">天玑 8100，用 PanVK</span>)</td></tr>
+      <tr><td>Samsung Xclipse</td><td><span class="en">Supported where tested</span><span class="zh">已测试的型号支持</span></td><td>Xclipse 540 (Exynos 1580, Galaxy Tab S10 FE+)</td></tr>
+      <tr><td>Huawei Maleoon</td><td><span class="en">Supported where tested</span><span class="zh">已测试的型号支持</span></td><td>Maleoon 920 (<span class="en">Kirin</span><span class="zh">麒麟</span> T92)</td></tr>
       <tr><td>Imagination PowerVR</td><td><span class="en">Supported</span><span class="zh">支持</span></td><td><span class="en">C-Series (Pixel 11 Pro XL) and D-Series (Pixel 10 Pro). A screen opened for the first time can pause while the driver compiles; the next time it does not.</span><span class="zh">C 系列（Pixel 11 Pro XL）和 D 系列（Pixel 10 Pro）。第一次打开某个界面时可能会因驱动编译而停顿，之后就不会。</span></td></tr>
     </table></div>
     <p><span class="en">Your GPU not there? Give its tracking issue a 👍 or ask in <a href="https://github.com/tiann/iDroid/discussions">Discussions</a>, rather than opening an issue. The <a href="https://github.com/tiann/iDroid/blob/main/KNOWN-ISSUES.md#gpu">known issues</a> say more about each GPU.</span><span class="zh">没有你的 GPU？请在它的跟踪 issue 下点 👍，或者到<a href="https://github.com/tiann/iDroid/discussions">讨论区</a>提问，不要新开 issue。各 GPU 的更多情况见<a href="https://github.com/tiann/iDroid/blob/main/KNOWN-ISSUES.md#gpu">已知问题</a>。</span></p>
@@ -35,22 +37,16 @@
     <h2><span class="en">Phones it has run on</span><span class="zh">已运行过的手机</span></h2>
     <p><span class="en">Named in the release notes and the known issues:</span><span class="zh">发布说明和已知问题中提到过的：</span></p>
     <ul>
-      <li>Google Pixel 6, Pixel 9a, Pixel 9 Pro XL, Pixel 10 Pro, Pixel 11 Pro XL</li>
-      <li><span class="en">Xiaomi</span><span class="zh">小米</span> 14 Pro, 15S Pro</li>
-      <li>Samsung Galaxy S24 Ultra</li>
+      <li>Google Pixel 6, Pixel 9, Pixel 9a, Pixel 9 Pro XL, Pixel 10 Pro, Pixel 11 Pro XL</li>
+      <li><span class="en">Xiaomi</span><span class="zh">小米</span> 14 Pro, 15S Pro, 17; Redmi 15 5G</li>
+      <li>OnePlus 12</li>
+      <li>Samsung Galaxy S21, S21 FE, S24 Ultra, S25, Tab S10 FE+</li>
       <li>motorola edge 60 pro</li>
       <li><span class="en">Phones with the Snapdragon 8 Gen 2 (Adreno 740), the Dimensity 9500 and the Dimensity 9600 Pro</span><span class="zh">搭载骁龙 8 Gen 2（Adreno 740）、天玑 9500 和天玑 9600 Pro 的手机</span></li>
     </ul>
 
-    <h2><span class="en">Systems you can run</span><span class="zh">可以运行的系统</span></h2>
-    <p><span class="en">The guide asks which to run; the others can be added later in Settings. Each is downloaded from Apple's servers.</span><span class="zh">设置向导会让你选择运行哪一个，其他的以后可以在设置中添加。每个系统都从 Apple 的服务器下载。</span></p>
-    <div class="tablewrap"><table>
-      <tr><th><span class="en">Device</span><span class="zh">设备</span></th><th><span class="en">System</span><span class="zh">系统</span></th><th><span class="en">Download</span><span class="zh">下载</span></th><th><span class="en">Storage</span><span class="zh">存储</span></th><th><span class="en">State</span><span class="zh">状态</span></th></tr>
-      <tr><td>iPhone 14</td><td>iOS 27.2.1</td><td><span class="en">about 11 GB</span><span class="zh">约 11 GB</span></td><td>50 GB</td><td><span class="en">The default</span><span class="zh">默认</span></td></tr>
-      <tr><td><span class="en">iPad mini (6th generation)</span><span class="zh">iPad mini（第六代）</span></td><td>iPadOS 27.2.1</td><td><span class="en">about 10.5 GB</span><span class="zh">约 10.5 GB</span></td><td>50 GB</td><td><span class="en">Supported</span><span class="zh">支持</span></td></tr>
-      <tr><td>MacBook Air (M1)</td><td>macOS 27.2.1</td><td><span class="en">about 14 GB</span><span class="zh">约 14 GB</span></td><td>65 GB</td><td><span class="en">Experiment</span><span class="zh">实验性</span></td></tr>
-      <tr><td>Apple Watch Series 9</td><td>watchOS 27.2</td><td><span class="en">about 5 GB</span><span class="zh">约 5 GB</span></td><td>24 GB</td><td><span class="en">Experiment</span><span class="zh">实验性</span></td></tr>
-    </table></div>
+    <h2 id="systems"><span class="en">Systems you can run</span><span class="zh">可以运行的系统</span></h2>
+    <p><span class="en">iOS is the default. iPadOS, macOS, watchOS, tvOS and HomeView Software need the same kind of phone, and 24 to 65 GB of free storage to install. <a href="/systems/">What each of them does, its download and its storage</a>.</span><span class="zh">默认是 iOS。iPadOS、macOS、watchOS、tvOS 和 HomeView Software 对手机的要求相同，安装时需要 24 到 65 GB 可用空间。<a href="/systems/">各系统能做什么、下载和存储空间</a>。</span></p>
 
     <h2><span class="en">Questions</span><span class="zh">常见问题</span></h2>
     <div class="faq">

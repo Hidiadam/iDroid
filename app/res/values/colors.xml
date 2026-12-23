@@ -2,16 +2,15 @@
 <resources>
     <color name="ic_launcher_background">#000000</color>
 
-    <!-- The app's one palette: SettingsActivity, SetupActivity and every dialog. A screen
-         names a role, never a raw colour, so the whole app can change together. -->
+    <!-- v0.1 minimalist OLED palette: black canvas, subtle dark surface, single Android green accent. -->
     <color name="bg">#FF000000</color>
     <color name="card">#FF1C1C1E</color>
-    <color name="line">#FF38383A</color>
+    <color name="line">#FF2C2C2E</color>
     <color name="text_primary">#FFF5F5F7</color>
     <color name="text_secondary">#FF8E8E93</color>
     <color name="accent">#FF3DDC84</color>
     <color name="ok">#FF3DDC84</color>
-    <color name="info">#FF0A84FF</color>
+    <color name="info">#FF3DDC84</color>
     <color name="warn">#FFFFB340</color>
     <color name="error">#FFFF453A</color>
 
@@ -22,11 +21,11 @@
 
     <!-- Dialog text and filled input fields. -->
     <color name="dialog_message">#FFD1D1D6</color>
-    <color name="dialog_input_fill">#FF2C2C2E</color>
+    <color name="dialog_input_fill">#FF1C1C1E</color>
 
     <!-- Inline settings segmented control. -->
-    <color name="segment_track">#FF2C2C2E</color>
-    <color name="segment_selected">#FF48484A</color>
+    <color name="segment_track">#FF1C1C1E</color>
+    <color name="segment_selected">#FF2E2E30</color>
 
     <!-- Guest quick-action tiles and their floating handle. -->
     <color name="quick_ripple">#33FFFFFF</color>

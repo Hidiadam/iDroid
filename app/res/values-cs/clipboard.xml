@@ -1,0 +1,13 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="clip_send">Odeslat text do iOS</string>
+    <string name="clip_get">Kopírovat text z iOS</string>
+    <string name="clip_send_mac">Kopírovat text z Androidu do schránky Macu</string>
+    <string name="clip_get_mac">Kopírovat text z Macu do schránky Androidu</string>
+    <string name="clip_ok">Text zkopírován</string>
+    <string name="clip_failed">Žádný text nebo schránka není dostupná</string>
+    <string name="clip_long">Text přesahuje 4087 bajtů v UTF-8</string>
+    <string name="clip_long_mac">Text přesahuje 65 534 bajtů v UTF-8</string>
+    <string name="clip_title">Schránka</string>
+    <string name="clip_detail">Přenášet prostý text přes iDroid Assistant</string>
+</resources>

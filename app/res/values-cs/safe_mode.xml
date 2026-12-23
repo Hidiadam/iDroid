@@ -1,0 +1,7 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="safe_start">Spustit v nouzovém režimu</string>
+    <string name="safe_detail">Nejprve si uložte svou práci. Toto spuštění použije vykreslování přes CPU, přeskočí nastavení fotoaparátu a ignoruje vlastní argumenty jádra a spouštěcí příkazy. Příští restart použije vaše normální nastavení.</string>
+    <string name="safe_failed">Nouzový režim se nepodařilo spustit.</string>
+    <string name="safe_setup">Před spuštěním v nouzovém režimu dokončete nastavení iDroidu.</string>
+</resources>

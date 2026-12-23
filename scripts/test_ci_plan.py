@@ -63,6 +63,14 @@ class TestPlan(unittest.TestCase):
                 for gate in expected:
                     self.assertEqual(actual[gate], 'true')
 
+    def test_the_installers_encoder_selects_what_a_kernel_source_does(self):
+        # kernel/codesign_der.h includes it: a change to it is a change to ikernel.
+        actual = self.gates('guest/installer/adhoc_sign.h')
+        for gate in ('guest', 'bench', 'host'):
+            self.assertEqual(actual[gate], 'true')
+        other = self.gates('guest/installer/pkg_spawn.h')
+        self.assertEqual(other['bench'], 'false')
+
     def test_a_docker_script_selects_the_bash_32_check(self):
         actual = self.gates("docker/entrypoint.sh")
         self.assertEqual(actual["bash32"], "true")

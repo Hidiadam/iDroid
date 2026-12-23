@@ -19,7 +19,7 @@ import (
 
 // Bump whenever the pruning rules change so existing roots automatically re-prune from
 // launchd.plist.orig on the next `fwprep data`.
-const launchdPruneVersion = "p1-2-v37\n"
+const launchdPruneVersion = "p1-2-v38\n"
 
 // Daemons backed by the App cryptex (141-08824-252.dmg). When a root lacks
 // private/preboot/Cryptexes/App (e.g. an older root booting offline before backfill, or a
@@ -45,7 +45,7 @@ const (
 // biometrickitd.pearl, mobileactivationd, manageddeviced, sleepd) are intentionally NOT here.
 var launchdDisabledLabels = []string{
 	// Absent SEP DRM, IOWatchdog, NVMe panic dump, CoreDevice TCP pairing. fairplayd is
-	// named for its SEP generation: H2 on the iPhone, A2 on the iPad. While launchd keeps
+	// named for its SEP generation: H2 on iPhone, A2 on iPad, T2 on Apple TV. While launchd keeps
 	// its MachServices, a synchronous request to com.apple.fairplayd.versioned waits for an
 	// answer that never comes; locationd makes one on a queue its listener waits on, and
 	// every client asking locationd (Settings' Date & Time, Shortcuts) hangs with it.
@@ -54,6 +54,7 @@ var launchdDisabledLabels = []string{
 	// com.apple.lskdd.xpc registered, stalling mediaplaybackd on HLS setup until CoreMedia's
 	// 100s XPC watchdog kills it.
 	"com.apple.fairplayd.H2",
+	"com.apple.fairplayd.T2",
 	"com.apple.fairplayd.A2",
 	"com.apple.lskdd",
 	"com.apple.watchdogd",
@@ -167,7 +168,6 @@ var launchdDisabledLabels = []string{
 	"com.apple.ThreadCommissionerService",
 
 	// Siri / Speech / AI / MicroLocation / AppIntents.
-	"com.apple.sirittsd",
 	"com.apple.ospredictiond",
 	"com.apple.milod",
 
@@ -311,6 +311,8 @@ var accountServiceLabels = []string{
 //	are AlarmKit's, which alerts through a Live Activity: without it a timer that ends
 //	shows nothing, and an app's activity never shows on the Lock Screen.
 //	com.apple.corespeechd: keep the speech service available to dictation clients (#2861).
+//	com.apple.sirittsd: keep SiriTTSService available to Speak Selection, Maps guidance,
+//	and Siri speech synthesis clients (#3461).
 //	com.apple.photoanalysisd: the Photos widget asks it for featured photos and memories.
 //	Without this on-demand service the widget stays on its gray placeholder.
 //	com.apple.siriactionsd, com.apple.linkd: App Intents. A Control widget's extension makes
@@ -397,6 +399,7 @@ var launchdReenabledLabels = append([]string{
 	"com.apple.donotdisturbd",
 	"com.apple.liveactivitiesd",
 	"com.apple.corespeechd",
+	"com.apple.sirittsd",
 	"com.apple.photoanalysisd",
 	"com.apple.siriactionsd",
 	"com.apple.linkd",
@@ -575,6 +578,9 @@ func hasAppCryptex(root string) bool {
 }
 
 func launchdPruneStamp(root string) string {
+	if isTV(root) {
+		return strings.TrimSpace(launchdPruneVersion) + "-tv1\n"
+	}
 	if !isWatch(root) && !hasAppCryptex(root) {
 		return strings.TrimSuffix(launchdPruneVersion, "\n") + "-noapp\n"
 	}
@@ -672,13 +678,14 @@ func pruneLaunchdCache(root string) error {
 		return origErr
 	}
 
-	pruneLaunchdDocWith(doc, watch, appCryptex)
+	tv := isTV(root)
+	pruneLaunchdDocWith(doc, watch, appCryptex, tv)
 	if jobs, ok := doc["LaunchDaemons"].(map[string]any); origErr == nil && !watch && (!ok || !hasNativeJobs(jobs)) {
 		return fmt.Errorf("launchd.plist.orig has no usable LaunchDaemons after pruning; restore the matching firmware's original and retry")
 	}
 	// iDroid's own jobs go into the same write: a cache made again from .orig never stands
 	// without them, whatever happens after this. (They are built for the phone's system.)
-	if lds, ok := doc["LaunchDaemons"].(map[string]any); ok && !watch {
+	if lds, ok := doc["LaunchDaemons"].(map[string]any); ok && !watch && !tv {
 		ownJobs(root, lds)
 	}
 
@@ -689,7 +696,7 @@ func pruneLaunchdCache(root string) error {
 	if err := writeLaunchdCache(cachePath, out); err != nil {
 		return err
 	}
-	if !watch {
+	if !watch && !tv {
 		if st, err := os.Stat(cachePath); err == nil {
 			_ = writeFileAtomic(filepath.Join(xpcDir, ".launchd.own"), []byte(ownJobsStamp(root, st)))
 		}
@@ -747,6 +754,9 @@ func productName(root string) string {
 // isWatch says whether the root's firmware is watchOS (SystemVersion.plist's ProductName).
 func isWatch(root string) bool { return productName(root) == "Watch OS" }
 
+// isTV identifies tvOS from its SystemVersion.plist.
+func isTV(root string) bool { return productName(root) == "Apple TVOS" }
+
 // isMac says whether the root's firmware is macOS (SystemVersion.plist's ProductName).
 func isMac(root string) bool { return productName(root) == "macOS" }
 
@@ -765,11 +775,11 @@ func disabledLabels(watch bool) []string {
 	return append(out, accountServiceLabels...)
 }
 
-func pruneLaunchdDoc(doc map[string]any) { pruneLaunchdDocWith(doc, false, true) }
+func pruneLaunchdDoc(doc map[string]any) { pruneLaunchdDocWith(doc, false, true, false) }
 
-func pruneLaunchdDocFor(doc map[string]any, watch bool) { pruneLaunchdDocWith(doc, watch, true) }
+func pruneLaunchdDocFor(doc map[string]any, watch bool) { pruneLaunchdDocWith(doc, watch, true, false) }
 
-func pruneLaunchdDocWith(doc map[string]any, watch, appCryptex bool) {
+func pruneLaunchdDocWith(doc map[string]any, watch, appCryptex, tv bool) {
 	if lds, ok := doc["LaunchDaemons"].(map[string]any); ok {
 		disabled := map[string]bool{}
 		for _, l := range disabledLabels(watch) {
@@ -781,7 +791,7 @@ func pruneLaunchdDocWith(doc map[string]any, watch, appCryptex bool) {
 				continue
 			}
 			label, _ := job["Label"].(string)
-			if launchdCoreKeepLabels[label] || launchdEagerLabels[label] || (watch && watchKeepLabels[label]) {
+			if launchdCoreKeepLabels[label] || launchdEagerLabels[label] || (watch && watchKeepLabels[label]) || (tv && (label == "com.apple.PineBoard" || label == "com.apple.BreadBoard")) {
 				continue
 			}
 			if disabled[label] || (!watch && !appCryptex && strings.HasPrefix(jobProgram(job), appCryptexPrefix)) {
@@ -860,7 +870,7 @@ func ownJobsStamp(root string, st os.FileInfo) string {
 // missing or differ (`fwprep data`, and `fwprep job`, which the app runs before each boot).
 // pruneLaunchdCache puts them in too when it makes the cache again from the firmware's.
 func ensureOwnJobs(root string) error {
-	if isWatch(root) {
+	if isWatch(root) || isTV(root) {
 		return nil // iDroid's daemons are built for the phone's system
 	}
 	xpcDir := filepath.Join(root, "System/Library/xpc")
@@ -951,9 +961,30 @@ func ownJobs(root string, lds map[string]any) bool {
 	return changed
 }
 
+// Match kernel/identity.cpp: a phone root normally has no identity file.
+// iPadOS also reports iPhone OS, so ProductName alone is insufficient.
+func carPlayPhone(root string) bool {
+	switch productName(root) {
+	case "", "iPhone OS", "iOS":
+	default:
+		return false
+	}
+	b, err := os.ReadFile(filepath.Join(root, "System/Library/Caches/idroid", identityFile))
+	if err != nil {
+		return os.IsNotExist(err)
+	}
+	for line := range strings.SplitSeq(string(b), "\n") {
+		if model, ok := strings.CutPrefix(line, "machine="); ok {
+			return strings.HasPrefix(model, "iPhone")
+		}
+	}
+	return false
+}
+
 func jobCmd(args []string) (result error) {
 	fl := flag.NewFlagSet("job", flag.ExitOnError)
 	root := fl.String("root", "", "the root")
+	carPlay := fl.Bool("carplay", false, "restore the iPhone's CarPlay services on demand")
 	packages := fl.Bool("packages", false, "register the launch daemons of the rootless bootstrap's packages")
 	islandFill := fl.String("island-fill", "", "yes or no: draw the idle Dynamic Island pill in SpringBoard; empty: leave it")
 	fl.Parse(args)
@@ -962,6 +993,17 @@ func jobCmd(args []string) (result error) {
 	}
 	if *islandFill != "" && *islandFill != "yes" && *islandFill != "no" {
 		usage()
+	}
+	// The TV has no phone helpers, IPA migration or phone-specific cache updates.
+	if isTV(*root) {
+		clearSetAside(*root)
+		if err := disableDaemons(filepath.Join(*root, "private/var/db/com.apple.xpc.launchd"), false); err != nil {
+			return err
+		}
+		if err := pruneLaunchdCache(*root); err != nil {
+			return err
+		}
+		return refreshSoftPacga(*root, pacgaProbe)
 	}
 	// macOS has its own offline launchd pruning (pruneMacLaunchd) and no iOS guest daemons,
 	// so `fwprep job` refreshes macOS launchd pruning, shared-cache patches, our Mac
@@ -1041,9 +1083,16 @@ func jobCmd(args []string) (result error) {
 			packagesErr = errors.Join(packagesErr, fmt.Errorf("the packages' IOKit services are still listed: %w", err))
 		}
 	}
+	// Use a single set for both the launchd cache and disabled.plist. This
+	// boot option is independent of packages and never edits the saved .orig.
+	display := *carPlay && carPlayPhone(*root)
+	if display {
+		restored["com.apple.carkitd"] = true
+		restored["com.apple.caraccessoryd"] = true
+	}
 	if len(restored) == 0 {
 		if err := syncRestoredJobs(*root, nil); err != nil {
-			packagesErr = errors.Join(packagesErr, fmt.Errorf("jobs a package brought back are still registered: %w", err))
+			packagesErr = errors.Join(packagesErr, fmt.Errorf("optional firmware jobs are still registered: %w", err))
 		}
 	}
 	stageErr := stageSystemApps(*root)
@@ -1083,9 +1132,12 @@ func jobCmd(args []string) (result error) {
 		return err
 	}
 	// Once the cache is whole and made of the firmware's again, where it had to be: the jobs
-	// packages' services bring back.
+	// requested by CarPlay or packages' IOKit services.
 	if len(restored) > 0 {
 		if err := syncRestoredJobs(*root, restored); err != nil {
+			if display {
+				return fmt.Errorf("restore optional firmware jobs: %w", err)
+			}
 			fmt.Fprintf(os.Stderr, "fwprep: cannot bring back the jobs of the packages' IOKit services: %v\n", err)
 		}
 	}

@@ -1,0 +1,32 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="files_root_files">Sa Aking iPhone</string>
+    <string name="files_mac_downloads">Mga Download sa Mac</string>
+    <string name="files_mac_downloads_summary">Ang folder na Downloads sa Finder</string>
+    <string name="mac_downloads_detail">Buksan ang Downloads sa Android Files upang maglipat ng mga file sa pagitan ng Android at Finder</string>
+    <string name="mac_downloads_help">Pagkatapos i-set up ang macOS, buksan ang listahan ng lokasyon sa Android Files at piliin ang Mga Download sa Mac.</string>
+    <string name="mac_dmg">I-extract ang mga app mula sa DMG</string>
+    <string name="mac_dmg_detail">Pumili ng disk image sa Mga Download sa Mac. Mapupunta ang mga app sa bagong folder sa tabi ng image.</string>
+    <string name="mac_dmg_pick">Pumili ng image na ie-extract. Mananatili ang mga app sa Downloads hanggang sa ilipat o buksan mo ang mga ito sa Finder.</string>
+    <string name="mac_dmg_none">Mag-save ng .dmg file sa Downloads sa Mac, o magkopya nito sa Mga Download sa Mac sa Android Files.</string>
+    <string name="mac_dmg_busy">May disk image na kasalukuyang ine-extract. Subukan muli kapag tapos na.</string>
+    <string name="mac_dmg_working">Ine-extract ang mga app mula sa %1$s…</string>
+    <string name="mac_dmg_done">Buksan ang Downloads › %1$s sa Finder at i-double-click ang isang app upang buksan ito.</string>
+    <string name="mac_dmg_exists">Mayroon nang “%1$s” sa Downloads. Palitan ang pangalan ng disk image o ilipat ang umiiral na item at subukan muli.</string>
+    <string name="mac_dmg_no_apps">Walang .app folder sa top level ng disk image na ito. Hindi sinusuportahan ang mga package installer.</string>
+    <string name="mac_dmg_unsupported">Hindi sinusuportahan ang image na ito o isa sa mga file nito. Pumili ng hindi naka-encrypt na HFS+ o APFS disk image na may mga app bundle sa top level.</string>
+    <string name="mac_dmg_space">Hindi sapat ang storage upang ma-extract ang mga app. Magbakante ng espasyo sa Android at subukan muli.</string>
+    <string name="mac_dmg_failed">Hindi ma-extract ang mga app. Tiyaking tapos na ang pag-download at maayos ang disk image.</string>
+    <string name="files_root_files_summary">Storage ng Files app ng iOS</string>
+    <string name="files_root_mobile">Folder ng user ng iOS</string>
+    <string name="files_root_mobile_summary">Lahat ng data ng user ng iOS: baguhin nang may pag-iingat</string>
+    <string name="send_target">Ipadala sa iOS</string>
+    <string name="send_no_files_app">Buksan muna nang isang beses ang Files app sa iOS, pagkatapos ay ipadala muli.</string>
+    <string name="send_folder">Mula sa Android</string>
+    <plurals name="send_files_done">
+        <item quantity="one">%1$d sa %2$d file sa Sa Aking iPhone › Mula sa Android</item>
+        <item quantity="other">%1$d sa %2$d file sa Sa Aking iPhone › Mula sa Android</item>
+    </plurals>
+    <string name="send_to_android_channel">Mga file mula sa iOS</string>
+    <string name="send_to_android_received">Natanggap mula sa iOS (Download/iOS)</string>
+</resources>

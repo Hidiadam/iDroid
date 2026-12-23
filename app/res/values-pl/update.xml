@@ -1,0 +1,4 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="update_rate_limited">GitHub odpowiedział na maksymalną liczbę zapytań z tej sieci na godzinę (współdzieloną przez wielu użytkowników za jednym adresem, np. przez VPN). Spróbuj ponownie później.</string>
+</resources>

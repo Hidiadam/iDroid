@@ -1,0 +1,30 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="net_lan">Sieć lokalna</string>
+    <string name="net_lan_on">Dozwolona · Zarządzaj dostępem w ustawieniach Androida</string>
+    <string name="net_lan_off">Zezwalaj aplikacjom gościa na łączenie się z urządzeniami w sieci lokalnej</string>
+    <string name="net_check">Diagnostyka sieci</string>
+    <string name="net_check_detail">Sprawdź łączność Androida, DNS gościa i HTTPS</string>
+    <string name="net_host">Android · %s</string>
+    <string name="net_validated">Internet zweryfikowany</string>
+    <string name="net_unverified">Internet niezweryfikowany</string>
+    <string name="net_unknown">Stan nieznany</string>
+    <string name="net_offline">Brak aktywnej sieci</string>
+    <string name="net_consent">Sieć gościa nie była jeszcze testowana. Uruchomić test wewnątrz %1$s? Sprawdzi on interfejs, rozwiąże nazwę example.com i wyśle żądanie HTTPS HEAD do https://example.com/ bez plików cookie, poświadczeń ani plików. Strona może zobaczyć Twój publiczny adres IP.</string>
+    <string name="net_run">Uruchom test</string>
+    <string name="net_not_running">Nie przetestowano gościa. Uruchom wybrany system i spróbuj ponownie.</string>
+    <string name="net_unavailable">Brak wyniku z gościa. Sprawdź, czy w gościu działa aktualna wersja pomocnika iDroid.</string>
+    <string name="net_in_progress">Sprawdzanie %s…</string>
+    <string name="net_busy">Poprzedni test nadal działa w %s. Spróbuj ponownie później.</string>
+    <string name="net_previous">Poprzedni test\n\n%s</string>
+    <string name="net_report">%1$s · example.com\nInterfejs (en0 IPv4) · %2$s\nDNS · %3$s\nHTTPS · %4$s</string>
+    <string name="net_ok">OK</string>
+    <string name="net_failed">Niepowodzenie</string>
+    <string name="net_timeout">Upłynął limit czasu</string>
+    <string name="net_skipped">Nie przetestowano</string>
+    <string name="net_http">Połączono, serwer zwrócił status inny niż 2xx</string>
+    <string name="net_tls">Błąd TLS lub certyfikatu</string>
+    <string name="net_context">VPN · %1$s\nPrywatny DNS · %2$s</string>
+    <string name="net_enabled">Wł.</string>
+    <string name="net_disabled">Wył.</string>
+</resources>

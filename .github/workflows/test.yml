@@ -101,7 +101,7 @@ jobs:
           while IFS= read -r f; do
             case "$f" in
               .github/workflows/test.yml) all "workflow changed" ;;
-              kernel/*|CMakeLists.txt|scripts/build.sh)
+              kernel/*|guest/installer/adhoc_sign.h|CMakeLists.txt|scripts/build.sh)
                 guest=true; bench=true; host=true ;;
               scripts/bench-compare.py)
                 guest=true; bench=true; host_py=true ;;
@@ -130,6 +130,8 @@ jobs:
             esac
             # Host Python fixtures also exercise sources that need another job above.
             case "$f" in
+              app/src/dev/idroid/panel/BluetoothInquiry.java|app/src/dev/idroid/panel/BluetoothDiscovery.java|\
+              app/src/dev/idroid/panel/CarPlay.java|app/src/dev/idroid/panel/CarPlayRoute.java|\
               app/src/dev/idroid/panel/Gpu.java|app/src/dev/idroid/panel/NetworkLink.java|app/src/dev/idroid/panel/PanelView.java|\
               app/src/dev/idroid/panel/WifiLink.java|fw/isa_census.py|gpu/host/*|guest/dns/idroid-dns.c|kernel/*|\
               tests/host/queuewaiterstest.cpp|tests/host/surfacewritestest.cpp)
@@ -185,6 +187,7 @@ jobs:
           mkdir -p build/host/java-classes
           javac --release 8 -encoding UTF-8 -Xlint:all -Xlint:-options -d build/host/java-classes \
             app/src/dev/idroid/panel/PhoneDisplay.java tests/android/PhoneDisplayTest.java \
+            app/src/dev/idroid/panel/AudioCatchUp.java tests/android/AudioCatchUpTest.java \
             app/src/dev/idroid/panel/RealPath.java \
             app/src/dev/idroid/panel/SileoBootstrap.java app/src/dev/idroid/panel/SileoDownload.java \
             tests/host/SileoBootstrapTest.java \
@@ -199,7 +202,9 @@ jobs:
             app/src/dev/idroid/panel/BluetoothDiscovery.java tests/android/BluetoothDiscoveryTest.java \
             app/src/dev/idroid/panel/BluetoothAttributes.java tests/android/BluetoothAttributesTest.java \
             app/src/dev/idroid/panel/BluetoothSbc.java app/src/dev/idroid/panel/BluetoothSink.java \
+            app/src/dev/idroid/panel/BluetoothRfcomm.java app/src/dev/idroid/panel/BluetoothRfcommClient.java \
             tests/android/BluetoothSinkTest.java \
+            app/src/dev/idroid/panel/CarPlayRoute.java app/src/dev/idroid/panel/BluetoothHandoff.java tests/android/BluetoothHandoffTest.java \
             app/src/dev/idroid/panel/TorchLinkState.java tests/host/TorchLinkTest.java \
             app/src/dev/idroid/panel/FirmwareChunkLog.java tests/host/FirmwareChunkLogTest.java \
             app/src/dev/idroid/panel/FirmwareConnections.java tests/host/FirmwareConnectionsTest.java \
@@ -212,6 +217,7 @@ jobs:
             app/src/dev/idroid/panel/PanelOutbox.java tests/host/PanelOutboxTest.java \
             app/src/dev/idroid/panel/PanelOutput.java tests/host/PanelOutputTest.java \
             app/src/dev/idroid/panel/VolumeKeys.java tests/android/VolumeKeysTest.java \
+            app/src/dev/idroid/panel/RimTouch.java tests/android/RimTouchTest.java \
             app/src/dev/idroid/panel/OrientationLockSyncState.java tests/host/OrientationLockSyncTest.java \
             app/src/dev/idroid/panel/IosFileTree.java tests/host/IosFileTreeTest.java \
             app/src/dev/idroid/panel/SendToAndroidState.java tests/host/SendToAndroidStateTest.java \
@@ -225,21 +231,22 @@ jobs:
             app/src/dev/idroid/panel/CameraYuv.java tests/android/CameraYuvTest.java \
             app/src/dev/idroid/panel/ExitSummary.java tests/android/ExitSummaryTest.java \
             app/src/dev/idroid/panel/HapticDetector.java tests/android/HapticDetectorTest.java \
+            app/src/dev/idroid/panel/RichTapWorker.java tests/android/RichTapWorkerTest.java \
             app/src/dev/idroid/panel/NetworkReport.java tests/android/NetworkReportTest.java \
             app/src/dev/idroid/panel/UpdateSite.java app/src/dev/idroid/panel/UpdateFeed.java \
             tests/android/UpdateSiteTest.java tests/android/UpdateFeedTest.java \
             app/src/dev/idroid/panel/ThermalSnapshot.java tests/android/ThermalSnapshotTest.java \
             app/src/dev/idroid/panel/NetworkSummary.java tests/host/NetworkSummaryTest.java \
             app/src/dev/idroid/panel/PhantomGuide.java tests/android/PhantomGuideTest.java
-          for cls in SileoBootstrapTest PhoneDisplayTest PosterCacheTest IconCacheTest MacDesktopTest ScrollPacingTest MacKeyMapTest \
+          for cls in SileoBootstrapTest PhoneDisplayTest AudioCatchUpTest PosterCacheTest IconCacheTest MacDesktopTest ScrollPacingTest MacKeyMapTest \
                      ExternalTrackpadTest AvcProtocolTest BluetoothDiscoveryTest BluetoothAttributesTest \
-                     BluetoothSinkTest TorchLinkTest FirmwareChunkLogTest \
+                     BluetoothSinkTest BluetoothHandoffTest TorchLinkTest FirmwareChunkLogTest \
                      FirmwareConnectionsTest IpaSpaceTest IpaPayloadTest \
                      InstallJobsTest MotionAxesTest BundleAssetsTest FirmwareRangeTest PanelOutboxTest PanelOutputTest \
-                     VolumeKeysTest OrientationLockSyncTest IosFileTreeTest SendToAndroidStateTest FirmwareStagingTest \
+                     VolumeKeysTest RimTouchTest OrientationLockSyncTest IosFileTreeTest SendToAndroidStateTest FirmwareStagingTest \
                      AppCrashesTest \
                      CameraSelectionTest \
-                     BootStatsTest GpuCacheKeyTest LocalSocketInputTest BootWaitTest CameraYuvTest ExitSummaryTest HapticDetectorTest NetworkReportTest \
+                     BootStatsTest GpuCacheKeyTest LocalSocketInputTest BootWaitTest CameraYuvTest ExitSummaryTest HapticDetectorTest RichTapWorkerTest NetworkReportTest \
                      UpdateSiteTest UpdateFeedTest NetworkSummaryTest ThermalSnapshotTest MacKeyMapCharTest PhantomGuideTest; do
             java -cp build/host/java-classes "dev.idroid.panel.$cls"
           done
@@ -295,7 +302,7 @@ jobs:
           esac
           [ "$BASE" != "$(git rev-parse HEAD)" ] || BASE=$(git rev-parse HEAD^)
           echo "base: $(git log -1 --format='%h %s' "$BASE")"
-          TREE=$(git rev-parse "$BASE:kernel" "$BASE:CMakeLists.txt" "$BASE:scripts/build.sh" 2>/dev/null | sha256sum | cut -d' ' -f1)
+          TREE=$(git rev-parse "$BASE:kernel" "$BASE:guest/installer/adhoc_sign.h" "$BASE:CMakeLists.txt" "$BASE:scripts/build.sh" 2>/dev/null | sha256sum | cut -d' ' -f1)
           echo "sha=$BASE" >> "$GITHUB_OUTPUT"
           echo "key=ikernel-base-${NDK_VERSION}-${TREE}" >> "$GITHUB_OUTPUT"
       - uses: actions/cache/restore@v6
@@ -330,7 +337,7 @@ jobs:
         id: head-key
         if: github.event_name != 'pull_request'
         run: |
-          TREE=$(git rev-parse HEAD:kernel HEAD:CMakeLists.txt HEAD:scripts/build.sh | sha256sum | cut -d' ' -f1)
+          TREE=$(git rev-parse HEAD:kernel HEAD:guest/installer/adhoc_sign.h HEAD:CMakeLists.txt HEAD:scripts/build.sh | sha256sum | cut -d' ' -f1)
           echo "key=ikernel-base-${NDK_VERSION}-${TREE}" >> "$GITHUB_OUTPUT"
       - uses: actions/cache/restore@v6
         id: head-cache

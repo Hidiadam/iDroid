@@ -1,0 +1,8 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="mic_input">Microfoon</string>
+    <string name="mic_disabled">Uit · De microfoon wordt verborgen bij de volgende start van iOS.</string>
+    <string name="mic_enabled">Aan · Beschikbaar vanaf de volgende start van iOS terwijl iDroid focus heeft.</string>
+    <string name="mic_denied">Sta microfoontoegang voor iDroid toe in de Android-instellingen, keer hier terug en schakel de microfoon in.</string>
+    <string name="mic_revoked">Aan, machtiging ontbreekt. Tik om uit te schakelen.</string>
+</resources>

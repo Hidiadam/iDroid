@@ -1,0 +1,12 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="settings_advanced_graphics">Mga advanced na graphics</string>
+    <string name="settings_developer_diagnostics">Mga diagnostic ng developer</string>
+    <string name="settings_help_button">Tulong para sa %1$s</string>
+    <string name="settings_mac_resolution_help">Nililimitahan ang render resolution ng macOS sa built-in na screen ng device na ito habang pinapanatili ang aspect ratio nito. Hindi naaapektuhan ang mga external monitor at Desktop sa computer. Ang pagpapababa nito ay nakakabawas sa paggamit ng GPU at memory sa mga high-resolution na tablet at mid-range na GPU. Magkakabisa ang mga pagbabago sa susunod na pagsisimula ng macOS.</string>
+    <string name="settings_refresh_help">Sinusunod ng Auto ang refresh rate na pinapayagan ng Android. Ang limitasyong 60 Hz o 30 Hz ay nakakatipid ng kuryente ngunit maaaring maging hindi gaanong makinis ang paggalaw. Magkakabisa ang mga pagbabago sa susunod na pagsisimula ng guest.</string>
+    <string name="settings_turnip_help">Nalalapat lamang ang setting na ito kapag ginagamit ng iDroid ang Turnip graphics driver. Kung makakita ka ng mga itim na tuldok o sira-sirang graphics, piliin ang Ligtas (Walang UBWC) at i-restart ang guest.</string>
+    <string name="settings_logs_help">I-tap ang Ibahagi ang mga log upang gumawa ng ZIP file sa device na ito at piliin kung saan ito ibabahagi. Maaaring maglaman ang file ng mga detalye ng device, pangalan ng file at ulat ng pag-crash. Suriin kung may personal na impormasyon bago ito i-post sa publiko. Maaaring isama sa ZIP ang huling 64 KiB ng nakaraang boot log.</string>
+    <string name="rebuild_icons">Buuin muli ang mga icon ng app</string>
+    <string name="rebuild_icons_detail">Para sa mga blangko o maling icon. Sa susunod na buong GPU startup, nililinis ng system ang icon cache nito at muling iginuguhit ang mga icon sa CPU nang isang beses. Maglaan ng ilang minuto. Pananatilihin ang mga app at ang kanilang data.</string>
+</resources>

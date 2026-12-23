@@ -1,0 +1,12 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="settings_advanced_graphics">Grafică avansată</string>
+    <string name="settings_developer_diagnostics">Diagnosticare pentru dezvoltatori</string>
+    <string name="settings_help_button">Ajutor pentru %1$s</string>
+    <string name="settings_mac_resolution_help">Limitează rezoluția de randare macOS pe ecranul încorporat al acestui dispozitiv, păstrând raportul de aspect. Monitoarele externe și Desktop pe un computer nu sunt afectate. Reducerea acesteia scade sarcina GPU și de memorie pe tablete cu rezoluție mare și GPU-uri medii. Modificările au efect la următoarea pornire macOS.</string>
+    <string name="settings_refresh_help">Auto urmează rata de reîmprospătare permisă de Android. Limita de 60 Hz sau 30 Hz poate economisi baterie, dar poate face mișcarea mai puțin fluidă. Modificările au efect la următoarea pornire a sistemului oaspete.</string>
+    <string name="settings_turnip_help">Această setare se aplică doar când iDroid folosește driverul grafic Turnip. Dacă vezi puncte negre sau grafică distorsionată, alege Sigur (fără UBWC) și repornește sistemul oaspete.</string>
+    <string name="settings_logs_help">Atinge Partajează jurnalele pentru a crea un fișier ZIP pe acest dispozitiv și a alege unde să îl partajezi. Fișierul poate conține detalii despre dispozitiv, nume de fișiere și rapoarte de blocare. Verifică dacă există informații personale înainte de a-l publica. Arhiva ZIP poate include ultimii 64 KiB din jurnalul pornirii anterioare.</string>
+    <string name="rebuild_icons">Reconstruiește pictogramele aplicațiilor</string>
+    <string name="rebuild_icons_detail">Pentru pictograme goale sau incorecte. La următoarea pornire completă cu GPU, sistemul își golește memoria cache a pictogramelor și le redesenează o dată pe CPU. Așteaptă câteva minute. Aplicațiile și datele lor sunt păstrate.</string>
+</resources>

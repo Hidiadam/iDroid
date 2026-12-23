@@ -820,9 +820,12 @@ void write_corevideo_alignment() {
   const char* root = path::root();
   if (!root || !*root) return;
   char dir[path::kMax], file[path::kMax + 64], fresh[path::kMax + 80];
-  snprintf(dir, sizeof dir, "%s/private/var/preferences", root);
-  snprintf(file, sizeof file, "%s/com.apple.corevideo.plist", dir);
-  snprintf(fresh, sizeof fresh, "%s.new", file);
+  int dlen = snprintf(dir, sizeof dir, "%s/private/var/preferences", root);
+  if (dlen < 0 || static_cast<size_t>(dlen) >= sizeof dir) return;
+  int flen = snprintf(file, sizeof file, "%s/com.apple.corevideo.plist", dir);
+  if (flen < 0 || static_cast<size_t>(flen) >= sizeof file) return;
+  int nlen = snprintf(fresh, sizeof fresh, "%s.new", file);
+  if (nlen < 0 || static_cast<size_t>(nlen) >= sizeof fresh) return;
   char plist[512];
   const int n = snprintf(plist, sizeof plist,
                          "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
@@ -832,6 +835,7 @@ void write_corevideo_alignment() {
                          "\t<key>corevideo_minimum_alignment</key>\n\t<integer>%u</integer>\n"
                          "</dict>\n</plist>\n",
                          g_surface_rows);
+  if (n <= 0 || static_cast<size_t>(n) >= sizeof plist) return;
   // The same file already there: nothing to write.
   if (int fd = ::open(file, O_RDONLY | O_CLOEXEC); fd >= 0) {
     char have[sizeof plist];
@@ -841,7 +845,21 @@ void write_corevideo_alignment() {
   }
   mkdir(dir, 0755);
   int fd = ::open(fresh, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
-  bool ok = fd >= 0 && write(fd, plist, n) == n;
+  bool ok = fd >= 0;
+  size_t off = 0;
+  while (ok && off < static_cast<size_t>(n)) {
+    ssize_t w = write(fd, plist + off, static_cast<size_t>(n) - off);
+    if (w < 0) {
+      if (errno == EINTR) continue;
+      ok = false;
+      break;
+    }
+    if (w == 0) {
+      ok = false;
+      break;
+    }
+    off += static_cast<size_t>(w);
+  }
   if (fd >= 0) ok = ::close(fd) == 0 && ok;
   if (ok) ok = rename(fresh, file) == 0;
   if (!ok) {
@@ -1258,6 +1276,8 @@ bool surface_ram(int* fd, uint64_t* size, bool* polling) {
   if (polling) *polling = g_ram_polling;
   return true;
 }
+
+void surface_publish(uint32_t id) { any_call(gpulink::kSurfacePublish, {id}); }
 
 void surface_lock(uint32_t id, bool read_only) { any_call(gpulink::kSurfaceLock, {id, read_only ? 1u : 0u}); }
 

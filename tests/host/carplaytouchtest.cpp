@@ -27,7 +27,7 @@ int main() {
   TouchQueue queue{};
   TouchFrame frame{};
   assert(!queue.push(0, frame));
-  int first = queue.attach();
+  int first = queue.attach(11);
   for (unsigned round = 0; round < 2; ++round) {
     for (unsigned i = 0; i < TouchQueue::capacity + 8; ++i)
       assert(queue.push(first, {{{true, 0.5f, 0.5f}, {true, 0.25f, 0.25f}}, i}));
@@ -41,11 +41,15 @@ int main() {
     assert(queue.push(first, {}) && queue.pop(frame));  // shift the next wrap
   }
   assert(queue.push(first, {}));
-  int second = queue.attach();
+  int second = queue.attach(12);
+  int wakes = 0;
+  auto wake = [&] { ++wakes; };
   assert(first != second && !queue.pop(frame));
-  assert(!queue.push(first, {}) && !queue.detach(first));
+  assert(!queue.push(first, {}) && !queue.detach(first, wake));
+  assert(!queue.release_process(11, wake) && wakes == 0);
   assert(queue.push(second, {}) && queue.pop(frame));
-  assert(queue.push(second, {}) && queue.detach(second));
+  assert(queue.push(second, {}) && queue.detach(second, wake));
+  assert(!queue.release_process(12, wake) && wakes == 1);
   assert(!queue.pop(frame) && !queue.push(second, {}));
 
   // HID touchscreen descriptor reported by the 1920x1080 TV receiver.

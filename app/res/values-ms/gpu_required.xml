@@ -1,0 +1,19 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="gpu_required">iOS memerlukan GPU yang boleh melukis untuknya, dan GPU peranti ini tidak boleh. Apa yang telah dipasang tetap disimpan.</string>
+    <string name="gpu_unsupported">GPU tidak boleh melukis untuk iOS: peranti ini tidak disokong.</string>
+    <string name="gpu_start_failed">Pemaparan GPU gagal dimulakan untuk iOS. Aplikasi dan data yang dipasang tetap disimpan.</string>
+    <string name="gpu_check_failed">Semakan GPU tidak dapat diselesaikan. Cuba semak semula.</string>
+    <string name="gpu_required_before">Versi terdahulu melukis iOS pada pemproses di sini tanpa bertanya. Kini pilihan itu terpulang kepada anda, di bahagian bawah halaman ini. Apa yang telah dipasang tetap disimpan.</string>
+    <string name="gpu_required_android">Pemaparan perkakasan memerlukan Android 11 atau lebih baharu: peranti ini tidak disokong.</string>
+    <string name="gpu_required_build">Binaan aplikasi ini tidak mempunyai sokongan GPU.</string>
+    <string name="gpu_required_report">Untuk melaporkan GPU peranti ini, salin butiran di bawah.</string>
+    <string name="gpu_cpu_anyway">Guna pemaparan CPU juga</string>
+    <string name="gpu_cpu_title">Guna pemaparan CPU?</string>
+    <string name="gpu_cpu_detail">Apabila dilukis pada pemproses dan bukannya GPU, iOS akan tersangkut-sangkut dan kadar bingkainya rendah, serta sesetengah skrin dan aplikasi tidak dipaparkan dengan betul.\n\nIni adalah dijangka, bukan pepijat: masalah kelajuan atau paparan pada peranti ini tidak akan disiasat.</string>
+    <string name="gpu_cpu_confirm">Guna juga</string>
+    <string name="gpu_cpu_wait">Guna juga (%1$d)</string>
+    <string name="settings_cpu_rendering">Benarkan sandaran CPU (tidak disokong)</string>
+    <string name="settings_cpu_rendering_detail">Jika pemaparan GPU tidak tersedia, iOS boleh dimulakan menggunakan CPU. Pemaparan CPU adalah perlahan dan mungkin menyebabkan masalah paparan.</string>
+    <string name="settings_cpu_rendering_lighter">Apabila CPU memaparkan skrin iPhone, iOS menggunakan resolusi 2× dan menghidupkan Kurangkan Ketelusan. Perubahan berkuat kuasa pada but iPhone seterusnya.</string>
+</resources>

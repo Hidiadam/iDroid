@@ -297,7 +297,41 @@ static int resolve_impl(const char* guest, bool follow_last, char* host_out, cha
     }
     if (!to_host(out, tmp)) return darwin::ENAMETOOLONG_;
     struct stat st;
-    if (lstat(tmp, &st) != 0) continue;
+    if (lstat(tmp, &st) != 0) {
+      // Once an intermediate component does not exist (ENOENT), none of its
+      // descendants can be symlinks. Append the remaining normalized components
+      // without issuing redundant lstat() calls unless "." or ".." appears,
+      // which keeps existing traversal semantics intact.
+      if (!last && errno == ENOENT) {
+        size_t rp = pos;
+        bool has_dot = false;
+        while (pending[rp]) {
+          while (pending[rp] == '/') ++rp;
+          if (!pending[rp]) break;
+          size_t re = rp;
+          while (pending[re] && pending[re] != '/') ++re;
+          size_t rn = re - rp;
+          if ((rn == 1 && pending[rp] == '.') ||
+              (rn == 2 && pending[rp] == '.' && pending[rp + 1] == '.')) {
+            has_dot = true;
+            break;
+          }
+          rp = re;
+        }
+        if (!has_dot) {
+          while (pending[pos]) {
+            while (pending[pos] == '/') ++pos;
+            if (!pending[pos]) break;
+            size_t re = pos;
+            while (pending[re] && pending[re] != '/') ++re;
+            if (!append(out, &olen, pending + pos, re - pos)) return darwin::ENAMETOOLONG_;
+            pos = re;
+          }
+          break;
+        }
+      }
+      continue;
+    }
     if (!S_ISLNK(st.st_mode)) {
       if (cacheable && S_ISDIR(st.st_mode)) sys_cache_insert(out, olen, ch, 1, nullptr, 0);
       if (last && follow_last && st_out && have_st) {
@@ -568,6 +602,38 @@ int link_fallback(const char* src, const char* dst, int error) {
     return copy_jb_link(src, dst);
   }
   return error;
+}
+
+bool blob_alias(const char* name, char* body) {
+  if (strncmp(name, g_root, g_root_len) || name[g_root_len] != '/' || !webkit_cache_dir(name + g_root_len))
+    return false;
+  // The link's own target, in one of the two forms publish_blob writes: the hash's
+  // ".idroid/INODE" beside it in Blobs, or a record's guest path to that file. A guest's link
+  // that only leads through one of them is the guest's, and stays a link.
+  char target[kMax];
+  const ssize_t n = readlink(name, target, sizeof target - 1);
+  if (n <= 0) return false;
+  target[n] = 0;
+  const char* slash = strrchr(name, '/');
+  int len;
+  if (!strncmp(target, ".idroid/", 8)) {
+    if (slash - name < 6 || strncmp(slash - 6, "/Blobs", 6)) return false;
+    len = snprintf(body, kMax, "%.*s/%s", static_cast<int>(slash - name), name, target);
+  } else if (target[0] == '/') {
+    len = snprintf(body, kMax, "%s%s", g_root, target);
+  } else {
+    return false;
+  }
+  if (len < 0 || static_cast<size_t>(len) >= kMax) return false;
+  // The body is in the same cache's Blobs/.idroid, named by its inode, and counts its links.
+  const char* backing = strstr(body, "/Blobs/.idroid/");
+  if (!backing || strncmp(body, name, backing - body)) return false;
+  const char* inode = backing + strlen("/Blobs/.idroid/");
+  if (!*inode || strspn(inode, "0123456789") != strlen(inode)) return false;
+  struct stat st;
+  uint32_t links;
+  return !lstat(body, &st) && S_ISREG(st.st_mode) &&
+         lgetxattr(body, darwin::kBlobLinks, &links, sizeof links) == sizeof links;
 }
 
 int unlink_file(const char* name) {

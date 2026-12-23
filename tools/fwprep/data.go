@@ -91,7 +91,15 @@ func prepareData(root, ikernel string, lockscreen bool, islandFill string) error
 			return err
 		}
 	}
-	if !isWatch(root) {
+	if isTV(root) {
+		if _, err := os.Stat(filepath.Join(root, "System/Library/CoreServices/BreadBoard.app")); os.IsNotExist(err) {
+			// A new TV button goes Home. Preserve any subsequent choice in Settings.
+			if err := writePlistIfMissing(filepath.Join(v, "mobile/Library/Preferences/com.apple.PineBoardServices.plist"),
+				map[string]any{"WatchListButtonEnabled": false}); err != nil {
+				return err
+			}
+		}
+	} else if !isWatch(root) {
 		seedScreenRecording(root)
 	}
 	// No lock screen: the phone is a window on an Android device, which has its own. With

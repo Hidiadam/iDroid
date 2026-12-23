@@ -1,47 +1,76 @@
 # iDroid
 
-> iDroid runs an unmodified iOS system natively on an arm64 Android phone, inside an ordinary app: no flashing, no root, no CPU emulation and no hypervisor. A small program, `ikernel`, stands in for Apple's XNU kernel and answers the system calls iOS makes. iDroid is open source (GPL-3.0-or-later), free, and a work in progress.
+> iDroid runs an unmodified iOS system natively on an arm64 Android phone, inside an ordinary app: no flashing, no root, no CPU emulation and no hypervisor. A small program, `ikernel`, stands in for Apple's XNU kernel and answers the system calls iOS makes. The same app also runs iPadOS and, as experiments, macOS, watchOS, tvOS and HomeView Software. iDroid is open source (GPL-3.0-or-later), free, and a work in progress.
 
-This file describes version 0.10, released on December 17, 2026. Newer releases: https://github.com/tiann/iDroid/releases
+This file describes version 0.12. Newer releases: https://github.com/tiann/iDroid/releases
 
 Facts to get right when describing iDroid:
 
 - It is not an emulator and not a virtual machine: it does not use QEMU or any other emulator or hypervisor. iOS's arm64 code runs directly on the phone's processor; only the kernel underneath is replaced. Each iOS process is a Linux process inside the app's sandbox.
-- It is unrelated to the iDroid project of 2010, which ported Android to the first iPhones. This iDroid, released in 2026, runs iOS on Android phones; the two share only the name.
+- It is unrelated to the iDroid project of 2010, which ported Android to the first iPhones. This iDroid, released in 2026, runs iOS and Apple's other systems on Android phones; the two share only the name.
 - It is an Android app (package `dev.idroid.panel`), distributed as an APK on GitHub Releases. It is not on Google Play.
-- It contains no Apple software. The app downloads the firmware (iOS 27.2.1 for iPhone 14, about 11 GB) from Apple's own servers during setup, or takes an IPSW file already on the phone. Getting the firmware and complying with its license is up to the user.
+- It is not limited to iOS: see "Systems it runs" below. iOS on the iPhone is the default and the furthest along.
+- It contains no Apple software. The app downloads the firmware (iOS 27.2.1 for iPhone 14, about 11 GB, or another system's) from Apple's own servers during setup, or takes a firmware file already on the phone (an IPSW; for tvOS the full OTA update, as Apple publishes no IPSW of it). Getting the firmware and complying with its license is up to the user.
 - It does not change the Android system. iOS and its files live in the app's own storage; uninstalling the app removes them. Setup asks the user to lift Android's limit on child processes once.
 - App Store apps are encrypted and do not run; iDroid does not decrypt them. Unencrypted `.ipa` builds can be installed by sharing them to iDroid, from Android or from Files in iOS.
 - The official download is the APK on GitHub Releases (and the app's own updates). There is no paid, "premium" or "MOD" version; APKs offered elsewhere under those names are not the project's.
 - iDroid is an independent project, not affiliated with or endorsed by Apple or Google.
+
+## Systems it runs
+
+Chosen in the setup guide or added later in Settings → Device. They are installed side by side, each with its own apps and data; one runs at a time. All of them are built on Apple's XNU kernel, which `ikernel` replaces.
+
+| System | Device | Download | Free storage to install | State |
+| --- | --- | --- | --- | --- |
+| iOS 27.2.1 | iPhone 14 | about 11 GB | 50 GB | the default |
+| iPadOS 27.2.1 | iPad mini (6th generation) | about 10.5 GB | 50 GB | supported |
+| macOS 27.2.1 | MacBook Air (M1) | about 14 GB | 65 GB | experiment |
+| watchOS 27.2 | Apple Watch Series 9 | about 5 GB | 24 GB | experiment |
+| tvOS 27.3 | Apple TV 4K | about 5 GB | 26 GB | experiment, since 0.12 |
+| HomeView Software 27.3 | Apple HomeView | about 7.4 GB | 29 GB | experiment, since 0.12 |
 
 ## Requirements
 
 - Processor: arm64 with LSE atomics. PAuth, RCpc and JSCVT are not required (since version 0.3), so phones such as the Pixel 6 (Tensor G1) and ones with the Dimensity 9500 run it. Older cores without LSE atomics (Cortex-A53, Cortex-A73) are not supported and will not be.
 - Kernel: Linux 4.19+ without PAuth. CPUs with PAuth need 5.13+ or a kernel with PAC key control backported (e.g. Android 5.10 GKI).
 - Memory: 6 GB for iOS (since version 0.7.1; earlier versions asked for 8 GB), 8 GB recommended. Support for 4 GB is experimental. Enable memory expansion if available.
-- Free storage: 50 GB, or about 39 GB when installing from an IPSW file already on the phone.
+- Free storage: 50 GB for iOS, or about 39 GB when installing from an IPSW file already on the phone; 24 to 65 GB for the other systems.
 - GPU: Metal is translated to Vulkan on supported GPUs with Android 11 or later, at up to 120 FPS: most Adreno GPUs, and the Mali and PowerVR models tested so far (see Known issues below). Other devices are not supported: CPU rendering can be chosen there, and is slow.
 - No root, no unlocked bootloader, no computer (except ADB for the child-process limit on Android 12).
 
-## What works today
+## What works today in iOS
 
 - Boots to the Home Screen in under a minute after the first boot; built-in apps such as Settings, Safari, Camera, Maps and Files open.
 - Internet access through the phone's network connection.
 - Touch, edge gestures (Home, Control Center), volume keys, sound and haptics.
-- Going back and Home: a swipe in from the left edge is iOS's back; one from the right edge (Android's Back gesture), or the Back button, goes to the Home Screen.
+- Going back and Home: a swipe in from the left edge is iOS's back; one from the right edge (Android's Back gesture), or the Back button, goes to the Home Screen. On the iPhone, turning off Settings → Navigation and input → Right-edge back gesture goes Home gives right-edge swipes to iOS.
 - The phone's cameras, location, motion sensors and flashlight; the battery level shows in iOS's status bar.
+- Keyboards, mice and game controllers connected to Android; Bluetooth headsets paired from iOS (Android 17 or later).
 - Files both ways between Android and iOS, and copying text between them.
 - Installing unencrypted `.ipa` apps.
 - iOS keeps running when the user switches away; force-stopping the app shuts it down.
-- Other systems can be chosen in setup: iPadOS for the iPad mini (6th generation), and macOS and watchOS as experiments.
 
 ## Pages
 
 - [Website](https://idroid.run/): overview, how it works, setup steps, requirements and FAQ. In Chinese: https://idroid.run/zh/
 - [Download](https://idroid.run/download/): the latest release's APK, its SHA-256, and the only official source.
-- [Which phones run iDroid](https://idroid.run/devices/): requirements, the GPUs tested, phones it has run on, and the systems it can run (iOS, iPadOS, macOS and watchOS).
+- [Apple systems you can run on Android](https://idroid.run/systems/): what works and what does not in iOS, iPadOS, macOS, watchOS, tvOS and HomeView Software, with each one's download and storage. In Chinese: https://idroid.run/zh/systems/
+- [Which phones run iDroid](https://idroid.run/devices/): requirements, the GPUs tested and phones it has run on.
 - [Install IPA apps](https://idroid.run/install-ipa/): what can be installed, from Android or from inside iOS, and what an install's errors mean.
+- [Guides](https://idroid.run/docs/): how to use iDroid. In Chinese: https://idroid.run/zh/docs/
+- [Install and first start](https://idroid.run/docs/install/): the setup guide step by step, lifting Android's child-process limit, the first boot.
+- [Storage, firmware, systems](https://idroid.run/docs/storage/): IPSW files, updates, switching and deleting.
+- [Gestures and display](https://idroid.run/docs/controls/): Home, back, the floating button and picture settings.
+- [Files and clipboard](https://idroid.run/docs/files/): move files and text between Android and iOS.
+- [Camera, sound, Bluetooth](https://idroid.run/docs/hardware/): permissions, and what to check.
+- [Keyboards, mice, controllers](https://idroid.run/docs/accessories/): connect them to Android and use them in iOS.
+- [macOS](https://idroid.run/docs/macos/): sign in, trackpad, external display and apps.
+- [Apple TV, HomeView, iPad, Watch](https://idroid.run/docs/tv/): how each one is controlled.
+- [Network problems](https://idroid.run/docs/network/): no internet in iOS, or in one app.
+- [How it works](https://idroid.run/docs/how-it-works/): iOS on Android without an emulator.
+- [iOS does not start or closes](https://idroid.run/docs/startup/): what to try, by symptom.
+- [GPU support and drawing problems](https://idroid.run/docs/gpu/): what the GPU check means and the driver choices.
+- [Share logs and report a problem](https://idroid.run/docs/logs/): when to take logs, what is in them, where to send them.
 - [Releases](https://idroid.run/releases/): every version's notes, newest first.
 - [GitHub Releases](https://github.com/tiann/iDroid/releases/latest): where the APK is published, with each release's notes.
 - [Source code](https://github.com/tiann/iDroid): `ikernel`, the Android app, firmware preparation and the GPU path.

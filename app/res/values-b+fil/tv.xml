@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="tv_remote">Remote</string>
+    <string name="tv_remote_hint">Mag-swipe upang lumipat · I-tap upang pumili</string>
+    <string name="tv_show_here">Ipakita sa device na ito</string>
+    <string name="tv_show_external">Ipakita sa %1$s</string>
+    <string name="tv_external_unnamed">External na display</string>
+    <string name="tv_back">Bumalik</string>
+    <string name="tv_home">Home</string>
+</resources>

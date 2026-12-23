@@ -8,6 +8,8 @@ import android.content.SharedPreferences;
 import android.os.Build;
 import android.os.SystemClock;
 
+import java.util.Map;
+
 /** Keep only the last unexpected exit, independent of the panel Activity lifetime. */
 final class ExitReport {
     private static final String KEY = "latest";
@@ -46,6 +48,33 @@ final class ExitReport {
 
     private static SharedPreferences prefs(Context c) {
         return c.getSharedPreferences("guest-exit", Context.MODE_PRIVATE);
+    }
+
+    // The last failure can predate the logs. Never include a different guest or app version.
+    static synchronized String archiveDetail(Context c, String system) {
+        try {
+            return archiveDetail(prefs(c).getAll(), UpdateCheck.currentVersion(c), system);
+        } catch (RuntimeException ignored) {
+            return ""; // An unreadable preference must not prevent sharing the logs.
+        }
+    }
+
+    static String archiveDetail(Map<String, ?> record, String version, String system) {
+        if (!(record.get(KEY) instanceof String) || !version.equals(record.get("version"))
+                || !system.equals(record.get("system")) || !(record.get("code") instanceof Integer)
+                || !(record.get("seconds") instanceof Long) || !(record.get("time") instanceof String)) return "";
+        int code = (Integer) record.get("code");
+        long seconds = (Long) record.get("seconds");
+        if (seconds < 0 || (code != 0 && Kernel.expectedExit(code))) return "";
+        java.time.Instant time;
+        try {
+            time = java.time.Instant.parse((String) record.get("time"));
+        } catch (java.time.format.DateTimeParseException ignored) {
+            return "";
+        }
+        // Zero here means the kernel could not be launched.
+        return "\n- Last recorded " + system + " failure (may be from an earlier boot): " + time
+                + (code == 0 ? ", kernel launch failed" : ", status " + code + " after " + seconds + " s");
     }
 
     static synchronized void save(Context c, int code, long seconds, int category) {

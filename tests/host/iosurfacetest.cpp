@@ -22,9 +22,11 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <functional>
 #include <limits>
 #include <mutex>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -150,7 +152,12 @@ uint32_t released_surfaces(std::span<const uint32_t> ids) {
   }
   return mask;
 }
-void surface_lock(uint32_t, bool) {}
+std::function<void()> g_during_lock;
+void surface_lock(uint32_t, bool) {
+  if (g_during_lock) g_during_lock();
+}
+uint32_t g_published = 0;
+void surface_publish(uint32_t id) { g_published = id; }
 }  // namespace gpu
 }  // namespace idroid
 
@@ -1718,6 +1725,34 @@ int main() {
           memcpy(&ram_alloc, ram_made.data() + 0x20, 8);
           memcpy(&kv_id, kv_made.data() + 0x18, 4);
 
+          // A port export refreshes only a GPU-backed surface whose producer
+          // still holds a write lock. A nested read or write can end first.
+          auto published = [&](uint32_t expected) {
+            gpu::g_published = 0;
+            ipc::g_next_port = 17;
+            std::vector<uint8_t> reply;
+            bool ok = iosurface::method(35, {ram_id}, "", nullptr, out, reply) == 0;
+            ipc::g_next_port = 0;
+            if (ok) iosurface::port_gone(ram_id);
+            return ok && gpu::g_published == expected;
+          };
+          const uint64_t writer[6] = {ram_id}, reader[6] = {ram_id, 1};
+          check(!iosurface::trap(2, writer) && published(0) && !iosurface::trap(3, writer),
+                "no publication before GPU registration");
+          uint64_t at, bytes;
+          if (iosurface::pages_for_gpu(ram_id, ram_pixels, ram_alloc, &at, &bytes)) {
+            iosurface::unhold(ram_id);
+            check(!iosurface::trap(2, reader) && published(0) && !iosurface::trap(3, reader),
+                  "no publication from a read lock");
+            check(!iosurface::trap(2, writer) && published(ram_id) &&
+                      !iosurface::trap(2, reader) && !iosurface::trap(3, reader) && published(ram_id) &&
+                      !iosurface::trap(2, writer) && !iosurface::trap(3, writer) && published(ram_id) &&
+                      !iosurface::trap(3, writer) && published(0),
+                  "each export during a write refreshes the GPU until the last writer unlocks");
+          } else {
+            check(false, "register surface for port export");
+          }
+
           auto verify_unlocked_during = [&](uint32_t sel, const std::string& arg, const char* label) {
             alarm(30);
             char fifo_path[320];
@@ -1810,7 +1845,33 @@ int main() {
           const uint64_t rel_kv[6] = {kv_id};
           const uint64_t rel_ram[6] = {ram_id};
           iosurface::trap(5, rel_kv);
-          iosurface::trap(5, rel_ram);
+          // Suspend the trap at its GPU call. Drop the last client from
+          // another thread and try to reuse the lowest RAM range.
+          auto allocate_range = [&]() -> uint64_t {
+            std::vector<uint8_t> made;
+            if (iosurface::method(0, {}, "", &p, out, made) || made.size() < 0x28) return 0;
+            uint64_t pixels, offset = 0;
+            uint32_t id;
+            memcpy(&pixels, made.data(), 8);
+            memcpy(&id, made.data() + 0x18, 4);
+            const uint64_t release[6] = {id};
+            bool ok = iosurface::ram_pixels(id, pixels, 1, &offset);
+            iosurface::trap(5, release);
+            return ok ? offset : 0;
+          };
+          uint64_t during = 0;
+          gpu::g_during_lock = [&] {
+            std::thread releaser([&] {
+              if (!iosurface::trap(5, rel_ram)) during = allocate_range();
+            });
+            releaser.join();
+          };
+          alarm(30);
+          bool locked = !iosurface::trap(2, writer);
+          alarm(0);
+          gpu::g_during_lock = {};
+          check(locked && during && during != at && allocate_range() == at,
+                "an in-flight lock keeps its RAM range until the trap returns");
         }
         // A buffer deallocator can run after the final CPU release. The
         // first range must stay reserved until the host acknowledges it.

@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="settings_mac_mouse">टच को माउस की तरह उपयोग करें</string>
+    <string name="settings_mac_mouse_detail">टच को माउस की तरह मोड में, क्लिक करने के लिए टैप करें या ड्रैग करने के लिए स्लाइड करें। राइट-क्लिक करने के लिए दो उंगलियों से टैप करें या स्क्रॉल करने के लिए उन्हें स्लाइड करें। मोड चुनने के लिए की बार पर पॉइंटर बटन दबाए रखें।</string>
+    <string name="mac_command_key">Command और Mac शॉर्टकट</string>
+    <string name="mac_shortcut_undo">पूर्ववत करें</string>
+    <string name="mac_shortcut_redo">फिर से करें</string>
+    <string name="mac_shortcut_find">खोजें</string>
+    <string name="mac_shortcut_save">सहेजें</string>
+    <string name="mac_shortcut_full_screen">पूर्ण स्क्रीन</string>
+    <string name="mac_unicode_input">Android इनपुट विधि से टाइप करें। Mac पर अस्थायी रूप से Unicode Hex Input का उपयोग करें।</string>
+    <string name="mac_unicode_unavailable">यूनिकोड इनपुट उपलब्ध नहीं है। Mac में साइन इन करें और फिर से प्रयास करें।</string>
+    <string name="mac_unicode_modifier">कुछ भी नहीं भेजा गया। टेक्स्ट दर्ज करने से पहले मॉडिफ़ायर कुंजियाँ छोड़ दें।</string>
+    <string name="mac_unicode_unsupported">कुछ भी नहीं भेजा गया। इस टेक्स्ट में असमर्थित वर्ण हैं। इसे Mac पर कॉपी करने के लिए क्लिपबोर्ड का उपयोग करें।</string>
+    <string name="mac_unicode_retry">टेक्स्ट नहीं भेजा गया। टाइपिंग पूरी होने की प्रतीक्षा करें, फिर एक बार में अधिकतम 256 वर्णों का प्रयास करें।</string>
+    <string name="mac_desktop_title">कंप्यूटर पर डेस्कटॉप</string>
+    <string name="mac_desktop_summary_off">scrcpy या बाहरी डिस्प्ले के माध्यम से कंप्यूटर पर macOS फ़ुल-स्क्रीन का उपयोग करें</string>
+    <string name="mac_desktop_summary_on">तैयार · %1$s</string>
+    <string name="mac_desktop_summary_connected">डिस्प्ले कनेक्टेड · %1$s</string>
+
+    <string name="mac_desktop_status_heading">वातावरण जांच</string>
+    <string name="mac_desktop_check_android">Android और UHID इनपुट</string>
+    <string name="mac_desktop_check_android_uhid">Android %1$s (API %2$d): वर्चुअल डिस्प्ले + UHID माउस और कीबोर्ड समर्थित</string>
+    <string name="mac_desktop_check_android_mirror">Android %1$s (API %2$d): मिरर + UHID या बाहरी डिस्प्ले अनुशंसित (वर्चुअल-डिस्प्ले UHID माउस के लिए Android 15+ आवश्यक)</string>
+    <string name="mac_desktop_check_android_sdk">Android %1$s (API %2$d): SDK वर्चुअल डिस्प्ले या बाहरी डिस्प्ले मोड (UHID और ऑडियो के लिए Android 11+ आवश्यक)</string>
+    <string name="mac_desktop_check_android_mirror_sdk">Android %1$s (API %2$d): मिरर (SDK) या बाहरी डिस्प्ले मोड (वर्चुअल डिस्प्ले के लिए Android 10+, UHID और ऑडियो के लिए Android 11+ आवश्यक)</string>
+    <string name="mac_desktop_check_dev">डेवलपर विकल्प</string>
+    <string name="mac_desktop_check_dev_on">सक्षम</string>
+    <string name="mac_desktop_check_dev_off">बंद: ADB और scrcpy का उपयोग करने के लिए फ़ोन के बारे में (बिल्ड नंबर पर 7 बार टैप करें) में सक्षम करें</string>
+    <string name="mac_desktop_check_adb">USB डिबगिंग</string>
+    <string name="mac_desktop_check_adb_on">सक्षम</string>
+    <string name="mac_desktop_check_adb_off">बंद: डेवलपर विकल्पों में USB डिबगिंग चालू करें ताकि scrcpy कंप्यूटर से कनेक्ट हो सके</string>
+    <string name="mac_desktop_check_display">बाहरी डिस्प्ले</string>
+    <string name="mac_desktop_check_display_found">कनेक्टेड: %1$s</string>
+    <string name="mac_desktop_check_display_none">अभी तक कोई कनेक्ट नहीं है — USB-C HDMI/DP प्लग करें या अपने कंप्यूटर पर scrcpy चलाएं</string>
+
+    <string name="mac_desktop_setup_heading">कंप्यूटर सेटअप (scrcpy)</string>
+    <string name="mac_desktop_setup_body">अपने कंप्यूटर पर scrcpy (v3.3 या नया अनुशंसित) और ADB इंस्टॉल करें, फिर अपने फ़ोन को USB या वायरलेस ADB से कनेक्ट करें। कस्टम-रेज़ोल्यूशन कमांड चलाने से पहले कंप्यूटर पर डेस्कटॉप सक्षम करें या शुरू करें पर टैप करें। कमांड बॉक्स के ऊपर-दाईं ओर अपने कंप्यूटर का OS चुनें:</string>
+    <string name="mac_desktop_setup_install_label">scrcpy इंस्टॉल करें</string>
+    <string name="mac_desktop_setup_linux_note">यदि आपका Linux वितरण पुराना scrcpy (&lt; 3.3) प्रदान करता है, तो GitHub से नवीनतम रिलीज़ डाउनलोड करें।</string>
+    <string name="mac_desktop_setup_releases">scrcpy रिलीज़ खोलें</string>
+    <string name="mac_desktop_setup_done">मैंने scrcpy इंस्टॉल कर लिया है</string>
+    <string name="mac_desktop_setup_reopen">कंप्यूटर सेटअप गाइड</string>
+    <string name="mac_desktop_setup_reopen_detail">scrcpy इंस्टॉलेशन और ADB निर्देश (फिर से देखने के लिए टैप करें)</string>
+
+    <string name="mac_desktop_launch_heading">लॉन्च और कमांड</string>
+    <string name="mac_desktop_launch_cmd_label">लॉन्च कमांड</string>
+    <string name="mac_desktop_launch_tip_macos">scrcpy की अपनी शॉर्टकट कुंजी के रूप में दाएँ Option का उपयोग करता है ताकि Cmd, Ctrl और बायाँ Option macOS पर जाएं। यदि scrcpy एकाधिक ADB डिवाइस (जैसे USB + वायरलेस) रिपोर्ट करता है, तो -d (USB) या -e (वायरलेस) जोड़ें।</string>
+    <string name="mac_desktop_launch_tip_pc">scrcpy की अपनी शॉर्टकट कुंजी के रूप में दाएँ Ctrl का उपयोग करता है ताकि Ctrl, Alt और Super/Win macOS पर जाएं। यदि scrcpy एकाधिक ADB डिवाइस (जैसे USB + वायरलेस) रिपोर्ट करता है, तो -d (USB) या -e (वायरलेस) जोड़ें।</string>
+    <string name="mac_desktop_launch_external_note">अपना USB-C HDMI/DP मॉनिटर कनेक्ट करें या DeX / डेस्कटॉप मोड सक्षम करें, फिर शुरू करें पर टैप करें। macOS स्वचालित रूप से बाहरी डिस्प्ले पर स्विच हो जाता है और इस फ़ोन स्क्रीन को ट्रैकपैड में बदल देता है।</string>
+    <string name="mac_desktop_copy">कॉपी करें</string>
+    <string name="mac_desktop_copied">कॉपी हो गया</string>
+    <string name="mac_desktop_share">साझा करें</string>
+    <string name="mac_desktop_share_title">scrcpy कमांड साझा करें</string>
+    <string name="mac_desktop_start">शुरू करें</string>
+    <string name="mac_desktop_restarting">macOS पुनरारंभ हो रहा है…</string>
+
+    <string name="mac_desktop_options_heading">डिस्प्ले और इनपुट</string>
+    <string name="mac_desktop_enable">कंप्यूटर पर डेस्कटॉप सक्षम करें</string>
+    <string name="mac_desktop_enable_on">macOS बूट होने पर नीचे दिए गए रेज़ोल्यूशन और इनपुट प्राथमिकताओं का उपयोग करता है</string>
+    <string name="mac_desktop_enable_off">बंद: डिफ़ॉल्ट स्क्रीन या बाहरी डिस्प्ले आकार का उपयोग करता है</string>
+    <string name="mac_desktop_resolution">रेज़ोल्यूशन और आसपेक्ट रेशियो</string>
+    <string name="mac_desktop_resolution_auto_detail">ऑटो · लक्षित डिस्प्ले से मेल खाता है (%1$s)</string>
+    <string name="mac_desktop_resolution_custom_detail">कस्टम · %1$s</string>
+    <string name="mac_desktop_custom_title">कस्टम रेज़ोल्यूशन</string>
+    <string name="mac_desktop_custom_hint">लैंडस्केप पिक्सेल (चौड़ाई 640–3840, ऊंचाई 480–2560, सम मानों में पूर्णांकित)</string>
+    <string name="mac_desktop_custom_width">चौड़ाई (px)</string>
+    <string name="mac_desktop_custom_height">ऊंचाई (px)</string>
+
+    <string name="mac_desktop_mode">कनेक्शन मोड</string>
+    <string name="mac_desktop_mode_virtual_uhid">वर्चुअल डिस्प्ले + UHID</string>
+    <string name="mac_desktop_mode_virtual_uhid_desc">हार्डवेयर UHID कीबोर्ड और माउस के साथ सटीक आसपेक्ट रेशियो पर फ़ुल-स्क्रीन कंप्यूटर विंडो (Android 15+)</string>
+    <string name="mac_desktop_mode_mirror_uhid">मिरर + UHID</string>
+    <string name="mac_desktop_mode_mirror_uhid_desc">Android 11–14 पर पूर्ण UHID कीबोर्ड और माउस (फ़ोन स्क्रीन बंद कर देता है)</string>
+    <string name="mac_desktop_mode_virtual_sdk">वर्चुअल डिस्प्ले (SDK)</string>
+    <string name="mac_desktop_mode_virtual_sdk_desc">SDK माउस और कीबोर्ड के साथ वर्चुअल कंप्यूटर विंडो (Android 10–14)</string>
+    <string name="mac_desktop_mode_mirror_sdk">मिरर (SDK)</string>
+    <string name="mac_desktop_mode_mirror_sdk_desc">Android 8.0–9 के लिए SDK इनपुट के साथ संगत स्क्रीन मिररिंग</string>
+    <string name="mac_desktop_mode_external">बाहरी डिस्प्ले / DeX</string>
+    <string name="mac_desktop_mode_external_desc">बिना scrcpy के सीधा USB-C HDMI/DP, DeX, या डेवलपर डेस्कटॉप डिस्प्ले</string>
+
+    <string name="mac_desktop_video_codec">वीडियो कोडेक</string>
+    <string name="mac_desktop_video_codec_h265">H.265 (HEVC)</string>
+    <string name="mac_desktop_video_codec_h265_desc">अधिक स्पष्ट टेक्स्ट और ग्रेडिएंट्स के लिए उच्च संपीड़न दक्षता (समर्थित होने पर अनुशंसित)</string>
+    <string name="mac_desktop_video_codec_h264">H.264 (AVC)</string>
+    <string name="mac_desktop_video_codec_h264_desc">पुराने डिवाइसों के लिए सर्वाधिक व्यापक एनकोडर संगतता</string>
+    <string name="mac_desktop_video_codec_av1">AV1</string>
+    <string name="mac_desktop_video_codec_av1_desc">हार्डवेयर AV1 एनकोडर वाले डिवाइसों पर उच्चतम संपीड़न दक्षता</string>
+
+    <string name="mac_desktop_video_bitrate">वीडियो बिट दर</string>
+    <string name="mac_desktop_video_bitrate_24">24 Mbps</string>
+    <string name="mac_desktop_video_bitrate_24_desc">कम बैंडविड्थ — वायरलेस ADB के लिए अच्छा</string>
+    <string name="mac_desktop_video_bitrate_40">40 Mbps</string>
+    <string name="mac_desktop_video_bitrate_40_desc">संतुलित विवरण और रंग स्पष्टता (अनुशंसित)</string>
+    <string name="mac_desktop_video_bitrate_60">60 Mbps</string>
+    <string name="mac_desktop_video_bitrate_60_desc">USB पर QHD / WQXGA के लिए उच्च गुणवत्ता</string>
+    <string name="mac_desktop_video_bitrate_80">80 Mbps</string>
+    <string name="mac_desktop_video_bitrate_80_desc">USB पर अधिकतम गुणवत्ता</string>
+
+    <string name="mac_desktop_full_range_color">पूर्ण-रेंज BT.709 रंग</string>
+    <string name="mac_desktop_full_range_color_on">फीके रंगों को कम करने के लिए पूर्ण 0–255 BT.709 आउटपुट का अनुरोध करता है (color-range=1, color-standard=1)</string>
+    <string name="mac_desktop_full_range_color_off">एनकोडर के डिफ़ॉल्ट रंग रेंज और मैट्रिक्स का उपयोग करता है</string>
+
+    <string name="mac_desktop_swap_alt_cmd">Alt ↔ Cmd बदलें</string>
+    <string name="mac_desktop_swap_alt_cmd_on">Alt Command (⌘) के रूप में और Meta/Win Option (⌥) के रूप में कार्य करता है — Windows/Linux कीबोर्ड पर सुविधाजनक</string>
+    <string name="mac_desktop_swap_alt_cmd_off">मानक मैपिंग: Alt → Option (⌥), Meta/Win/Cmd → Command (⌘)</string>
+    <string name="mac_desktop_natural_scroll">स्वाभाविक स्क्रॉलिंग</string>
+    <string name="mac_desktop_natural_scroll_on">स्क्रॉल दिशा ट्रैकपैड उंगली की गति से मेल खाती है</string>
+    <string name="mac_desktop_natural_scroll_off">मानक कंप्यूटर माउस-व्हील स्क्रॉल दिशा</string>
+    <string name="mac_desktop_hide_overlay">ऑन-स्क्रीन कीबोर्ड बटन छुपाएं</string>
+    <string name="mac_desktop_hide_overlay_on">भौतिक कीबोर्ड जुड़े होने पर फ़्लोटिंग ⌨ बटन छुपाता है</string>
+    <string name="mac_desktop_hide_overlay_off">सेटिंग्स में सक्षम होने पर फ़्लोटिंग ⌨ बटन स्क्रीन पर रखता है</string>
+    <string name="mac_desktop_forward_audio">ऑडियो कंप्यूटर पर भेजें</string>
+    <string name="mac_desktop_forward_audio_on">scrcpy के माध्यम से macOS ध्वनि को आपके कंप्यूटर स्पीकर पर स्ट्रीम करता है</string>
+    <string name="mac_desktop_forward_audio_off">ध्वनि फ़ोन पर रखता है (--no-audio)</string>
+    <string name="mac_desktop_turn_screen_off">फ़ोन स्क्रीन बंद करें</string>
+    <string name="mac_desktop_turn_screen_off_on">मिररिंग के दौरान फ़ोन स्क्रीन बंद कर देता है (--turn-screen-off)</string>
+    <string name="mac_desktop_turn_screen_off_off">मिररिंग के दौरान फ़ोन स्क्रीन चालू रखता है</string>
+    <string name="mac_desktop_footer">macOS शुरू या पुनरारंभ होने पर रेज़ोल्यूशन और आसपेक्ट रेशियो लागू होते हैं।</string>
+
+    <string name="mac_desktop_restart_title">%1$s पर macOS पुनरारंभ करें?</string>
+    <string name="mac_desktop_restart_body">macOS वर्तमान में %1$s पर चल रहा है। क्या इसे अभी पुनरारंभ करें ताकि नया रेज़ोल्यूशन और आसपेक्ट रेशियो लागू हो जाए?</string>
+    <string name="mac_desktop_restart_body_unknown">macOS पिछले सत्र से पहले से ही चल रहा है। क्या इसे अभी पुनरारंभ करें ताकि %1$s लागू हो जाए?</string>
+    <string name="mac_desktop_restart_now">पुनरारंभ करें और शुरू करें</string>
+    <string name="mac_desktop_open_without_restart">वर्तमान सत्र खोलें</string>
+</resources>

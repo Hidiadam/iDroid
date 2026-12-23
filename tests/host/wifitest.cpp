@@ -13,10 +13,13 @@
 #include <pthread.h>
 #include <sys/mman.h>
 #include <sys/socket.h>
+#include <sys/stat.h>
+#include <sys/uio.h>
 #include <sys/un.h>
 #include <unistd.h>
 
 #include <atomic>
+#include <cerrno>
 #include <chrono>
 #include <cstdarg>
 #include <cstdio>
@@ -29,6 +32,7 @@
 #include "../../kernel/battery.h"
 #include "../../kernel/darwin.h"
 #include "../../kernel/hostlink.h"
+#include "../../kernel/network_route.h"
 #include "../../kernel/shm.h"
 #include "../../kernel/torch.h"
 #include "../../kernel/trap.h"
@@ -36,7 +40,9 @@
 #include "../../kernel/wifi.h"
 
 namespace idroid {
-namespace identity { bool mac() { return false; } }
+namespace identity { bool mac() { return false; } bool phone() { return true; } }
+bool g_carplay = false;
+char g_exe_path[1024]{};
 
 uint32_t g_log_mask = 0;
 
@@ -77,6 +83,16 @@ static std::atomic<uint32_t> g_mock_en0_addr{0};
 static std::atomic<uint32_t> g_mock_en0_mask{0};
 
 namespace trap {
+// Stand in for bsd_net's descriptor table. socktest exercises its lookup.
+static int surviving_alias = -1;
+int carplay_socket_alias(int closing, dev_t dev, ino_t ino) {
+  struct stat st{};
+  if (surviving_alias >= 0 && surviving_alias != closing && !fstat(surviving_alias, &st) &&
+      st.st_dev == dev && st.st_ino == ino) return surviving_alias;
+  return -1;
+}
+static NetworkRoute route;
+NetworkRoute network_route() { return route; }
 bool net_en0_ipv4(uint32_t* addr, uint32_t* mask) {
   uint32_t a = g_mock_en0_addr.load(std::memory_order_acquire);
   uint32_t m = g_mock_en0_mask.load(std::memory_order_acquire);
@@ -84,11 +100,17 @@ bool net_en0_ipv4(uint32_t* addr, uint32_t* mask) {
   if (mask) *mask = m;
   return a != 0;
 }
-// The guest's memory here is one mapping (init_guest_mem); anything else is not the guest's.
+// Mirror kernel/bsd_sysctl.cpp so PROT_NONE / PROT_READ pages inside the guest mapping
+// return false instead of faulting the test process.
 bool copy_in(void* dst, uint64_t src, size_t n) {
   if (!vm::range_in_guest(src, n)) return false;
-  memcpy(dst, reinterpret_cast<const void*>(src), n);
-  return true;
+  iovec local{dst, n}, remote{reinterpret_cast<void*>(src), n};
+  return process_vm_readv(getpid(), &local, 1, &remote, 1, 0) == static_cast<ssize_t>(n);
+}
+bool copy_out(uint64_t dst, const void* src, size_t n) {
+  if (!vm::range_in_guest(dst, n)) return false;
+  iovec local{const_cast<void*>(src), n}, remote{reinterpret_cast<void*>(dst), n};
+  return process_vm_writev(getpid(), &local, 1, &remote, 1, 0) == static_cast<ssize_t>(n);
 }
 }  // namespace trap
 
@@ -812,6 +834,293 @@ void test_scans_and_commands() {
   close(fd_80211);
 }
 
+// Android's end is a Unix listener in a private directory. Verify the
+// descriptor identity, the five wire bytes and both reply outcomes.
+void test_carplay_bind(const wifi::CarPlayLink& link) {
+  const char* tmp = getenv("TMPDIR");
+  if (!tmp || !*tmp) tmp = access("/data/local/tmp", W_OK) == 0 ? "/data/local/tmp" : "/tmp";
+  char dir[sizeof(sockaddr_un::sun_path)];
+  int length = snprintf(dir, sizeof dir, "%s/wifi.XXXXXX", tmp);
+  if (length < 0 || size_t(length) + sizeof "/w.bind" > sizeof dir || !mkdtemp(dir)) {
+    check(false, "temporary bind directory");
+    return;
+  }
+  std::string path = std::string(dir) + "/w";
+  wifi::set_bind_socket_path(path.c_str());
+  sockaddr_un sun{};
+  sun.sun_family = AF_UNIX;
+  strcpy(sun.sun_path, (path + ".bind").c_str());
+  int server = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+  int udp = socket(AF_INET, SOCK_DGRAM | SOCK_CLOEXEC, 0);
+  if (udp < 0 || server < 0) {
+    check(false, "private bind sockets");
+  } else if (bind(server, reinterpret_cast<sockaddr*>(&sun), sizeof sun)) {
+    // Android may forbid the shell from binding in /data/local/tmp.
+    // The app UID can still exercise the full descriptor handoff.
+    if (errno == EACCES || errno == EPERM)
+      puts("CarPlay bind handoff: skipped (host denies pathname socket binds)");
+    else
+      check(false, "private bind socket path");
+  } else if (listen(server, 1)) {
+    check(false, "private bind listener");
+  } else {
+    for (char ack : {'0', '-', '1'}) {
+      bool received = false;
+      std::thread panel([&] {
+        pollfd ready{server, POLLIN, 0};
+        if (poll(&ready, 1, 1500) != 1) return;
+        int client = accept(server, nullptr, nullptr);
+        if (client < 0) return;
+        uint8_t bytes[5]{};
+        iovec io{bytes, sizeof bytes};
+        alignas(cmsghdr) char control[CMSG_SPACE(sizeof(int))]{};
+        msghdr msg{};
+        msg.msg_iov = &io;
+        msg.msg_iovlen = 1;
+        msg.msg_control = control;
+        msg.msg_controllen = sizeof control;
+        auto n = recvmsg(client, &msg, MSG_WAITALL);
+        auto* c = CMSG_FIRSTHDR(&msg);
+        if (n == 5 && c && c->cmsg_level == SOL_SOCKET && c->cmsg_type == SCM_RIGHTS &&
+            c->cmsg_len == CMSG_LEN(sizeof(int))) {
+          int copy;
+          memcpy(&copy, CMSG_DATA(c), sizeof copy);
+          struct stat a{}, b{};
+          received = bytes[0] == 'B' && !memcmp(bytes + 1, &link.session, 4) &&
+                     !fstat(udp, &a) && !fstat(copy, &b) && a.st_dev == b.st_dev && a.st_ino == b.st_ino;
+          close(copy);
+        }
+        if (ack != '-') send(client, &ack, 1, MSG_NOSIGNAL);  // drop one reply after receiving the fd
+        close(client);
+      });
+      auto result = wifi::bind_carplay_socket(udp, link);
+      panel.join();
+      auto want = ack == '1' ? wifi::BindResult::kConfirmed : wifi::BindResult::kUnconfirmed;
+      check(received && result == want, "private bind session, socket and acknowledgement");
+    }
+  }
+  if (udp >= 0) {
+    wifi::on_fd_closed(udp);
+    close(udp);
+  }
+  if (server >= 0) close(server);
+  unlink(sun.sun_path);
+  rmdir(dir);
+}
+
+void test_carplay() {
+  // Synthetic DHCP and negotiated peer are deliberately different. Never
+  // select the peer from a route, SSID, gateway, or the subnet alone.
+  auto r = make_report("Display", wifi::kSecWpa2Psk, 5180, htonl(0xc0a80132));
+  r.carplay_peer = htonl(0xc0a80116);
+  r.carplay_session = 0x12345678;
+  wifi::set_client_connected(true);
+  strcpy(g_exe_path, "/usr/libexec/airplayd");
+  wifi::report(r);
+  check(!wifi::carplay_link(), "CarPlay is opt-in");
+  g_carplay = true;
+
+  // The pending token must be cancellable before Android associates or
+  // reports the first IPv4 address. A late callback survives neither an
+  // off/on cycle nor a request first announced with guest Wi-Fi off.
+  {
+    auto pending = r;
+    pending.carplay_peer = pending.ipv4_addr = pending.ipv4_mask = 0;
+    pending.associated = 0;
+    uint32_t cursor = wifi::latest_command_seq();
+    auto expect = [&](uint32_t op, const char* message) {
+      wifi::Command cmd{};
+      uint32_t next;
+      check(wifi::next_command(cursor, &cmd, &next) && cmd.op == op &&
+            cmd.arg == pending.carplay_session, message);
+      cursor = next;
+    };
+    wifi::report(pending);
+    check(!wifi::carplay_link(), "pending handoff grants no route");
+    expect(wifi::kCmdApproveCarPlay, "approve association only after learning its generation");
+    wifi::report(pending);
+    check(wifi::latest_command_seq() == cursor, "no duplicate approval");
+    check(!a80211_set(19, nullptr, 0).err, "power off before IPv4");
+    expect(wifi::kCmdLeaveCarPlay, "cancel pending request before DHCP");
+    uint32_t power[] = {1, 1, 1};
+    check(!a80211_set(19, power, sizeof power).err, "turn Wi-Fi back on");
+    wifi::report(r);
+    check(!wifi::carplay_link(), "late IPv4 after power cycle cannot restore a request");
+    check(!a80211_set(19, nullptr, 0).err, "power off before pending report");
+    pending.carplay_session = ++r.carplay_session;
+    wifi::report(pending);
+    expect(wifi::kCmdLeaveCarPlay, "deny a request announced while off");
+    check(!a80211_set(19, power, sizeof power).err, "power on for a new selection");
+    wifi::report(r);
+    check(!wifi::carplay_link(), "late report after denial stays revoked");
+    ++r.carplay_session;
+  }
+  wifi::report(r);
+  strcpy(g_exe_path, "/usr/libexec/another");
+  check(!wifi::carplay_link(), "unrelated processes keep Android's normal route");
+  strcpy(g_exe_path, "/usr/libexec/airplayd");
+  auto link = wifi::carplay_link();
+  check(link.local == r.ipv4_addr && link.mask == r.ipv4_mask && link.peer == r.carplay_peer &&
+        link.session == r.carplay_session, "session keeps real local address and negotiated peer");
+  for (uint32_t ip : {0u, 0x7f000001u, 0xc0a80100u, 0xc0a801ffu, 0xc0a80132u, 0xc0a80216u, 0xe00000fbu}) {
+    auto bad = r;
+    bad.carplay_peer = htonl(ip);
+    wifi::report(bad);
+    check(!wifi::carplay_link(), "reject invalid or off-link CarPlay peer");
+  }
+  for (uint32_t mask : {0u, 0xff00ff00u, 0xffffffffu}) {
+    auto bad = r;
+    bad.ipv4_mask = htonl(mask);
+    wifi::report(bad);
+    check(!wifi::carplay_link(), "require a real on-link prefix");
+  }
+  auto idle = r;
+  idle.associated = 0;
+  wifi::report(idle);
+  check(!wifi::carplay_link(), "disassociation revokes CarPlay");
+  idle = r;
+  idle.carplay_session = 0;
+  wifi::report(idle);
+  check(!wifi::carplay_link(), "peer without a session is not a binding");
+  trap::route = {htonl(0x0a000002), htonl(0xffffffff), 0, 0x25, true};
+  wifi::report(r);
+  check(!wifi::carplay_link(), "published VPN path denies a physical network override");
+  trap::route.flags = 0x2d;  // known cellular path
+  ++r.carplay_session;  // the VPN invalidated the earlier request
+  r.ipv4_gw = 0;
+  wifi::report(r);
+  auto current = wifi::carplay_link();
+  check(current.peer == link.peer && current.local == link.local && current.epoch != link.epoch,
+        "new association needs no default gateway and revokes older callbacks");
+  link = current;
+  uint32_t seq = wifi::latest_command_seq();
+  check(!a80211_set(19, nullptr, 0).err && !wifi::carplay_link(), "guest off revokes display at once");
+  wifi::Command command{};
+  uint32_t cursor;
+  check(wifi::next_command(seq, &command, &cursor) && command.op == wifi::kCmdLeaveCarPlay &&
+        command.arg == current.session, "release only the session the guest turned off");
+  uint32_t power[] = {1, 1, 1};
+  check(!a80211_set(19, power, sizeof power).err, "power on again");
+  wifi::report(r);
+  check(!wifi::carplay_link(), "an old report cannot resurrect the released network");
+  ++r.carplay_session;
+  wifi::report(r);
+  check(wifi::carplay_link().session == r.carplay_session, "fresh association allowed");
+  check(wifi::bind_carplay_socket(-1, link) == wifi::BindResult::kNotSent, "old binding request rejected");
+  test_carplay_bind(wifi::carplay_link());
+  int pair[2];
+  if (!socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, pair)) {
+    check(wifi::watch_carplay_socket(pair[0], wifi::carplay_link()), "watch a private test socket");
+    trap::surviving_alias = dup(pair[0]);
+    check(trap::surviving_alias >= 0, "duplicate the watched socket");
+    wifi::on_fd_closed(pair[0]);
+    close(pair[0]);
+    pollfd p{pair[1], POLLIN, 0};
+    check(poll(&p, 1, 0) == 0, "closing one descriptor keeps its alias alive");
+    wifi::set_client_connected(false);
+    char byte;
+    check(poll(&p, 1, 1000) > 0 && recv(pair[1], &byte, 1, MSG_DONTWAIT) == 0,
+          "panel disconnect shuts down the remaining alias");
+    wifi::on_fd_closed(trap::surviving_alias);
+    close(trap::surviving_alias);
+    trap::surviving_alias = -1;
+    close(pair[1]);
+  } else {
+    check(false, "CarPlay test socketpair");
+  }
+  wifi::set_client_connected(true);
+  check(!wifi::carplay_link(), "panel reconnect waits for a new report");
+  wifi::set_client_connected(false);
+  g_carplay = false;
+  g_exe_path[0] = 0;
+}
+
+void test_bad_guest_pointers() {
+  const size_t page = static_cast<size_t>(getpagesize());
+  uint8_t* bad = g_guest_mem + 0x20000;
+  uint8_t* ro = g_guest_mem + 0x30000;
+  check(mprotect(bad, page, PROT_NONE) == 0, "mprotect PROT_NONE bad page");
+
+  auto make_ro_req = [&](uint32_t type, uint64_t data, uint32_t len) {
+    check(mprotect(ro, page, PROT_READ | PROT_WRITE) == 0, "unlock ro page");
+    auto* r = reinterpret_cast<A80211Req*>(ro);
+    memset(r, 0, sizeof *r);
+    memcpy(r->ifname, "en0", 4);
+    r->req_type = type;
+    r->req_data = data;
+    r->req_len = len;
+    check(mprotect(ro, page, PROT_READ) == 0, "lock ro page");
+    return reinterpret_cast<uint64_t>(r);
+  };
+
+  // Seed an associated Wi-Fi report so SSID (1) and CURRENT_NETWORK (103) reach copy_out.
+  wifi::Report rep{};
+  rep.powered = 1;
+  rep.associated = 1;
+  rep.rssi = -50;
+  rep.frequency = 5180;
+  rep.security = 2;
+  rep.ssid_len = 4;
+  memcpy(rep.ssid, "Test", 4);
+  wifi::report(rep);
+
+  trap::Sys res{};
+  // Bad ioctl arg pointer.
+  check(wifi::handle_ioctl(0, kSiocGA80211, reinterpret_cast<uint64_t>(bad), &res) &&
+            res.err == darwin::EFAULT_,
+        "SIOCGA80211 bad arg returns EFAULT");
+
+  // Valid request placed on a read-only page: write-back of req_val/req_len fails with EFAULT.
+  check(wifi::handle_ioctl(0, kSiocGA80211, make_ro_req(15, 0, 0), &res) &&
+            res.err == darwin::EFAULT_,
+        "SIOCGA80211 OP_MODE ro arg returns EFAULT");
+  check(wifi::handle_ioctl(0, kSiocGA80211, make_ro_req(13, 0, 0), &res) &&
+            res.err == darwin::EFAULT_,
+        "SIOCGA80211 STATE ro arg returns EFAULT");
+  check(wifi::handle_ioctl(0, kSiocGA80211, make_ro_req(1, reinterpret_cast<uint64_t>(g_guest_mem + 256), 32), &res) &&
+            res.err == darwin::EFAULT_,
+        "SIOCGA80211 SSID ro arg returns EFAULT");
+
+  // req_data on PROT_NONE and PROT_READ pages for CARD_CAPABILITIES (12) and POWER (19).
+  check(mprotect(ro, page, PROT_READ) == 0, "ro page read-only");
+  auto call_get = [&](uint32_t type, void* data, uint32_t len) {
+    auto* r = reinterpret_cast<A80211Req*>(g_guest_mem);
+    memset(r, 0, sizeof *r);
+    memcpy(r->ifname, "en0", 4);
+    r->req_type = type;
+    r->req_data = reinterpret_cast<uint64_t>(data);
+    r->req_len = len;
+    trap::Sys out{};
+    check(wifi::handle_ioctl(0, kSiocGA80211, reinterpret_cast<uint64_t>(r), &out),
+          "SIOCGA80211 handled for bad data");
+    return out.err;
+  };
+  check(call_get(12, bad, 32) == darwin::EFAULT_, "CARD_CAPABILITIES bad req_data returns EFAULT");
+  check(call_get(12, ro, 32) == darwin::EFAULT_, "CARD_CAPABILITIES ro req_data returns EFAULT");
+  check(call_get(19, bad, 24) == darwin::EFAULT_, "POWER bad req_data returns EFAULT");
+  check(call_get(19, ro, 24) == darwin::EFAULT_, "POWER ro req_data returns EFAULT");
+
+  // CURRENT_NETWORK (103) exercises fill_scan_entry copy_in + give_guest copy_out.
+  check(call_get(103, bad, 0x100) == darwin::EFAULT_, "CURRENT_NETWORK bad req_data returns EFAULT");
+  check(call_get(103, ro, 0x100) == darwin::EFAULT_, "CURRENT_NETWORK ro req_data returns EFAULT");
+
+  // SCAN_REQ (10) with unreadable req_data returns EFAULT.
+  check(a80211_set_at(10, reinterpret_cast<uint64_t>(bad), 0x80).err == darwin::EFAULT_,
+        "SCAN_REQ bad req_data returns EFAULT");
+
+  // set_kev_filter with unreadable arg returns EFAULT.
+  int fd = wifi::open_kev_socket();
+  check(fd >= 0, "open_kev_socket for bad filter");
+  check(wifi::set_kev_filter(fd, reinterpret_cast<uint64_t>(bad), &res) &&
+            res.err == darwin::EFAULT_,
+        "set_kev_filter bad arg returns EFAULT");
+  wifi::on_fd_closed(fd);
+  close(fd);
+
+  check(mprotect(bad, page, PROT_READ | PROT_WRITE) == 0, "restore bad page");
+  check(mprotect(ro, page, PROT_READ | PROT_WRITE) == 0, "restore ro page");
+}
+
 }  // namespace
 
 int main() {
@@ -823,6 +1132,8 @@ int main() {
   test_socket_and_security();
   test_events_and_handover();
   test_scans_and_commands();
+  test_carplay();
+  test_bad_guest_pointers();
 
   if (g_failures) {
     fprintf(stderr, "wifitest: %d failure(s)\n", g_failures);

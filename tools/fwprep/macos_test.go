@@ -8,6 +8,7 @@ import (
 	"math"
 	"reflect"
 	"regexp"
+	"slices"
 	"testing"
 
 	"github.com/blacktop/go-plist"
@@ -381,5 +382,55 @@ func TestPruneMacSystemLibraryTreeStateMalformed(t *testing.T) {
 		nil,
 	} {
 		pruneMacSystemLibraryTreeState(doc) // must not panic
+	}
+}
+
+// StorageKit's copyPhysicalStoresMediaWithDADisk: from a container's whole disk, its parent
+// (the container scheme), then that scheme's parents that are IOMedia: the partition. With
+// none, storagekitd retries every 100 ms. Volumes sit under their container's disk.
+func TestMacAPFSPhysicalStores(t *testing.T) {
+	dt := &dtNode{props: []dtProp{{name: "model", value: []byte("MacBookAir10,1\x00")}}}
+	parent := map[*regNode]*regNode{}
+	byBSD := map[string]*regNode{}
+	var walk func(n *regNode)
+	walk = func(n *regNode) {
+		if v, i := n.props.get("BSD Name"); i >= 0 {
+			if byBSD[string(v.(vStr))] != nil {
+				t.Errorf("BSD Name %s twice", v)
+			}
+			byBSD[string(v.(vStr))] = n
+		}
+		for _, c := range n.children {
+			parent[c] = n
+			walk(c)
+		}
+	}
+	walk(buildMacRegistry(dt))
+	isMedia := func(n *regNode) bool { return n != nil && slices.Contains(n.chain, "IOMedia") }
+	for disk, store := range map[string]string{"disk1": "disk0s1", "disk2": "disk0s2"} {
+		d := byBSD[disk]
+		if d == nil || d.class != "AppleAPFSMedia" || !isMedia(d) {
+			t.Fatalf("%s: %v, want an AppleAPFSMedia", disk, d)
+		}
+		scheme := parent[d]
+		if scheme == nil || scheme.class != "AppleAPFSContainerScheme" {
+			t.Fatalf("%s's parent: %v, want AppleAPFSContainerScheme", disk, scheme)
+		}
+		if p := parent[scheme]; !isMedia(p) || p != byBSD[store] {
+			t.Errorf("%s's physical store: %v, want %s", disk, p, store)
+		}
+		if len(d.children) != 1 || d.children[0].class != "AppleAPFSContainer" {
+			t.Errorf("%s holds %v, want its AppleAPFSContainer", disk, d.children)
+		}
+	}
+	for _, vol := range []string{"disk1s1", "disk1s2", "disk1s3", "disk2s3"} {
+		v := byBSD[vol]
+		if v == nil || v.class != "AppleAPFSVolume" || parent[parent[v]] != byBSD[vol[:5]] {
+			t.Errorf("%s: %v, want a volume of %s's container", vol, v, vol[:5])
+		}
+	}
+	// The volumes keep the UUIDs they had as disk0s1sN (the Data volume was made with them).
+	if u, _ := byBSD["disk1s1"].props.get("UUID"); u != vStr(macVolumeUUID("disk0s1s1")) {
+		t.Errorf("System volume UUID %v changed", u)
 	}
 }

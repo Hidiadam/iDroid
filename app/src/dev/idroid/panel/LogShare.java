@@ -43,11 +43,13 @@ final class LogShare {
     /** Writes the archive (on a thread of the caller's: it reads megabytes) and returns it. */
     static File collect(Context c) throws IOException {
         return archive(LogProvider.dir(c), out -> {
-            File home = Kernel.home(c);
+            Device guest = Device.current(c);
+            File home = guest.home(c);
             text(out, "device.txt", "Collected " + new Date() + "\n\n" + SettingsActivity.device(c)
                     + ThermalSnapshot.describe(new File("/sys"), thermalStatus(c)) + "\n"
                     + "- Saved IPv4 default route: " + NetworkSummary.ipv4(new File(home, "network-v4"))
                     + "\n- GPU driver: " + Gpu.driverSummary(c, home)
+                    + ExitReport.archiveDetail(c, guest.system)
                     + "\n\n" + listing(home));
             for (String name : LOGS) tail(out, name, new File(home, name), LOG_TAIL);
             for (String name : SETTINGS) tail(out, name, new File(home, name), LOG_TAIL);
@@ -271,32 +273,77 @@ final class LogShare {
         Process p;
         try {
             p = new ProcessBuilder("logcat", "-d", "-v", "threadtime").redirectErrorStream(true).start();
-        } catch (IOException e) {
+        } catch (IOException | SecurityException e) {
             text(out, "logcat.txt", "logcat did not start: " + e + "\n");
             return;
         }
-        // Read it all, keeping the end: a ring of LOGCAT_TAIL bytes.
-        byte[] ring = new byte[(int) LOGCAT_TAIL];
+        try {
+            writeLogcat(out, p.getInputStream(), (int) LOGCAT_TAIL);
+        } finally {
+            p.destroy();
+        }
+    }
+
+    static void writeLogcat(ZipOutputStream out, InputStream source, int limit) throws IOException {
+        byte[] ring = new byte[limit];
         long total = 0;
-        try (InputStream in = p.getInputStream()) {
+        boolean complete = true, startsLine = true;
+        try (InputStream in = source) {
             byte[] buf = new byte[64 << 10];
             for (int n; (n = in.read(buf)) > 0; total += n)
                 for (int i = 0; i < n; ) {
                     int at = (int) ((total + i) % ring.length), k = Math.min(n - i, ring.length - at);
+                    // The last overwritten byte immediately precedes the retained tail.
+                    if (total + i >= limit) startsLine = ring[at + k - 1] == '\n';
                     System.arraycopy(buf, i, ring, at, k);
                     i += k;
                 }
-        } finally {
-            p.destroy();
+        } catch (IOException ignored) {
+            complete = false;  // Keep the bytes already read and the other files in the ZIP.
         }
+        int size = (int) Math.min(total, limit);
+        int start = total > limit ? (int) (total % limit) : 0;
         out.putNextEntry(new ZipEntry("logcat.txt"));
-        if (total <= ring.length) out.write(ring, 0, (int) total);
-        else {
-            int at = (int) (total % ring.length);
-            out.write(ring, at, ring.length - at);
-            out.write(ring, 0, at);
-        }
+        out.write(ring, start, size - start);
+        if (start > 0) out.write(ring, 0, start);
         out.closeEntry();
+
+        String range;
+        try {
+            range = logcatRange(ring, start, size, startsLine);
+        } catch (RuntimeException ignored) {
+            range = "unavailable"; // Optional diagnostics must never cost the raw log.
+        }
+        text(out, "logcat-coverage.txt", "Bytes omitted by iDroid: " + (total - size)
+                + "\nRead completed: " + complete + "\nFirst and last threadtime (device local): " + range
+                + "\nAndroid may already have discarded earlier entries.\n");
+    }
+
+    // Only inspect fixed-width threadtime prefixes of complete lines. Never decode the log body.
+    private static String logcatRange(byte[] ring, int start, int size, boolean startsLine) {
+        String mask = "##-## ##:##:##.### ";
+        byte[] stamp = new byte[mask.length()];
+        byte[] first = null, last = new byte[mask.length() - 1];
+        int length = startsLine ? 0 : -1;
+        int at = start;
+        for (int i = 0; i < size; i++) {
+            byte b = ring[at++];
+            if (at == ring.length) at = 0;
+            if (b == '\n') {
+                if (length == stamp.length) {
+                    System.arraycopy(stamp, 0, last, 0, last.length);
+                    if (first == null) first = last.clone();
+                }
+                length = 0;
+            } else if (length >= 0 && length < stamp.length) {
+                char expected = mask.charAt(length);
+                if (expected == '#' ? b >= '0' && b <= '9' : b == expected) stamp[length++] = b;
+                else length = -1;
+            }
+        }
+        if (first == null) return "unavailable";
+        return new String(first, java.nio.charset.StandardCharsets.US_ASCII) + " to "
+                + new String(last, java.nio.charset.StandardCharsets.US_ASCII);
     }
 
     /** The newest of iOS's crash reports in a directory. */

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="phone_display">डिस्प्ले</string>
+    <string name="display_next_boot">अगले iPhone बूट पर लागू होता है।</string>
+    <string name="phone_zoom">इंटरफ़ेस का आकार</string>
+    <string name="phone_quality">रेंडरिंग गुणवत्ता</string>
+    <string name="phone_quality_no_clock">स्टेटस बार में घड़ी नहीं</string>
+    <string name="phone_pixel_perfect">पिक्सेल-परफेक्ट डिस्प्ले</string>
+    <string name="phone_pixel_perfect_detail">फ़िट होने पर iPhone डिस्प्ले को काले बॉर्डर के साथ 1:1 पर केंद्रित करता है। छोटी विंडो में फ़िट करने के लिए छोटा करता है।</string>
+    <string name="phone_points">%1$d pt चौड़ाई · कम पॉइंट्स इंटरफ़ेस को बड़ा करते हैं</string>
+    <string name="phone_points_native">%1$d pt चौड़ाई · 3× पर इस स्क्रीन के रेज़ोल्यूशन से मेल खाता है</string>
+    <string name="phone_points_auto">ऑटो · %1$d pt (%3$d× पर %2$s, स्क्रीन में फ़िट)</string>
+    <string name="phone_points_auto_native">ऑटो · %1$d pt (%3$d× पर %2$s, नेटिव 1:1)</string>
+    <string name="phone_points_auto_min">ऑटो · %1$d pt (%3$d× पर %2$s, सबसे छोटी चौड़ाई)</string>
+    <string name="phone_points_auto_fallback">ऑटो · %1$d pt (%3$d× पर %2$s)</string>
+    <string name="phone_points_auto_cpu">ऑटो · CPU का उपयोग करने पर, %1$d pt (2× पर %2$s)</string>
+    <string name="phone_next_boot">सहेजा गया। लागू करने के लिए Android ऐप सेटिंग्स में iDroid को फ़ोर्स स्टॉप करें और फिर से खोलें। डिफ़ॉल्ट 3× पर 390 pt है।</string>
+    <string name="phone_quality_auto">ऑटो · बूट पर Android बैटरी सेवर के साथ 2×, अन्यथा 3×</string>
+    <string name="settings_dynamic_island">Dynamic Island</string>
+    <string name="settings_dynamic_island_off">बंद</string>
+    <string name="settings_dynamic_island_activities">लाइव गतिविधियों के साथ</string>
+    <string name="settings_dynamic_island_always">हमेशा</string>
+    <string name="settings_dynamic_island_detail">iOS अपना Dynamic Island वहाँ दिखाता है जहाँ iPhone 14 का नॉच है, इंटरफ़ेस के आकार के अनुसार। लाइव गतिविधियों के साथ, आइलैंड केवल तभी दिखाई देता है जब कोई चल रही हो; हमेशा विकल्प में यह निष्क्रिय होने पर भी iPhone की तरह अपना पिल दिखाता है। अगले iPhone बूट पर लागू होता है।</string>
+</resources>

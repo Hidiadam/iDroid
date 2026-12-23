@@ -138,7 +138,20 @@ static bool cache_links(const char* base_guest, bool nested_records) {
   std::string source = std::string(base_guest) + "/Blobs/hash";
   std::string rec_guest = std::string(base_guest) + (nested_records ? "/Records/part/Resource/key-blob" : "/Records/key-blob");
   bool ok = path::link_fallback(hash.c_str(), record.c_str(), EACCES) == 0 && check(source.c_str(), 2);
-  if (ok) ok = path::link_fallback(body, other.c_str(), EPERM) == 0 && check(source.c_str(), 3);
+  // A second link starts from the hash again, now the alias link_fallback left there (WebKit
+  // links the hash to each record): linkat takes the alias for the body it stands for.
+  char alias[path::kMax];
+  if (ok) ok = path::blob_alias(hash.c_str(), alias) && !strcmp(alias, body);
+  // A guest's own link to the hash leads to the body too, but is no alias: it stays a link.
+  std::string guest_link = blobs + "/guest-link";
+  if (ok && symlink("hash", guest_link.c_str())) ok = false;
+  if (ok && path::blob_alias(guest_link.c_str(), alias)) {
+    fprintf(stderr, "FAIL a guest link to the hash alias taken for one\n");
+    ok = false;
+  }
+  unlink(guest_link.c_str());
+  if (ok) ok = path::link_fallback(alias, other.c_str(), EPERM) == 0 && check(source.c_str(), 3);
+  if (ok) ok = check((std::string(base_guest) + (nested_records ? "/Records/part/Resource/other-blob" : "/Records/other-blob")).c_str(), 3);
   if (ok) ok = check(rec_guest.c_str(), 3);
   if (path::unlink_file(record.c_str()) || !check(source.c_str(), 2)) ok = false;
   if (path::unlink_file(other.c_str()) || !check(source.c_str(), 1)) ok = false;
@@ -193,6 +206,27 @@ int main() {
     ++failures;
   }
   at("/WebKitCache", p); rmdir(p);
+  // A guest's own links are no aliases of a body: outside a cache, and inside one.
+  char alias[path::kMax];
+  at("/link", p);
+  if (path::blob_alias(p, alias)) {
+    fprintf(stderr, "FAIL an ordinary link taken for a blob alias\n");
+    ++failures;
+  }
+  at("/NetworkCache", p); mkdir(p, 0700);
+  at("/NetworkCache/Blobs", p); mkdir(p, 0700);
+  at("/NetworkCache/Blobs/real", p); if (FILE* f = fopen(p, "w")) fclose(f);
+  at("/NetworkCache/Blobs/guest-link", p); symlink("real", p);
+  if (path::blob_alias(p, alias)) {
+    fprintf(stderr, "FAIL a guest link in Blobs taken for a blob alias\n");
+    ++failures;
+  } else {
+    printf("ok blob aliases are publish_blob's links only\n");
+  }
+  unlink(p);
+  at("/NetworkCache/Blobs/real", p); unlink(p);
+  at("/NetworkCache/Blobs", p); rmdir(p);
+  at("/NetworkCache", p); rmdir(p);
 
   // A path through directories: "." and ".." take back what they follow.
   at("/dir/file", want);
@@ -400,6 +434,14 @@ int main() {
       if (fd >= 0) close(fd);
     }
 
+    // /usr/local is Data's (a firmlink): writable, as the rest of /usr is not.
+    if (!darwin::is_macos_sealed_guest_path("/usr/lib/a") || darwin::is_macos_sealed_guest_path("/usr/local/share") ||
+        darwin::is_macos_sealed_guest_path("/usr/local") || !darwin::is_macos_sealed_guest_path("/usr/localx")) {
+      fprintf(stderr, "FAIL /usr/local writable on a sealed system\n");
+      ++failures;
+    } else {
+      printf("ok /usr/local writable on a sealed system\n");
+    }
     // Excluded writable subtree (/usr/local) must reflect symlink replacement even when ssv=true.
     at("/usr/local/a", want);
     expect("/usr/local/link", 0, want);

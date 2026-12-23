@@ -1,0 +1,33 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="ipa_history">Istoric instalări IPA</string>
+    <string name="ipa_history_detail">Progres, înregistrare și rezultate de revenire</string>
+    <string name="ipa_status_error">Nu s-a putut salva starea instalării.</string>
+    <string name="ipa_none">Nu există încă instalări în acest mediu.</string>
+    <string name="ipa_note">Înregistrarea nu verifică prima lansare. Poți închide acest panou cât timp instalarea continuă.</string>
+    <string name="ipa_queued_job">În așteptare</string>
+    <string name="ipa_unpacking">Se despachetează</string>
+    <string name="ipa_waiting">Se așteaptă iOS</string>
+    <string name="ipa_checking">Se verifică aplicația</string>
+    <string name="ipa_moving">Se înlocuiește pachetul aplicației</string>
+    <string name="ipa_registering">Se înregistrează în iOS</string>
+    <string name="ipa_installed">Înregistrată în iOS</string>
+    <string name="ipa_restoring">Se restaurează versiunea anterioară</string>
+    <string name="ipa_restored">Actualizare eșuată · Versiunea anterioară a fost restaurată</string>
+    <string name="ipa_recovery">Recuperare în așteptare · Repornește iOS pentru a reîncerca</string>
+    <string name="ipa_invalid">Validarea aplicației a eșuat</string>
+    <string name="ipa_failed">Instalare eșuată</string>
+    <string name="ipa_unpack_failed">Despachetarea a eșuat</string>
+    <string name="ipa_interrupted">Despachetare întreruptă · Selectează din nou fișierul IPA</string>
+    <string name="ipa_unpacked">%1$s despachetat</string>
+    <string name="ipa_result_unknown">Se așteaptă rezultatul instalării</string>
+    <string name="ipa_move_reason">Nu s-a putut muta pachetul aplicației.</string>
+    <string name="ipa_register_reason">LaunchServices nu a reușit să înregistreze aplicația.</string>
+    <string name="ipa_interrupted_reason">Instalarea a fost întreruptă.</string>
+    <string name="ipa_bad_executable">Executabilul aplicației lipsește sau este incomplet.</string>
+    <string name="ipa_no_arm64">Această aplicație nu are suport ARM64. Selectează o versiune ARM64.</string>
+    <string name="ipa_store_encrypted">App Store a criptat această aplicație. Selectează o versiune necriptată de la dezvoltator.</string>
+    <string name="ipa_bad_info">Metadatele aplicației din Info.plist lipsesc sau sunt invalide.</string>
+    <string name="ipa_bad_payload">Payload trebuie să conțină exact o aplicație.</string>
+    <string name="ipa_no_receipt">Rezultatul instalării nu este disponibil. Verifică ecranul principal.</string>
+</resources>

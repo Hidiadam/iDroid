@@ -1,0 +1,13 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="clip_send">Tekst naar iOS verzenden</string>
+    <string name="clip_get">Tekst van iOS kopiëren</string>
+    <string name="clip_send_mac">Android-tekst naar Mac-klembord kopiëren</string>
+    <string name="clip_get_mac">Mac-tekst naar Android-klembord kopiëren</string>
+    <string name="clip_ok">Tekst gekopieerd</string>
+    <string name="clip_failed">Geen tekst of klembord niet beschikbaar</string>
+    <string name="clip_long">Tekst is langer dan 4087 UTF-8-bytes</string>
+    <string name="clip_long_mac">Tekst is langer dan 65.534 UTF-8-bytes</string>
+    <string name="clip_title">Klembord</string>
+    <string name="clip_detail">Platte tekst overdragen via iDroid Assistant</string>
+</resources>

@@ -1,0 +1,126 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="settings_mac_mouse">Aanraken als muis</string>
+    <string name="settings_mac_mouse_detail">In Aanraken als muis tik je om te klikken of schuif je om te slepen. Tik met twee vingers voor een rechterklik of schuif ze om te scrollen. Houd de aanwijzerknop op de toetsenbalk ingedrukt om een modus te kiezen.</string>
+    <string name="mac_command_key">Command en Mac-sneltoetsen</string>
+    <string name="mac_shortcut_undo">Ongedaan maken</string>
+    <string name="mac_shortcut_redo">Opnieuw</string>
+    <string name="mac_shortcut_find">Zoeken</string>
+    <string name="mac_shortcut_save">Bewaren</string>
+    <string name="mac_shortcut_full_screen">Volledig scherm</string>
+    <string name="mac_unicode_input">Typ met de Android-invoermethode. Gebruik tijdelijk Unicode Hex Input op de Mac.</string>
+    <string name="mac_unicode_unavailable">Unicode-invoer is niet beschikbaar. Log in op de Mac en probeer het opnieuw.</string>
+    <string name="mac_unicode_modifier">Niets verzonden. Laat de speciale toetsen los voordat je tekst invoert.</string>
+    <string name="mac_unicode_unsupported">Niets verzonden. Deze tekst bevat niet-ondersteunde tekens. Gebruik Klembord om deze naar de Mac te kopiëren.</string>
+    <string name="mac_unicode_retry">Tekst niet verzonden. Wacht tot het typen klaar is en probeer dan maximaal 256 tekens per keer.</string>
+    <string name="mac_desktop_title">Bureaublad op een computer</string>
+    <string name="mac_desktop_summary_off">Gebruik macOS op volledig scherm op een computer via scrcpy of extern scherm</string>
+    <string name="mac_desktop_summary_on">Klaar · %1$s</string>
+    <string name="mac_desktop_summary_connected">Scherm verbonden · %1$s</string>
+
+    <string name="mac_desktop_status_heading">Omgevingscontrole</string>
+    <string name="mac_desktop_check_android">Android en UHID-invoer</string>
+    <string name="mac_desktop_check_android_uhid">Android %1$s (API %2$d): virtueel scherm + UHID-muis &amp; toetsenbord ondersteund</string>
+    <string name="mac_desktop_check_android_mirror">Android %1$s (API %2$d): Spiegelen + UHID of Extern scherm aanbevolen (Android 15+ nodig voor UHID-muis op virtueel scherm)</string>
+    <string name="mac_desktop_check_android_sdk">Android %1$s (API %2$d): SDK virtueel scherm of modus Extern scherm (Android 11+ nodig voor UHID &amp; audio)</string>
+    <string name="mac_desktop_check_android_mirror_sdk">Android %1$s (API %2$d): Spiegelen (SDK) of modus Extern scherm (Android 10+ nodig voor virtueel scherm, Android 11+ voor UHID &amp; audio)</string>
+    <string name="mac_desktop_check_dev">Opties voor ontwikkelaars</string>
+    <string name="mac_desktop_check_dev_on">Ingeschakeld</string>
+    <string name="mac_desktop_check_dev_off">Uit: schakel in bij Over telefoon (tik 7 keer op Build-nummer) om ADB en scrcpy te gebruiken</string>
+    <string name="mac_desktop_check_adb">USB-foutopsporing</string>
+    <string name="mac_desktop_check_adb_on">Ingeschakeld</string>
+    <string name="mac_desktop_check_adb_off">Uit: schakel USB-foutopsporing in bij Opties voor ontwikkelaars zodat scrcpy vanaf een computer verbinding kan maken</string>
+    <string name="mac_desktop_check_display">Extern scherm</string>
+    <string name="mac_desktop_check_display_found">Verbonden: %1$s</string>
+    <string name="mac_desktop_check_display_none">Nog niets verbonden — sluit USB-C HDMI/DP aan of voer scrcpy uit op je computer</string>
+
+    <string name="mac_desktop_setup_heading">Computerconfiguratie (scrcpy)</string>
+    <string name="mac_desktop_setup_body">Installeer scrcpy (v3.3 of nieuwer aanbevolen) en ADB op je computer en verbind je telefoon via USB of draadloze ADB. Schakel Bureaublad op een computer in of tik op Start voordat je een opdracht met aangepaste resolutie uitvoert. Kies het besturingssysteem van je computer rechtsboven in het opdrachtvak:</string>
+    <string name="mac_desktop_setup_install_label">scrcpy installeren</string>
+    <string name="mac_desktop_setup_linux_note">Als je Linux-distributie een oudere scrcpy (&lt; 3.3) meelevert, download dan de nieuwste release van GitHub.</string>
+    <string name="mac_desktop_setup_releases">scrcpy Releases openen</string>
+    <string name="mac_desktop_setup_done">Ik heb scrcpy geïnstalleerd</string>
+    <string name="mac_desktop_setup_reopen">Handleiding voor computerconfiguratie</string>
+    <string name="mac_desktop_setup_reopen_detail">Installatie- en ADB-instructies voor scrcpy (tik om opnieuw te bekijken)</string>
+
+    <string name="mac_desktop_launch_heading">Starten &amp; opdracht</string>
+    <string name="mac_desktop_launch_cmd_label">Startopdracht</string>
+    <string name="mac_desktop_launch_tip_macos">Gebruikt Rechts-Option als eigen sneltoets van scrcpy zodat Cmd, Ctrl en Links-Option naar macOS gaan. Als scrcpy meerdere ADB-apparaten meldt (bijv. USB + draadloos), voeg dan -d (USB) of -e (draadloos) toe.</string>
+    <string name="mac_desktop_launch_tip_pc">Gebruikt Rechts-Ctrl als eigen sneltoets van scrcpy zodat Ctrl, Alt en Super/Win naar macOS gaan. Als scrcpy meerdere ADB-apparaten meldt (bijv. USB + draadloos), voeg dan -d (USB) of -e (draadloos) toe.</string>
+    <string name="mac_desktop_launch_external_note">Sluit je USB-C HDMI/DP-monitor aan of schakel DeX / bureaubladmodus in en tik op Start. macOS schakelt automatisch over naar het externe scherm en maakt van dit telefoonscherm een trackpad.</string>
+    <string name="mac_desktop_copy">Kopiëren</string>
+    <string name="mac_desktop_copied">Gekopieerd</string>
+    <string name="mac_desktop_share">Delen</string>
+    <string name="mac_desktop_share_title">scrcpy-opdracht delen</string>
+    <string name="mac_desktop_start">Start</string>
+    <string name="mac_desktop_restarting">macOS herstarten…</string>
+
+    <string name="mac_desktop_options_heading">Scherm &amp; invoer</string>
+    <string name="mac_desktop_enable">Bureaublad op een computer inschakelen</string>
+    <string name="mac_desktop_enable_on">Gebruikt de onderstaande resolutie- en invoervoorkeuren wanneer macOS opstart</string>
+    <string name="mac_desktop_enable_off">Uit: gebruikt de standaard scherm- of externe scherminstellingen</string>
+    <string name="mac_desktop_resolution">Resolutie &amp; beeldverhouding</string>
+    <string name="mac_desktop_resolution_auto_detail">Auto · komt overeen met doelscherm (%1$s)</string>
+    <string name="mac_desktop_resolution_custom_detail">Aangepast · %1$s</string>
+    <string name="mac_desktop_custom_title">Aangepaste resolutie</string>
+    <string name="mac_desktop_custom_hint">Liggende pixels (breedte 640–3840, hoogte 480–2560, afgerond op even waarden)</string>
+    <string name="mac_desktop_custom_width">Breedte (px)</string>
+    <string name="mac_desktop_custom_height">Hoogte (px)</string>
+
+    <string name="mac_desktop_mode">Verbindingsmodus</string>
+    <string name="mac_desktop_mode_virtual_uhid">Virtueel scherm + UHID</string>
+    <string name="mac_desktop_mode_virtual_uhid_desc">Computervenster op volledig scherm in exacte beeldverhouding met hardware UHID-toetsenbord &amp; muis (Android 15+)</string>
+    <string name="mac_desktop_mode_mirror_uhid">Spiegelen + UHID</string>
+    <string name="mac_desktop_mode_mirror_uhid_desc">Volledig UHID-toetsenbord &amp; muis op Android 11–14 (schakelt telefoonscherm uit)</string>
+    <string name="mac_desktop_mode_virtual_sdk">Virtueel scherm (SDK)</string>
+    <string name="mac_desktop_mode_virtual_sdk_desc">Virtueel computervenster met SDK-muis &amp; toetsenbord (Android 10–14)</string>
+    <string name="mac_desktop_mode_mirror_sdk">Spiegelen (SDK)</string>
+    <string name="mac_desktop_mode_mirror_sdk_desc">Compatibele schermspiegeling met SDK-invoer voor Android 8.0–9</string>
+    <string name="mac_desktop_mode_external">Extern scherm / DeX</string>
+    <string name="mac_desktop_mode_external_desc">Direct USB-C HDMI/DP, DeX of bureaubladscherm voor ontwikkelaars zonder scrcpy</string>
+
+    <string name="mac_desktop_video_codec">Videocodec</string>
+    <string name="mac_desktop_video_codec_h265">H.265 (HEVC)</string>
+    <string name="mac_desktop_video_codec_h265_desc">Hogere compressie-efficiëntie voor scherpere tekst en kleurovergangen (aanbevolen indien ondersteund)</string>
+    <string name="mac_desktop_video_codec_h264">H.264 (AVC)</string>
+    <string name="mac_desktop_video_codec_h264_desc">Breedste encodercompatibiliteit voor oudere apparaten</string>
+    <string name="mac_desktop_video_codec_av1">AV1</string>
+    <string name="mac_desktop_video_codec_av1_desc">Hoogste compressie-efficiëntie op apparaten met een hardware-AV1-encoder</string>
+
+    <string name="mac_desktop_video_bitrate">Videobitsnelheid</string>
+    <string name="mac_desktop_video_bitrate_24">24 Mbps</string>
+    <string name="mac_desktop_video_bitrate_24_desc">Lagere bandbreedte — goed voor draadloze ADB</string>
+    <string name="mac_desktop_video_bitrate_40">40 Mbps</string>
+    <string name="mac_desktop_video_bitrate_40_desc">Gebalanceerde details en kleurhelderheid (aanbevolen)</string>
+    <string name="mac_desktop_video_bitrate_60">60 Mbps</string>
+    <string name="mac_desktop_video_bitrate_60_desc">Hoge kwaliteit voor QHD / WQXGA via USB</string>
+    <string name="mac_desktop_video_bitrate_80">80 Mbps</string>
+    <string name="mac_desktop_video_bitrate_80_desc">Maximale beeldkwaliteit via USB</string>
+
+    <string name="mac_desktop_full_range_color">Volledig bereik BT.709-kleur</string>
+    <string name="mac_desktop_full_range_color_on">Vraagt volledige 0–255 BT.709-uitvoer aan om fletse kleuren te verminderen (color-range=1, color-standard=1)</string>
+    <string name="mac_desktop_full_range_color_off">Gebruikt het standaard kleurbereik en matrix van de encoder</string>
+
+    <string name="mac_desktop_swap_alt_cmd">Alt ↔ Cmd omwisselen</string>
+    <string name="mac_desktop_swap_alt_cmd_on">Alt werkt als Command (⌘) en Meta/Win werkt als Option (⌥) — handig op Windows-/Linux-toetsenborden</string>
+    <string name="mac_desktop_swap_alt_cmd_off">Standaardtoewijzing: Alt → Option (⌥), Meta/Win/Cmd → Command (⌘)</string>
+    <string name="mac_desktop_natural_scroll">Natuurlijk scrollen</string>
+    <string name="mac_desktop_natural_scroll_on">Scrollrichting komt overeen met vingerbeweging op het trackpad</string>
+    <string name="mac_desktop_natural_scroll_off">Standaard scrollrichting voor computermuiswiel</string>
+    <string name="mac_desktop_hide_overlay">Zwevende toetsenbordknop verbergen</string>
+    <string name="mac_desktop_hide_overlay_on">Verbergt de zwevende knop ⌨ terwijl een fysiek toetsenbord is aangesloten</string>
+    <string name="mac_desktop_hide_overlay_off">Laat de zwevende knop ⌨ op het scherm staan indien ingeschakeld in Instellingen</string>
+    <string name="mac_desktop_forward_audio">Audio doorsturen naar computer</string>
+    <string name="mac_desktop_forward_audio_on">Streamt macOS-geluid via scrcpy naar de luidsprekers van je computer</string>
+    <string name="mac_desktop_forward_audio_off">Houdt het geluid op de telefoon (--no-audio)</string>
+    <string name="mac_desktop_turn_screen_off">Telefoonscherm uitschakelen</string>
+    <string name="mac_desktop_turn_screen_off_on">Schakelt het telefoonscherm uit tijdens spiegelen (--turn-screen-off)</string>
+    <string name="mac_desktop_turn_screen_off_off">Houdt het telefoonscherm verlicht tijdens spiegelen</string>
+    <string name="mac_desktop_footer">Resolutie en beeldverhouding worden toegepast wanneer macOS start of herstart.</string>
+
+    <string name="mac_desktop_restart_title">macOS herstarten op %1$s?</string>
+    <string name="mac_desktop_restart_body">macOS draait momenteel op %1$s. Nu herstarten zodat de nieuwe resolutie en beeldverhouding van kracht worden?</string>
+    <string name="mac_desktop_restart_body_unknown">macOS draait al vanuit een eerdere sessie. Nu herstarten zodat %1$s van kracht wordt?</string>
+    <string name="mac_desktop_restart_now">Herstarten &amp; starten</string>
+    <string name="mac_desktop_open_without_restart">Huidige sessie openen</string>
+</resources>

@@ -47,21 +47,31 @@ struct TouchQueue {
   TouchFrame frames[capacity];
   unsigned head, count;
   int source, last_source;
+  int32_t producer_pid;  // guest PID, retained until the reader has been woken
 
   // A new connection can replace the old one before its close arrives.
   // Never reuse buffered touches or let a stale close detach the replacement.
-  int attach() {
+  int attach(int32_t pid) {
+    producer_pid = pid;
     last_source = last_source == INT32_MAX ? 1 : last_source + 1;
     source = last_source;
     head = count = 0;
     return source;
   }
 
-  bool detach(int owner) {
-    if (!owner || owner != source) return false;
+  // A reaper may recover the shared lock after the producer cleared
+  // source but died during wake. Repeat the wake in that case as well.
+  bool release_process(int32_t pid, auto wake) {
+    if (pid <= 0 || pid != producer_pid) return false;
     source = 0;
     head = count = 0;
+    wake();
+    producer_pid = 0;
     return true;
+  }
+
+  bool detach(int owner, auto wake) {
+    return owner && owner == source && release_process(producer_pid, wake);
   }
 
   bool push(int owner, const TouchFrame& frame) {

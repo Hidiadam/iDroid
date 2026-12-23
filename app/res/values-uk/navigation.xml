@@ -1,0 +1,28 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="nav_wifi">Налаштування Wi-Fi</string>
+    <string name="nav_location">Налаштування місцезнаходження</string>
+    <string name="nav_switch">Перемкнути систему</string>
+    <string name="nav_restart">Утримуйте, щоб перезапустити iOS</string>
+    <string name="nav_unavailable">Швидка дія недоступна</string>
+    <string name="nav_control">Control Center</string>
+    <string name="nav_offline">Офлайн</string>
+    <string name="nav_mobile">Мобільна мережа</string>
+    <string name="nav_ethernet">Ethernet</string>
+    <string name="nav_network">Мережа</string>
+    <string name="nav_online">Онлайн</string>
+    <string name="nav_limited">Не підтверджено</string>
+    <string name="nav_enable_assist">Увімкнути iOS AssistiveTouch</string>
+    <string name="nav_control_hint">Натисніть для Control Center, утримуйте для Центру сповіщень</string>
+    <string name="nav_title">Швидкі дії гостьової системи</string>
+    <string name="nav_detail">AssistiveTouch, Wi-Fi, місцезнаходження та керування гостьовою системою</string>
+    <string name="nav_button">Плаваюча кнопка швидких дій</string>
+    <string name="nav_button_detail">Натисніть, щоб відкрити швидкі дії. Утримуйте, щоб перейти на головний екран iOS. Перетягуйте, щоб перемістити кнопку.</string>
+    <string name="nav_confirm_restart">Перезапустити поточну гостьову систему iOS?</string>
+    <string name="nav_back">Назад</string>
+    <string name="nav_switcher">Перемикач застосунків</string>
+    <string name="nav_output">Виведення звуку Android</string>
+    <string name="nav_pin">Закріпити екран (заблокувати жести Android)</string>
+    <string name="nav_unpin">Відкріпити екран</string>
+    <string name="nav_pin_unavailable">Спочатку ввімкніть закріплення застосунків у налаштуваннях безпеки Android</string>
+</resources>

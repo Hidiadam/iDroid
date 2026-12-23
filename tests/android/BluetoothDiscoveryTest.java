@@ -204,6 +204,25 @@ public final class BluetoothDiscoveryTest {
         audio.clear();
         check(!audio.routed(page, 95_012));
 
+        BluetoothDiscovery.Incoming<String> incoming = new BluetoothDiscovery.Incoming<>();
+        String oldSocket = new String("same peer"), replacement = new String("same peer");
+        check(incoming.replace(oldSocket) == null);
+        incoming.reported(oldSocket, 100_000);
+        audio.input(100_001);
+        check(incoming.selected(audio, page, 100_002) == oldSocket);
+        check(incoming.replace(replacement) == oldSocket);
+        incoming.reported(oldSocket, 100_003); // write finished after the replacement arrived
+        audio.input(100_004);
+        check(incoming.selected(audio, page, 100_005) == null); // replacement report cancelled
+        incoming.reported(replacement, 100_006);
+        check(incoming.selected(audio, page, 100_007) == null);
+        audio.input(100_008);
+        check(incoming.selected(audio, page, 100_009) == replacement);
+        check(incoming.replace(null) == replacement); // controller reset
+        incoming.reported(replacement, 100_010);
+        audio.input(100_011);
+        check(incoming.selected(audio, page, 100_012) == null);
+
         byte[] ad = {2,1,6};
         check(Arrays.equals(BluetoothDiscovery.record(address, 1, true, -59, ad),
                 new byte[]{1,2,3,4,5,6,1,1,-59,2,1,6}));

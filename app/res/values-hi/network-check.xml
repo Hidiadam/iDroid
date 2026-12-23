@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="net_lan">स्थानीय नेटवर्क</string>
+    <string name="net_lan_on">अनुमत · Android सेटिंग्स में एक्सेस प्रबंधित करें</string>
+    <string name="net_lan_off">गेस्ट ऐप्स को आपके स्थानीय नेटवर्क पर मौजूद डिवाइस से कनेक्ट होने दें</string>
+    <string name="net_check">नेटवर्क निदान</string>
+    <string name="net_check_detail">Android कनेक्टिविटी, गेस्ट DNS और HTTPS की जांच करें</string>
+    <string name="net_host">Android · %s</string>
+    <string name="net_validated">इंटरनेट सत्यापित</string>
+    <string name="net_unverified">इंटरनेट असत्यापित</string>
+    <string name="net_unknown">स्थिति अज्ञात</string>
+    <string name="net_offline">कोई सक्रिय नेटवर्क नहीं</string>
+    <string name="net_consent">गेस्ट नेटवर्क की अभी तक जांच नहीं की गई है। %1$s के अंदर जांच चलाएं? यह इंटरफ़ेस की जांच करेगा, example.com को हल करेगा और बिना कुकीज़, क्रेडेंशियल या फ़ाइलों के https://example.com/ पर एक HTTPS HEAD अनुरोध भेजेगा। साइट आपका सार्वजनिक IP पता देख सकती है।</string>
+    <string name="net_run">जांच चलाएं</string>
+    <string name="net_not_running">गेस्ट की जांच नहीं हुई। चयनित सिस्टम शुरू करें और फिर से प्रयास करें।</string>
+    <string name="net_unavailable">कोई गेस्ट परिणाम नहीं। जांचें कि गेस्ट में iDroid हेल्पर का वर्तमान संस्करण चल रहा है।</string>
+    <string name="net_in_progress">%s की जांच हो रही है…</string>
+    <string name="net_busy">%s में पिछली जांच अभी भी चल रही है। बाद में प्रयास करें।</string>
+    <string name="net_previous">पिछली जांच\n\n%s</string>
+    <string name="net_report">%1$s · example.com\nइंटरफ़ेस (en0 IPv4) · %2$s\nDNS · %3$s\nHTTPS · %4$s</string>
+    <string name="net_ok">सफल</string>
+    <string name="net_failed">विफल</string>
+    <string name="net_timeout">समय समाप्त</string>
+    <string name="net_skipped">जांच नहीं की गई</string>
+    <string name="net_http">कनेक्ट हो गया, सर्वर ने गैर-2xx स्थिति लौटाई</string>
+    <string name="net_tls">TLS या प्रमाणपत्र त्रुटि</string>
+    <string name="net_context">VPN · %1$s\nनिजी DNS · %2$s</string>
+    <string name="net_enabled">चालू</string>
+    <string name="net_disabled">बंद</string>
+</resources>

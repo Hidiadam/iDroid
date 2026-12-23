@@ -1,0 +1,12 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="settings_advanced_graphics">Pokročilá grafika</string>
+    <string name="settings_developer_diagnostics">Vývojářská diagnostika</string>
+    <string name="settings_help_button">Nápověda pro %1$s</string>
+    <string name="settings_mac_resolution_help">Omezuje vykreslovací rozlišení macOS na vestavěné obrazovce tohoto zařízení při zachování poměru stran. Externí monitory a Plocha na počítači nejsou ovlivněny. Snížení snižuje zátěž GPU a paměti na tabletech s vysokým rozlišením a GPU střední třídy. Změny se projeví při příštím spuštění macOS.</string>
+    <string name="settings_refresh_help">Automaticky sleduje obnovovací frekvenci povolenou Androidem. Limit 60 Hz nebo 30 Hz může šetřit energii, ale pohyb může být méně plynulý. Změny se projeví při příštím spuštění hosta.</string>
+    <string name="settings_turnip_help">Toto nastavení platí pouze tehdy, když iDroid používá grafický ovladač Turnip. Pokud vidíte černé tečky nebo zkreslenou grafiku, zvolte Bezpečný (bez UBWC) a restartujte hosta.</string>
+    <string name="settings_logs_help">Klepnutím na Sdílet protokoly vytvoříte v tomto zařízení soubor ZIP a vyberete, kam jej sdílet. Soubor může obsahovat údaje o zařízení, názvy souborů a hlášení o pádech. Před veřejným zveřejněním zkontrolujte, zda neobsahuje osobní údaje. ZIP může obsahovat posledních 64 KiB z protokolu předchozího spuštění.</string>
+    <string name="rebuild_icons">Znovu vytvořit ikony aplikací</string>
+    <string name="rebuild_icons_detail">Pro prázdné nebo nesprávné ikony. Při příštím plném spuštění GPU systém vymaže mezipaměť ikon a jednou je znovu vykreslí na CPU. Vyhraďte si několik minut. Aplikace a jejich data zůstanou zachována.</string>
+</resources>

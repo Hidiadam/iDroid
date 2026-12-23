@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include <atomic>
 #include <cstring>
 
 namespace idroid::bluetooth {
 
 // Set once before launchd, only for a boot with the optional Bluetooth link.
 inline const char* socket_path = nullptr;
+inline std::atomic<bool> wireless_iap{false};
 inline bool daemon(const char* path) { return !strcmp(path, "/usr/sbin/bluetoothd"); }
 bool supported(const char* machine, const char* build, const char* socket);
 

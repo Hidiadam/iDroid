@@ -56,4 +56,32 @@ inline uint32_t command_at(const uint8_t* cmds, uint32_t sizeofcmds, uint32_t of
   return size;
 }
 
+// LC_ENCRYPTION_INFO and LC_ENCRYPTION_INFO_64 share their first five fields: cmd,
+// cmdsize, cryptoff, cryptsize, cryptid.
+inline constexpr uint32_t kEncryptionInfo = 0x21;
+inline constexpr uint32_t kEncryptionInfo64 = 0x2C;
+inline constexpr uint32_t kEncryptionInfoSize = 20;  // sizeof(encryption_info_command)
+
+// What exec answers for a program with this encryption-info command (size is its
+// cmdsize): 0 when it runs, else a Darwin errno. XNU (set_code_unprotect) passes cryptid
+// 0, "not encrypted, just an empty load command", and a range of no bytes; calls any
+// cryptid but 1 and 0x10 a bad Mach-O; and for cryptid 1 asks the App Store's decrypter
+// for the range, which without the buyer's keys fails the exec with EAUTH ("Don't let
+// the app run if it's encrypted but we failed to set up the decrypter"). No keys are
+// ever here, so a range the App Store encrypted never runs: its bytes are not code.
+// cryptid 0x10 asks for XNU's "null" decrypter instead; such a file loads as it is.
+inline int encrypted_errno(const uint8_t* c, uint32_t size, uint32_t* off = nullptr,
+                           uint32_t* len = nullptr) {
+  if (size < kEncryptionInfoSize) return 88;  // EBADMACHO
+  uint32_t cryptoff, cryptsize, cryptid;
+  __builtin_memcpy(&cryptoff, c + 8, sizeof cryptoff);
+  __builtin_memcpy(&cryptsize, c + 12, sizeof cryptsize);
+  __builtin_memcpy(&cryptid, c + 16, sizeof cryptid);
+  if (off) *off = cryptoff;
+  if (len) *len = cryptsize;
+  if (cryptid == 0 || cryptid == 0x10) return 0;
+  if (cryptid != 1) return 88;  // EBADMACHO
+  return cryptsize ? 80 /* EAUTH */ : 0;
+}
+
 }  // namespace idroid::macho

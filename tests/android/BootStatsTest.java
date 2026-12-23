@@ -58,6 +58,31 @@ public class BootStatsTest {
 
     public static void main(String[] args) {
         slowBoot();
+        String display = "--carplay";
+        java.util.List<String> withDisplay = new java.util.ArrayList<>(java.util.Arrays.asList(
+                "--serial", display, "--carplay-bluetooth", display, display));
+        if (!BootStats.takeCarPlay(withDisplay) || !BootStats.takeCarPlayBluetooth(withDisplay)
+                || !withDisplay.equals(java.util.Arrays.asList("--serial", display))
+                || BootStats.takeCarPlay(withDisplay))
+            throw new AssertionError("only a standalone display option should enable CarPlay");
+        withDisplay.add(0, display);
+        withDisplay.add("/bin/test");
+        if (BootStats.takeCarPlay(withDisplay))
+            throw new AssertionError("a custom guest command may not enable CarPlay");
+        String iap = "--carplay-bluetooth";
+        java.util.List<String> opts = new java.util.ArrayList<>(java.util.Arrays.asList(
+                "--serial", iap, "--keyboard", "0", "1", "2", "3", "4", iap, "/bin/test", iap));
+        if (BootStats.takeCarPlayBluetooth(opts) || opts.size() != 11)
+            throw new AssertionError("an argument must not enable an RFCOMM listener");
+        opts.add(0, iap);
+        if (BootStats.takeCarPlayBluetooth(opts) || opts.size() != 11)
+            throw new AssertionError("a custom guest command may not open the listener");
+        opts.subList(9, 11).clear();
+        opts.add(0, iap);
+        opts.add(1, iap);
+        if (BootStats.optionWidth(iap) != 1 || !BootStats.takeCarPlayBluetooth(opts)
+                || opts.size() != 9 || !iap.equals(opts.get(1)) || !iap.equals(opts.get(8)))
+            throw new AssertionError("consume only explicit RFCOMM options");
         java.util.List<String> filtered = BootStats.withoutPhonePackageFlags(java.util.Arrays.asList(
                 "--sileo", "--guest-env", "VALUE=--tweaks", "--tweaks", "--gpu", "@host",
                 "/bin/example", "--sileo"));

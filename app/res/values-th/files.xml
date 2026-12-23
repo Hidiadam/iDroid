@@ -1,0 +1,31 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="files_root_files">บน iPhone ของฉัน</string>
+    <string name="files_mac_downloads">ดาวน์โหลดของ Mac</string>
+    <string name="files_mac_downloads_summary">โฟลเดอร์ดาวน์โหลดใน Finder</string>
+    <string name="mac_downloads_detail">เปิดดาวน์โหลดในแอปไฟล์ของ Android เพื่อย้ายไฟล์ระหว่าง Android และ Finder</string>
+    <string name="mac_downloads_help">หลังจากตั้งค่า macOS แล้ว ให้เปิดรายการตำแหน่งในแอปไฟล์ของ Android และเลือกดาวน์โหลดของ Mac</string>
+    <string name="mac_dmg">แตกแอปจากไฟล์ DMG</string>
+    <string name="mac_dmg_detail">เลือกดิสก์อิมเมจในดาวน์โหลดของ Mac แอปจะถูกแยกไว้ในโฟลเดอร์ใหม่ข้างไฟล์อิมเมจ</string>
+    <string name="mac_dmg_pick">เลือกอิมเมจที่ต้องการแตกไฟล์ แอปจะอยู่ในโฟลเดอร์ดาวน์โหลดจนกว่าคุณจะย้ายหรือเปิดใน Finder</string>
+    <string name="mac_dmg_none">บันทึกไฟล์ .dmg ไว้ในโฟลเดอร์ดาวน์โหลดบน Mac หรือคัดลอกไฟล์มายังดาวน์โหลดของ Mac ในแอปไฟล์ของ Android</string>
+    <string name="mac_dmg_busy">กำลังแตกไฟล์ดิสก์อิมเมจอยู่ โปรดลองอีกครั้งเมื่อเสร็จสิ้น</string>
+    <string name="mac_dmg_working">กำลังแตกแอปจาก %1$s…</string>
+    <string name="mac_dmg_done">เปิดดาวน์โหลด › %1$s ใน Finder แล้วดับเบิลคลิกแอปเพื่อเปิด</string>
+    <string name="mac_dmg_exists">โฟลเดอร์ดาวน์โหลดมี “%1$s” อยู่แล้ว โปรดเปลี่ยนชื่อดิสก์อิมเมจหรือย้ายรายการที่มีอยู่แล้วลองอีกครั้ง</string>
+    <string name="mac_dmg_no_apps">ไม่พบโฟลเดอร์ .app ที่ระดับบนสุดของดิสก์อิมเมจนี้ ไม่รองรับตัวติดตั้งแพ็กเกจ</string>
+    <string name="mac_dmg_unsupported">ไม่รองรับอิมเมจนี้หรือไฟล์ใดไฟล์หนึ่งภายใน โปรดเลือกดิสก์อิมเมจ HFS+ หรือ APFS ที่ไม่เข้ารหัสซึ่งมีแอปบันเดิลอยู่ที่ระดับบนสุด</string>
+    <string name="mac_dmg_space">พื้นที่เก็บข้อมูลไม่เพียงพอสำหรับแตกแอป โปรดเพิ่มพื้นที่ว่างบน Android แล้วลองอีกครั้ง</string>
+    <string name="mac_dmg_failed">ไม่สามารถแตกแอปได้ โปรดตรวจสอบว่าการดาวน์โหลดเสร็จสมบูรณ์แล้วและดิสก์อิมเมจไม่เสียหาย</string>
+    <string name="files_root_files_summary">พื้นที่เก็บข้อมูลแอปไฟล์ของ iOS</string>
+    <string name="files_root_mobile">โฟลเดอร์ผู้ใช้ iOS</string>
+    <string name="files_root_mobile_summary">ข้อมูลผู้ใช้ทั้งหมดของ iOS: โปรดแก้ไขด้วยความระมัดระวัง</string>
+    <string name="send_target">ส่งไปยัง iOS</string>
+    <string name="send_no_files_app">เปิดแอปไฟล์ใน iOS หนึ่งครั้งก่อน แล้วจึงส่งอีกครั้ง</string>
+    <string name="send_folder">จาก Android</string>
+    <plurals name="send_files_done">
+        <item quantity="other">%1$d จาก %2$d ไฟล์ใน บน iPhone ของฉัน › จาก Android</item>
+    </plurals>
+    <string name="send_to_android_channel">ไฟล์จาก iOS</string>
+    <string name="send_to_android_received">ได้รับจาก iOS (Download/iOS)</string>
+</resources>

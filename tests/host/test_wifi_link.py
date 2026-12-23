@@ -12,13 +12,45 @@ from test_network_dns import PANEL, STUBS as NETWORK_STUBS
 STUBS = dict(NETWORK_STUBS)
 del STUBS["dev.idroid.panel.WifiLink"]
 STUBS.update({
+    "dev.idroid.panel.CarPlay": """
+        static class Link {
+            final android.net.Network network = new android.net.Network();
+            String ssid;
+            android.net.NetworkCapabilities caps;
+            android.net.LinkProperties props;
+            byte[] peer;
+            int session;
+        }
+        static volatile Link display;
+        static Link route() { return display; }
+        static volatile int pending;
+        static int requestSession() { return pending; }
+        static void approve(int generation) {}
+        static void leave(int generation) {}
+        static void stop() { display = null; }
+    """,
+    "android.os.Build": "public static class VERSION { public static final int SDK_INT = 36; }",
+    "android.Manifest": 'public static class permission { public static final String ACCESS_FINE_LOCATION="fine"; }',
+    "android.content.pm.PackageManager": "public static final int PERMISSION_GRANTED=0;",
+    "android.location.LocationManager": """
+        public volatile boolean enabled = true;
+        public boolean isLocationEnabled() { return enabled; }
+    """,
     "android.content.Context": """
+        public volatile boolean fine;
+        public int checkSelfPermission(String permission) {
+            return fine && android.Manifest.permission.ACCESS_FINE_LOCATION.equals(permission) ? 0 : -1;
+        }
+        public final android.location.LocationManager location = new android.location.LocationManager();
         public static final int RECEIVER_NOT_EXPORTED = 4;
         public final android.net.ConnectivityManager cm = new android.net.ConnectivityManager();
         public final android.net.wifi.WifiManager wm = new android.net.wifi.WifiManager();
         public BroadcastReceiver receiver;
         public Context getApplicationContext() { return this; }
-        public <T> T getSystemService(Class<T> type) { return type.cast(type.isInstance(cm) ? cm : wm); }
+        public <T> T getSystemService(Class<T> type) {
+            if (type.isInstance(location)) return type.cast(location);
+            return type.cast(type.isInstance(cm) ? cm : wm);
+        }
         public void registerReceiver(BroadcastReceiver r, IntentFilter f, int... flags) { receiver = r; }
         public void unregisterReceiver(BroadcastReceiver r) { if (receiver == r) receiver = null; }
     """,
@@ -36,7 +68,8 @@ STUBS.update({
         public static final int TRANSPORT_WIFI=1, NET_CAPABILITY_NOT_VPN=15, NET_CAPABILITY_VALIDATED=16;
         public boolean hasTransport(int t) { return t == TRANSPORT_WIFI; }
         public boolean hasCapability(int c) { return true; }
-        public TransportInfo getTransportInfo() { return null; }
+        public TransportInfo info;
+        public TransportInfo getTransportInfo() { return info; }
     """,
     "android.net.TransportInfo": "",
     "android.net.ConnectivityManager": """
@@ -100,8 +133,9 @@ STUBS.update({
         public int getFrequency() { return 0; }
         public int getTxLinkSpeedMbps() { return 0; }
         public int getLinkSpeed() { return 0; }
-        public String getSSID() { return null; }
-        public String getBSSID() { return null; }
+        public String ssid, bssid;
+        public String getSSID() { return ssid; }
+        public String getBSSID() { return bssid; }
     """,
     "android.net.wifi.ScanResult": """
         public int frequency = 5180, level;
@@ -161,7 +195,10 @@ STUBS.update({
 DRIVER = r"""package dev.idroid.panel;
 import android.content.*;
 import android.net.*;
+import android.net.wifi.WifiInfo;
 import java.nio.*;
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.concurrent.*;
 
 public class WifiReplay {
@@ -174,10 +211,11 @@ public class WifiReplay {
         return next;
     }
 
-    static void report(LocalSocket s, boolean associated) throws Exception {
+    static ByteBuffer report(LocalSocket s, boolean associated) throws Exception {
         ByteBuffer b = ByteBuffer.wrap(take(s.packets)).order(ByteOrder.LITTLE_ENDIAN);
         if (b.remaining() != 88 || b.getInt(0) != 0x46574449 || b.getInt(8) != (associated ? 1 : 0))
             throw new AssertionError("wrong Wi-Fi association, expected " + associated);
+        return b;
     }
 
     static LocalSocket snapshot(boolean associated) throws Exception {
@@ -187,6 +225,54 @@ public class WifiReplay {
         if (b.getInt(0) != 0x53574449 || b.getInt(8) != 1 || b.getInt(12) != app.wm.level)
             throw new AssertionError("wrong scan table");
         return s;
+    }
+
+    static void identity(LocalSocket socket, String ssid, byte[] bssid) throws Exception {
+        ByteBuffer b = report(socket, true);
+        byte[] name = ssid.getBytes(StandardCharsets.UTF_8);
+        // Check all 32 bytes so a shorter placeholder cannot leave a
+        // suffix of the original SSID on the wire.
+        if (b.getInt(36) != name.length ||
+                !Arrays.equals(Arrays.copyOfRange(b.array(), 40, 72), Arrays.copyOf(name, 32)))
+            throw new AssertionError("wrong display SSID or padding");
+        if (!Arrays.equals(Arrays.copyOfRange(b.array(), 72, 78), bssid))
+            throw new AssertionError("wrong display BSSID");
+    }
+
+    static void displayPrivacy(boolean cached, boolean locationOff, boolean reconnect) throws Exception {
+        byte[] fallback = {2, (byte) 0xd2, 0x7a, 0, 0, 2};
+        byte[] address = {2, 0x11, 0x22, 0x33, 0x44, 0x55};
+        CarPlay.Link display = new CarPlay.Link();
+        display.ssid = "synthetic-handoff-name";
+        display.caps = new NetworkCapabilities();
+        display.props = new LinkProperties();
+        display.peer = new byte[]{(byte) 192, 0, 2, 7};
+        display.session = 17;
+        String name = "synthetic-display-name";
+        if (cached) {
+            WifiInfo info = new WifiInfo();
+            info.ssid = "\"" + name + "\"";
+            info.bssid = "02:11:22:33:44:55";
+            display.caps.info = info;
+        }
+        CarPlay.display = display;
+        app.fine = true;
+        app.wm.duringInfo = () -> { throw new AssertionError("queried the default Wi-Fi network"); };
+        WifiLink.start(app);
+        LocalSocket s = take(LocalSocket.opened);
+        identity(s, cached ? name : display.ssid, cached ? address : fallback);
+        take(s.packets); // initial scan table
+
+        // No capabilities callback: the old WifiInfo is still readable.
+        if (locationOff) app.location.enabled = false;
+        else app.fine = false;
+        if (reconnect) {
+            s.close(); // the very first replay must be safe without an explicit refresh
+            s = take(LocalSocket.opened);
+        } else {
+            WifiLink.refresh();
+        }
+        identity(s, "Android Wi-Fi", fallback);
     }
 
     static void await(CountDownLatch latch) {
@@ -217,10 +303,39 @@ public class WifiReplay {
             throw new AssertionError("leaked or removed the wrong callback");
     }
 
+    // The callback has started but has not supplied anything yet. The initial
+    // network query should still reach the guest while the callback is blocked.
+    static void seedDuringAvailable() throws Exception {
+        CountDownLatch querying = new CountDownLatch(1);
+        CountDownLatch resume = new CountDownLatch(1);
+        FutureTask<Void> callback = new FutureTask<>(() -> {
+            app.cm.callback.onAvailable(wifi);
+            return null;
+        });
+        app.cm.duringRegister = () -> {
+            app.cm.duringSeed = () -> { querying.countDown(); await(resume); };
+            new Thread(callback).start();
+            await(querying);
+        };
+        LocalSocket s;
+        try {
+            WifiLink.start(app);
+            s = snapshot(true);
+        } finally {
+            resume.countDown();
+            callback.get(5, TimeUnit.SECONDS);
+        }
+        report(s, true);
+    }
+
     public static void main(String[] args) throws Exception {
         app.cm.active = wifi;
         app.wm.level = -60;
         try {
+            if (args.length == 3) {
+                displayPrivacy(args[0].equals("cached"), args[1].equals("location"), args[2].equals("reconnect"));
+                return;
+            }
             WifiLink.start(app);
             snapshot(true);
             ConnectivityManager.NetworkCallback old = app.cm.callback;
@@ -228,6 +343,15 @@ public class WifiReplay {
             app.wm.level = -40;
             WifiLink.start(app);
             LocalSocket s = snapshot(true);
+            CarPlay.pending = 1234;
+            WifiLink.refresh();
+            ByteBuffer pending = report(s, true);
+            if (pending.getInt(80) != 0 || pending.getInt(84) != 1234)
+                throw new AssertionError("pending request must carry its generation without a peer");
+            CarPlay.pending = 0;
+            WifiLink.refresh();
+            if (report(s, true).getLong(80) != 0)
+                throw new AssertionError("cancelled request still on the wire");
             old.onLost(wifi);
             WifiLink.refresh();
             report(s, true);
@@ -257,6 +381,8 @@ public class WifiReplay {
             WifiLink.start(app);
             snapshot(false);
             WifiLink.stop();
+            seedDuringAvailable();
+            WifiLink.stop();
             restartDuringRegistration();
         } finally {
             WifiLink.stop();
@@ -268,15 +394,27 @@ public class WifiReplay {
 
 
 class WifiLinkTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        tmp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(tmp.cleanup)
+        folder = Path(tmp.name)
+        for qualified, body in STUBS.items():
+            package, name = qualified.rsplit(".", 1)
+            base = " extends android.net.TransportInfo" if name == "WifiInfo" else ""
+            (folder / (name + ".java")).write_text(f"package {package}; public class {name}{base} {{{body}}}\n")
+        (folder / "WifiReplay.java").write_text(DRIVER)
+        sources = [PANEL / name for name in ("WifiLink.java", "LocalSocketInput.java", "BootWait.java")]
+        subprocess.run(["javac", "--release", "8", "-Xlint:-options", "-d", tmp.name,
+                        *folder.glob("*.java"), *sources], check=True)
+        cls.replay = ["java", "-cp", tmp.name, "dev.idroid.panel.WifiReplay"]
+
     def test_session_callbacks(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            folder = Path(tmp)
-            for qualified, body in STUBS.items():
-                package, name = qualified.rsplit(".", 1)
-                base = " extends android.net.TransportInfo" if name == "WifiInfo" else ""
-                (folder / (name + ".java")).write_text(f"package {package}; public class {name}{base} {{{body}}}\n")
-            (folder / "WifiReplay.java").write_text(DRIVER)
-            sources = [PANEL / name for name in ("WifiLink.java", "LocalSocketInput.java", "BootWait.java")]
-            subprocess.run(["javac", "--release", "8", "-Xlint:-options", "-d", tmp,
-                            *folder.glob("*.java"), *sources], check=True)
-            subprocess.run(["java", "-cp", tmp, "dev.idroid.panel.WifiReplay"], check=True, timeout=20)
+        subprocess.run(self.replay, check=True, timeout=20)
+
+    def test_display_privacy(self):
+        for source in ("cached", "handoff"):
+            for revoked in ("permission", "location"):
+                for action in ("refresh", "reconnect"):
+                    with self.subTest(source=source, revoked=revoked, action=action):
+                        subprocess.run([*self.replay, source, revoked, action], check=True, timeout=20)

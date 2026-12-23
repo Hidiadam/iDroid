@@ -545,13 +545,18 @@ void test_frame_thread_names() {
   check(GpuPerf::is_frame_thread("gpu-service") && GpuPerf::is_frame_thread("display-link"),
         "the host's service thread and the display relay's");
   for (const char* comm : {"rvg-control", "rvg-refresh", "rvg-ring0-0", "rvg-surfaces-0",
-                           "rvg-lane-0", "rvg-queue-0", "rvg-lane", "rvg-queue\n",
-                           "rvg-helper", "rvg-helper\n", "ImageReader-117", "mali-event-hand"}) {
+                           "rvg-views-0", "rvg-views-12\n", "rvg-into-pages-", "rvg-into-pages-\n",
+                           "reims-vgpu.rt-h", "reims-vgpu.rt-h\n", "reims-vgpu.page",
+                           "reims-vgpu.page\n", "rvg-lane-0", "rvg-queue-0", "rvg-lane",
+                           "rvg-queue\n", "rvg-helper", "rvg-helper\n", "ImageReader-117",
+                           "mali-event-hand"}) {
     check(FrameHint::classify_comm(comm) == FrameHint::ThreadKind::kVgpu, comm);
     check(GpuPerf::is_frame_thread(comm), comm);
   }
-  for (const char* comm : {"rvg-compile-0", "rvg-views-age", "rvg-shape-age", "rvg-event-waits",
-                           "rvg-queuer", "rvg-helpers"}) {
+  for (const char* comm : {"rvg-compile-0", "rvg-views-", "rvg-views-age", "rvg-views-let-g",
+                           "rvg-views-0x", "rvg-into-pages", "rvg-shape-age", "rvg-event-waits",
+                           "rvg-queuer", "rvg-helpers", "reims-vgpu.rt-", "reims-vgpu.pag",
+                           "reims-vgpu.pres"}) {
     check(FrameHint::classify_comm(comm) == FrameHint::ThreadKind::kLibrary, comm);
     check(!GpuPerf::is_frame_thread(comm), comm);
   }
@@ -1661,6 +1666,57 @@ void test_live_default_seams_placement() {
   }
 }
 
+void test_mt6899_no_import_worker_placement() {
+  Fake fake;
+  g = &fake;
+  // MT6899 (Dimensity 8400-Ultra): 4x 2.2 GHz E (0-3) + 3x 3.0 GHz P (4-6) + 1x 3.25 GHz P (7),
+  // starting under Android's restricted 0-6 foreground cpuset, then widening to 0-7.
+  fake.policies = {{2200000, {0, 1, 2, 3}}, {3000000, {4, 5, 6}}, {3250000, {7}}};
+  fake.allowed = {0, 1, 2, 3, 4, 5, 6};
+  fake.threads = {
+      {101, "reims-vgpu.rt-h"},
+      {102, "rvg-into-pages-"},
+      {103, "reims-vgpu.page"},
+      {104, "rvg-views-0"},
+      {105, "rvg-views-age"},
+      {106, "rvg-views-let-g"},
+      {107, "reims-vgpu.pres"},
+      {108, "rvg-compile-0"},
+  };
+  for (const auto& t : fake.threads) fake.affinities[t.tid] = fake.allowed;
+
+  GpuPerf perf(seam_say, test_seams());
+  perf.init();
+  fake.now = std::chrono::steady_clock::time_point(std::chrono::seconds(1));
+  perf.apply_placement();
+
+  auto nice_of = [&](int32_t tid) -> int {
+    int last = 0;
+    for (const auto& [id, val] : fake.nices)
+      if (id == tid) last = val;
+    return last;
+  };
+  for (int32_t tid : {101, 102, 103, 104}) {
+    check(nice_of(tid) == -8 && joined(fake.affinities[tid]) == "4,5,6",
+          "MT6899 restricted 0-6 cpuset boosts and pins completion-handoff, staged-copy, and views workers onto 4-6");
+  }
+  for (int32_t tid : {105, 106, 107}) {
+    check(nice_of(tid) == 0 && joined(fake.affinities[tid]) == "0,1,2,3,4,5,6",
+          "background views-age, views-let-go, and reims-vgpu.pres stay unboosted and unpinned");
+  }
+  check(nice_of(108) == GpuPerf::kCompileNice && joined(fake.affinities[108]) == "0,1,2,3,4,5,6",
+        "rvg-compile-0 stays at nice +4 without P-core pin");
+
+  // Widening to 0-7 repairs affinity on all four workers onto 4-7.
+  fake.allowed = {0, 1, 2, 3, 4, 5, 6, 7};
+  fake.now += std::chrono::seconds(1);
+  perf.apply_placement();
+  for (int32_t tid : {101, 102, 103, 104}) {
+    check(joined(fake.affinities[tid]) == "4,5,6,7",
+          "MT6899 full 0-7 cpuset repairs completion-handoff, staged-copy, and views workers onto 4-7");
+  }
+}
+
 }  // namespace
 
 int main() {
@@ -1694,6 +1750,7 @@ int main() {
   test_self_allowed_ignores_main_thread_pin();
   test_restricted_cpuset_burst_caches_allowed();
   test_live_default_seams_placement();
+  test_mt6899_no_import_worker_placement();
   printf("%s: %d failure(s)\n", failures ? "FAIL" : "ok", failures);
   return failures != 0;
 }

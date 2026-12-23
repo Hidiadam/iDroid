@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<!--#head-->
+<title><span class="en">How iDroid runs iOS on Android without emulation</span><span class="zh">iDroid 如何不用模拟器在安卓上运行 iOS</span></title>
+<meta name="description" content="How iDroid runs unmodified iOS code on an Android phone: replacing the XNU kernel, trapping system calls, processes, and Metal on Vulkan." data-zh-content="iDroid 如何在安卓手机上运行未经修改的 iOS 代码：替换 XNU 内核、拦截系统调用、进程模型，以及用 Vulkan 实现 Metal。">
+</head>
+<body>
+<!--#nav-->
+<main class="page docs">
+  <div class="wrap">
+<!--#docs-->
+  <article>
+    <!--#crumbs-->
+    <h1><span class="en">How iDroid runs iOS without emulation</span><span class="zh">不用模拟器，iDroid 如何运行 iOS</span></h1>
+    <p class="lede"><span class="en">iOS and Android phones use the same kind of processor. What differs is the kernel, and that is the part iDroid replaces.</span><span class="zh">iPhone 和安卓手机使用同一类处理器，不同的是内核，而 iDroid 替换的正是内核。</span></p>
+
+    <h2><span class="en">Why no emulator is needed</span><span class="zh">为什么不需要模拟器</span></h2>
+    <p><span class="en">An emulator translates instructions written for one processor into those of another, and pays for that with every one it runs. The iPhone and nearly all current Android phones run arm64 instructions. An iOS app's code can therefore run on the phone's processor as it is.</span><span class="zh">模拟器要把一种处理器的指令翻译成另一种，每执行一条都有代价。iPhone 和现在几乎所有安卓手机运行的都是 arm64 指令，所以 iOS 应用的代码可以原样在手机处理器上运行。</span></p>
+    <p><span class="en">But a program does little alone. To open a file, start a thread or send a message to another program, it asks the kernel. iOS code asks for Apple's kernel, XNU, and an Android phone has Linux. The two differ in the numbers of their calls, in their meaning, and in whole ideas that Linux does not have.</span><span class="zh">但程序自己能做的事很少。打开文件、创建线程、给另一个程序发消息，都要请求内核。iOS 的代码请求的是 Apple 的 XNU 内核，而安卓手机里是 Linux。两者的调用编号不同，含义不同，有些概念 Linux 根本没有。</span></p>
+    <h2 id="ikernel"><span class="en">A program that answers as the kernel</span><span class="zh">一个扮演内核的程序</span></h2>
+    <p><span class="en">iDroid's answer is <code>ikernel</code>, an ordinary program with no special rights. It loads iOS's code into memory and lets it run. When that code makes a system call, a Linux feature named <code>seccomp</code> stops it and hands the call to <code>ikernel</code>. <code>ikernel</code> does what XNU would have done, using what Linux offers an app, and returns the result. iOS's code goes on without noticing.</span><span class="zh">iDroid 的办法是 <code>ikernel</code>，一个没有特殊权限的普通程序。它把 iOS 的代码载入内存并运行。当这些代码发起系统调用时，Linux 的 <code>seccomp</code> 功能会把它拦下，交给 <code>ikernel</code>。<code>ikernel</code> 用 Linux 提供给应用的能力，完成 XNU 本来要做的事，再返回结果。iOS 的代码会继续运行，察觉不到区别。</span></p>
+    <p><span class="en">Only the calls to the kernel take this path. The code between them, which is most of what an app does, runs at the processor's own speed.</span><span class="zh">只有对内核的调用才走这条路。两次调用之间的代码占了应用工作的绝大部分，都以处理器本身的速度运行。</span></p>
+    <h2 id="processes"><span class="en">Many processes, one system</span><span class="zh">许多进程，一个系统</span></h2>
+    <p><span class="en">iOS is not one program but many: one draws the Home Screen, others handle sound, the network or notifications. In iDroid each is a real Linux process inside the app's sandbox. They talk through Mach messages, a system of ports that Linux lacks, so <code>ikernel</code> keeps the ports and messages in memory all of them share.</span><span class="zh">iOS 不是一个程序，而是许多个：有的绘制主屏幕，有的负责声音、网络或通知。在 iDroid 里，每一个都是应用沙盒中真实的 Linux 进程。它们通过 Mach 消息通信，这是一套 Linux 没有的端口机制，所以 <code>ikernel</code> 把端口和消息放在所有进程共享的内存里。</span></p>
+    <p><span class="en">This is also why Android's limit on child processes has to be <a href="/docs/install/#processes">lifted</a>: to Android, a running iOS looks like one app with a great many processes.</span><span class="zh">这也是必须<a href="/docs/install/#processes">解除子进程限制</a>的原因：在 Android 看来，运行中的 iOS 就是一个启动了大量进程的应用。</span></p>
+    <h2 id="graphics"><span class="en">Drawing with the phone's GPU</span><span class="zh">用手机 GPU 绘制</span></h2>
+    <p><span class="en">iOS draws with Metal, Apple's graphics interface. Android's GPUs offer Vulkan. iDroid translates Metal's commands and shaders, the small programs a GPU runs, to Vulkan. The first time a screen needs a new shader, the phone's driver has to compile it, which is why something can pause once and be smooth afterwards.</span><span class="zh">iOS 使用 Apple 的图形接口 Metal 绘制，而安卓的 GPU 提供的是 Vulkan。iDroid 把 Metal 的命令和着色器（在 GPU 上运行的小程序）转换成 Vulkan。界面第一次用到新的着色器时，手机驱动需要先编译，所以有些画面会停顿一次，之后就流畅了。</span></p>
+    <p><span class="en">iOS asks more of a GPU than most Android games do. A driver that lacks one of the needed features cannot draw it, which is what the <a href="/docs/gpu/">GPU check</a> looks for.</span><span class="zh">iOS 对 GPU 的要求比多数安卓游戏更高。驱动只要缺少某项必需的功能，就无法绘制，<a href="/docs/gpu/">GPU 检测</a>检查的就是这一点。</span></p>
+    <h2 id="hardware"><span class="en">Hardware, described</span><span class="zh">描述硬件</span></h2>
+    <p><span class="en">iOS expects an iPhone's parts. iDroid gives it a description of them, and connects each to the phone's own: the touchscreen, the speaker, the cameras, the motion sensors, the battery level. Parts it cannot connect, such as the modem, are missing, and iOS runs without them.</span><span class="zh">iOS 需要 iPhone 的各种硬件。iDroid 向它提供一份硬件描述，再把每一项接到手机自己的硬件上：触摸屏、扬声器、摄像头、运动传感器、电池电量。无法接入的部分（如调制解调器）就不存在，iOS 在没有它们的情况下运行。</span></p>
+    <h2 id="firmware"><span class="en">Preparing the firmware</span><span class="zh">准备固件</span></h2>
+    <p><span class="en">iDroid contains no Apple software. During setup it downloads the firmware from Apple, unpacks it and prepares the shared cache, the large file that holds iOS's own libraries, so that it can load inside an Android app. This is done once, which is why the first setup takes minutes and later starts do not.</span><span class="zh">iDroid 不包含 Apple 的软件。设置时，它从 Apple 下载固件并解包，再处理共享缓存（存放 iOS 系统库的大文件），让它能在安卓应用里加载。这一步只做一次，所以首次设置要几分钟，以后启动就不用了。</span></p>
+    <h2 id="limits"><span class="en">What this design cannot do</span><span class="zh">这种设计做不到的事</span></h2>
+    <ul>
+      <li><span class="en">Run on a processor that lacks instructions iOS uses everywhere, such as LSE atomics. Replacing them in software would be too slow.</span><span class="zh">在缺少 iOS 大量使用的指令（如 LSE 原子指令）的处理器上运行。用软件代替会太慢。</span></li>
+      <li><span class="en">Behave exactly like XNU in every corner. Where it differs, an app may fail, and that is what bug reports help to find.</span><span class="zh">在每个细节上都与 XNU 完全一致。有差异的地方 App 可能会出错，问题反馈能帮助找到它们。</span></li>
+    </ul>
+    <p><span class="en">For more, read the <a href="https://github.com/tiann/iDroid/blob/main/docs/architecture.md">architecture document</a> or the <a href="https://github.com/tiann/iDroid">source code</a>.</span><span class="zh">想了解更多，请看<a href="https://github.com/tiann/iDroid/blob/main/docs/architecture.md">架构文档</a>或<a href="https://github.com/tiann/iDroid">源代码</a>。</span></p>
+  </article>
+  </div>
+</main>
+<!--#footer-->
+</body>
+</html>

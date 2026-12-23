@@ -1,0 +1,13 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="clip_send">Ipadala ang text sa iOS</string>
+    <string name="clip_get">Kopyahin ang text mula sa iOS</string>
+    <string name="clip_send_mac">Kopyahin ang text ng Android sa clipboard ng Mac</string>
+    <string name="clip_get_mac">Kopyahin ang text ng Mac sa clipboard ng Android</string>
+    <string name="clip_ok">Nakopya ang text</string>
+    <string name="clip_failed">Walang text o hindi magamit ang clipboard</string>
+    <string name="clip_long">Lumampas ang text sa 4087 UTF-8 byte</string>
+    <string name="clip_long_mac">Lumampas ang text sa 65,534 UTF-8 byte</string>
+    <string name="clip_title">Clipboard</string>
+    <string name="clip_detail">Maglipat ng plain text sa pamamagitan ng iDroid Assistant</string>
+</resources>

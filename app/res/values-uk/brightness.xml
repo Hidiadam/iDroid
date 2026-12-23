@@ -1,0 +1,7 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="panel_brightness">Яскравість iDroid</string>
+    <string name="panel_brightness_follow">Як у системі</string>
+    <string name="panel_guest">Використовувати яскравість гостьової системи</string>
+    <string name="panel_guest_detail">Використовувати повзунок у Control Center замість налаштувань вище, поки працює гостьова система. Впливає лише на це вікно.</string>
+</resources>

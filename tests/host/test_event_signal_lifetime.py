@@ -100,6 +100,10 @@ class Host {
   std::vector<uint32_t> operations;
   unsigned sets = 0, stale_sets = 0, imports = 0;
   std::function<void()> after_lookup, before_set, before_start, before_import_reply;
+  struct Output {
+    void begin_unname(uint64_t) {}
+    void end_unname(uint64_t) {}
+  } output, *display_out_ = &output;
   bool display_start() { if (before_start) before_start(); return true; }
   void ready(uint64_t name, uint64_t object, uint64_t value = 0) {
     std::lock_guard<std::mutex> hold(lock_);

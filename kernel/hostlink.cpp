@@ -1169,7 +1169,11 @@ int listen_unix(const char* path, const char* name, int backlog) {
   // Two ikernels starting on the same path take turns from the stale check to listen(), so
   // neither removes the socket the other has just made. The lock file stays beside it.
   char lock_path[sizeof addr.sun_path + 8];
-  snprintf(lock_path, sizeof lock_path, "%s.lock", path);
+  int llen = snprintf(lock_path, sizeof lock_path, "%s.lock", path);
+  if (llen < 0 || static_cast<size_t>(llen) >= sizeof lock_path) {
+    logf("ikernel: %s link: lock path is too long", name);
+    return -1;
+  }
   const int lock = open(lock_path, O_RDWR | O_CREAT | O_CLOEXEC, 0600);
   if (lock < 0 || flock(lock, LOCK_EX) != 0) {
     logf("ikernel: %s link: cannot lock %s: errno %d", name, lock_path, errno);
@@ -1348,7 +1352,7 @@ void volume_after_fork(bool child) {
 void* volume_main(void* arg) {
   const int in = static_cast<int>(reinterpret_cast<intptr_t>(arg));
   int ls = -1;
-  if (g_volume_socket) {
+  if (g_volume_socket && strlen(g_volume_socket) < sizeof(sockaddr_un{}.sun_path)) {
     ls = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
     if (ls >= 0) {
       std::lock_guard<std::mutex> hold(g_volume_fds_lock);
@@ -1640,6 +1644,7 @@ bool serve_wifi(const char* path) {
     unlink(path);
     return false;
   }
+  wifi::set_bind_socket_path(path);
   g_wifi_stop.store(false, std::memory_order_release);
   uint32_t start_seq = wifi::cmd_generation()
                            ? wifi::cmd_generation()->load(std::memory_order_acquire)

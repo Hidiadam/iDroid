@@ -30,11 +30,14 @@ final class BluetoothInquiry extends BroadcastReceiver {
     private final FileDescriptor fd;
     private final BluetoothDiscovery.AudioPeers<BluetoothDevice> audio;
     private final Map<BluetoothDevice, Integer> found = new HashMap<>();
+    private final boolean observeAccessory;
     private volatile boolean started, stopped, finished;
 
-    private BluetoothInquiry(FileDescriptor fd, BluetoothDiscovery.AudioPeers<BluetoothDevice> audio) {
+    private BluetoothInquiry(FileDescriptor fd, BluetoothDiscovery.AudioPeers<BluetoothDevice> audio,
+                             boolean observeAccessory) {
         this.fd = fd;
         this.audio = audio;
+        this.observeAccessory = observeAccessory;
     }
 
     // Discovery occupies the shared radio. Leave an existing discovery and
@@ -57,32 +60,27 @@ final class BluetoothInquiry extends BroadcastReceiver {
     }
 
     static void scan(Context context, StructPollfd[] fds, BluetoothDiscovery inquiry,
-                     BluetoothDiscovery.AudioPeers<BluetoothDevice> audio) throws ErrnoException {
+                     BluetoothPairing pairing, long requested) throws ErrnoException {
         BluetoothAdapter adapter = BluetoothLink.adapter(context);
         if (adapter == null) return;
+        BluetoothDiscovery.AudioPeers<BluetoothDevice> audio = pairing.audio;
+        boolean observeAccessory = Build.VERSION.SDK_INT >= 36 && Kernel.carPlayBluetooth();
+        BluetoothInquiry receiver = new BluetoothInquiry(fds[0].fd, audio, observeAccessory);
         if (Build.VERSION.SDK_INT >= 37 && adapter.getProfileConnectionState(BluetoothProfile.A2DP)
                 == BluetoothProfile.STATE_CONNECTED) {
-            // A headset already playing through Android is normally no
-            // longer discoverable. Expose only the active encrypted route
-            // on this foreground inquiry. Never run radio discovery here.
-            // Settings can miss an immediate local result on its first
-            // visit after boot. Allow one inquiry interval for the guest
-            // to subscribe. An exit or cancellation interrupts this wait.
+            // Keep the headset's original one-interval delay. The local
+            // accessory and the routed headset have separate selection state.
             if (Os.poll(fds, 1280) != 0) return;
             BluetoothDevice device = BluetoothOutput.active(context, adapter);
             BluetoothClass cls = device == null ? null : device.getBluetoothClass();
-            if (cls == null || cls.getMajorDeviceClass() != BluetoothClass.Device.Major.AUDIO_VIDEO) return;
-            // The virtual sink is local. It has no over-the-air RSSI.
-            byte[] record = BluetoothDiscovery.accessory(MacAddress.fromString(device.getAddress()).toByteArray(),
-                    deviceClass(cls), 0, device.getName());
-            try {
-                if (record != null && Os.poll(fds, 0) == 0
-                        && Os.write(fds[0].fd, record, 0, record.length) == record.length)
-                    audio.route(record, SystemClock.elapsedRealtime());
-            } catch (IOException ignored) { }
+            if (cls != null && cls.getMajorDeviceClass() == BluetoothClass.Device.Major.AUDIO_VIDEO) {
+                byte[] record = BluetoothDiscovery.accessory(MacAddress.fromString(device.getAddress()).toByteArray(),
+                        deviceClass(cls), 0, device.getName());
+                if (record != null && write(fds, record)) audio.route(record, SystemClock.elapsedRealtime());
+            }
+            if (observeAccessory) receiver.awaitAccessory(fds, adapter, pairing, requested);
             return;
         }
-        BluetoothInquiry receiver = new BluetoothInquiry(fds[0].fd, audio);
         IntentFilter filter = new IntentFilter(BluetoothDevice.ACTION_FOUND);
         filter.addAction(BluetoothDevice.ACTION_NAME_CHANGED);
         filter.addAction(BluetoothDevice.ACTION_CLASS_CHANGED);
@@ -95,13 +93,49 @@ final class BluetoothInquiry extends BroadcastReceiver {
         context.registerReceiver(receiver, filter, Manifest.permission.BLUETOOTH_PRIVILEGED, null,
                 Build.VERSION.SDK_INT >= 33 ? Context.RECEIVER_EXPORTED : 0);
         try {
-            if (!idle(context, adapter) || receiver.stopped || Os.poll(fds, 0) != 0) return;
-            receiver.started = inquiry.tryStart(SystemClock.elapsedRealtime(), adapter::startDiscovery);
-            if (receiver.started) Os.poll(fds, BluetoothDiscovery.SCAN_MS);
+            if (idle(context, adapter) && !receiver.stopped && Os.poll(fds, 0) == 0)
+                receiver.started = inquiry.tryStart(SystemClock.elapsedRealtime(), adapter::startDiscovery);
+            // An existing link may prevent a radio inquiry. The accessory
+            // socket can still arrive, including after ACTION_ACL_CONNECTED.
+            if (observeAccessory) receiver.awaitAccessory(fds, adapter, pairing, requested);
+            else if (receiver.started) Os.poll(fds, BluetoothDiscovery.SCAN_MS);
         } finally {
             receiver.stopped = true;
             context.unregisterReceiver(receiver);
-            if (receiver.started && !receiver.finished) adapter.cancelDiscovery();
+            receiver.cancelRadio(adapter);
+        }
+    }
+
+    private void cancelRadio(BluetoothAdapter adapter) {
+        if (started && !finished) {
+            started = false;
+            adapter.cancelDiscovery();
+        }
+    }
+
+    private static boolean write(StructPollfd[] fds, byte[] record) throws ErrnoException {
+        try {
+            return Os.poll(fds, 0) == 0 && Os.write(fds[0].fd, record, 0, record.length) == record.length;
+        } catch (IOException ignored) {
+            return false;
+        }
+    }
+
+    private void awaitAccessory(StructPollfd[] fds, BluetoothAdapter adapter, BluetoothPairing pairing,
+                                long requested) throws ErrnoException {
+        for (;;) {
+            if (stopped) cancelRadio(adapter);
+            long now = SystemClock.elapsedRealtime();
+            int wait = BluetoothDiscovery.accessoryWait(requested, now);
+            if (wait == 0) return;
+            if (now - requested >= 1280) {
+                BluetoothCarPlay.Candidate candidate = pairing.carCandidate();
+                if (candidate != null) {
+                    if (write(fds, candidate.record)) candidate.reported();
+                    return;
+                }
+            }
+            if (Os.poll(fds, wait) != 0) return;
         }
     }
 
@@ -122,7 +156,8 @@ final class BluetoothInquiry extends BroadcastReceiver {
                     || BluetoothAdapter.ACTION_STATE_CHANGED.equals(action)) {
                 finished = BluetoothAdapter.ACTION_DISCOVERY_FINISHED.equals(action);
                 stopped = true;
-                Os.shutdown(fd, OsConstants.SHUT_RDWR);
+                if (!observeAccessory || BluetoothAdapter.ACTION_STATE_CHANGED.equals(action))
+                    Os.shutdown(fd, OsConstants.SHUT_RDWR);
                 return;
             }
             if (!started) return;

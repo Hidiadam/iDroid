@@ -1,0 +1,7 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="safe_start">সেফ মোডে শুরু করুন</string>
+    <string name="safe_detail">প্রথমে আপনার কাজ সেভ করুন। এই বুটে CPU রেন্ডারিং ব্যবহৃত হয়, ক্যামেরা সেটআপ এড়িয়ে যাওয়া হয় এবং কাস্টম কার্নেল আর্গুমেন্ট ও স্টার্টআপ কমান্ড উপেক্ষা করা হয়। পরবর্তী রিস্টার্টে আপনার স্বাভাবিক সেটিংস ব্যবহৃত হবে।</string>
+    <string name="safe_failed">সেফ মোড শুরু করা যায়নি।</string>
+    <string name="safe_setup">সেফ মোডে শুরু করার আগে iDroid সেটআপ শেষ করুন।</string>
+</resources>

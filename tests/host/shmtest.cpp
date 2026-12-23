@@ -110,9 +110,28 @@ int main() {
     shm::free(p4);
   }
 
+  // 1b. >=64 KiB size-class blocks punch tail pages on free and keep them non-resident on reuse.
+  constexpr size_t kMed = 200 * 1024;  // fits in the 256 KiB size class
+  const size_t page = sysconf(_SC_PAGESIZE);
+  uint8_t* m1 = static_cast<uint8_t*>(shm::alloc(kMed));
+  check(m1 != nullptr, "medium size-class fresh alloc succeeds");
+  exclude_collapse(m1, kMed);
+  memset(m1, 0xA5, kMed);
+  shm::free(m1);
+
+  uint8_t* m2 = static_cast<uint8_t*>(shm::alloc(kMed));
+  check(m2 == m1, "medium size-class reused alloc pops same block");
+  const uintptr_t med_tail_lo = (reinterpret_cast<uintptr_t>(m2) + page - 1) & ~(page - 1);
+  const uintptr_t med_tail_hi = (reinterpret_cast<uintptr_t>(m2) + kMed) & ~(page - 1);
+  check(med_tail_hi > med_tail_lo &&
+            count_resident_pages(reinterpret_cast<void*>(med_tail_lo),
+                                 static_cast<size_t>(med_tail_hi - med_tail_lo), page) == 0,
+        "medium size-class reused alloc leaves punched tail pages non-resident");
+  check(all_zero(m2, kMed), "medium size-class reused alloc reads zero across head and tail");
+  shm::free(m2);
+
   // 2. Large (>1 MiB) reused block keeps punched zero holes instead of re-faulting every page.
   constexpr size_t kBig = 2 * 1024 * 1024;
-  const size_t page = sysconf(_SC_PAGESIZE);
   uint8_t* b1 = static_cast<uint8_t*>(shm::alloc(kBig));
   check(b1 != nullptr, "large fresh alloc succeeds");
   exclude_collapse(b1, kBig);

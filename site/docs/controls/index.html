@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<!--#head-->
+<title><span class="en">iDroid gestures, floating button and display settings</span><span class="zh">iDroid 手势、悬浮球和显示设置</span></title>
+<meta name="description" content="Gestures for Home, back and Control Center in iDroid, the floating button, what to do when Android takes a swipe, and the display settings." data-zh-content="iDroid 中回主屏幕、返回和控制中心的手势，快捷操作悬浮球，安卓手势冲突的解决办法，以及显示设置。">
+</head>
+<body>
+<!--#nav-->
+<main class="page docs">
+  <div class="wrap">
+<!--#docs-->
+  <article>
+    <!--#crumbs-->
+    <h1><span class="en">Gestures, buttons and display</span><span class="zh">手势、按键与显示</span></h1>
+    <p class="lede"><span class="en">iOS and Android both use the edges of the screen. This is how iDroid divides them, and what you can change.</span><span class="zh">iOS 和 Android 都要使用屏幕边缘。这里说明 iDroid 如何分配，以及你可以调整什么。</span></p>
+
+    <h2><span class="en">Gestures</span><span class="zh">手势</span></h2>
+    <div class="tablewrap"><table>
+      <tr><th><span class="en">To</span><span class="zh">想要</span></th><th><span class="en">Do this</span><span class="zh">操作</span></th></tr>
+      <tr><td><span class="en">Go back in an iOS app</span><span class="zh">在 iOS App 中返回</span></td><td><span class="en">Swipe in from the left edge</span><span class="zh">从左边缘向内滑</span></td></tr>
+      <tr><td><span class="en">Go to the Home Screen</span><span class="zh">回到主屏幕</span></td><td><span class="en">Swipe up from the bottom edge, swipe in from the right edge, or press Android's Back button. On the iPhone, turn off <b>Navigation and input → Right-edge back gesture goes Home</b> to give right-edge swipes to iOS, such as Safari's forward</span><span class="zh">从底部边缘上滑、从右边缘向内滑，或按 Android 返回键。在 iPhone 上，关闭<b>导航与输入 → 右边缘返回手势回到主屏幕</b>后，右边缘的滑动会交给 iOS，例如 Safari 的前进</span></td></tr>
+      <tr><td><span class="en">Open Control Center</span><span class="zh">打开控制中心</span></td><td><span class="en">Swipe down from the top right corner</span><span class="zh">从右上角下滑</span></td></tr>
+      <tr><td><span class="en">Change the volume</span><span class="zh">调节音量</span></td><td><span class="en">Use the phone's volume keys</span><span class="zh">使用手机音量键</span></td></tr>
+    </table></div>
+    <p><span class="en">There is no lock screen at start, and the side button does not lock.</span><span class="zh">启动后没有锁定屏幕，侧边按钮也不会锁屏。</span></p>
+    <h2 id="button"><span class="en">The floating button</span><span class="zh">悬浮球</span></h2>
+    <p><span class="en">If gestures are hard to use, turn on <b>Navigation and input → Floating quick actions button</b> in iDroid's settings. Tap it for quick actions such as Control Center, the App Switcher, Wi-Fi and restarting iOS. Hold it to go Home, and drag it to move it.</span><span class="zh">如果手势不好用，在 iDroid 设置中打开<b>导航与输入 → 快捷操作悬浮球</b>。轻点可以使用控制中心、多任务、Wi-Fi、重启 iOS 等快捷操作，长按回到主屏幕，拖动可调整位置。</span></p>
+    <h2 id="conflict"><span class="en">Android takes my swipes</span><span class="zh">滑动被 Android 抢走</span></h2>
+    <p><span class="en">These switches are in <b>Navigation and input</b>:</span><span class="zh">以下开关都在<b>导航与输入</b>中：</span></p>
+    <p class="shot"><img class="en" src="/docs/img/controls-en.webp" width="720" height="782" loading="lazy" alt="The Navigation and input page"><img class="zh" src="/docs/img/controls-zh.webp" width="720" height="789" loading="lazy" alt="“导航与输入”页"></p>
+    <ul>
+      <li><span class="en"><b>Room for Android's status bar swipe</b> leaves a strip at the top, so swipes at iOS's top edge reach iOS more often.</span><span class="zh"><b>为安卓状态栏下拉留出空间</b>：在顶部留出一条，从 iOS 顶部边缘开始的滑动更容易生效。</span></li>
+      <li><span class="en"><b>Android navigation bar</b> keeps the bar below the picture, so a swipe up from iOS's bottom edge reaches iOS.</span><span class="zh"><b>安卓导航栏</b>：让导航栏始终显示在画面下方，从 iOS 底部上滑就会交给 iOS。</span></li>
+    </ul>
+    <h2 id="display"><span class="en">Display</span><span class="zh">显示</span></h2>
+    <p><span class="en">In <b>Display and graphics</b>. Most of these apply the next time iOS starts.</span><span class="zh">在<b>显示与图形</b>中设置，大多在下次启动 iOS 时生效。</span></p>
+    <div class="tablewrap"><table>
+      <tr><th><span class="en">Setting</span><span class="zh">设置</span></th><th><span class="en">What it does</span><span class="zh">作用</span></th></tr>
+      <tr><td><span class="en">Interface size</span><span class="zh">界面大小</span></td><td><span class="en">Makes everything in iOS larger or smaller. Auto fits the screen.</span><span class="zh">放大或缩小 iOS 的全部内容。“自动”会适配屏幕。</span></td></tr>
+      <tr><td><span class="en">Rendering quality</span><span class="zh">渲染质量</span></td><td><span class="en">Lower is less sharp and lighter on the GPU.</span><span class="zh">调低后画面没那么清晰，但 GPU 负担更小。</span></td></tr>
+      <tr><td><span class="en">Refresh rate</span><span class="zh">刷新率</span></td><td><span class="en">Auto follows the screen. 60 Hz saves battery; 30 Hz is for slow phones.</span><span class="zh">“自动”跟随屏幕。60 Hz 更省电，30 Hz 适合低配手机。</span></td></tr>
+      <tr><td><span class="en">Dynamic Island</span><span class="zh">灵动岛</span></td><td><span class="en">Shows iOS's own island: never, during Live Activities, or always.</span><span class="zh">显示 iOS 自己的灵动岛：关闭、有实时活动时显示或始终显示。</span></td></tr>
+      <tr><td><span class="en">iDroid brightness</span><span class="zh">iDroid 亮度</span></td><td><span class="en">Sets the brightness of iDroid alone, or follows Android.</span><span class="zh">单独设置 iDroid 的亮度，或跟随系统。</span></td></tr>
+    </table></div>
+    <h2 id="stop"><span class="en">Leave iOS running, or stop it</span><span class="zh">保持运行或关闭</span></h2>
+    <ul>
+      <li><span class="en">Going to Android's home screen keeps iOS running in the background. <b>Picture-in-picture</b> shows it in a small window instead.</span><span class="zh">回到 Android 桌面后，iOS 会继续在后台运行。打开<b>画中画</b>则会以小窗显示。</span></li>
+      <li><span class="en"><b>Shut down iOS on swipe</b> ends iOS when you swipe iDroid away from Recents.</span><span class="zh"><b>划掉任务时关闭 iOS</b>：从最近任务中划掉 iDroid 时结束 iOS。</span></li>
+      <li><span class="en"><b>Shut down all instances</b>, on the first page of the settings, stops everything and frees the memory. Apps and data stay.</span><span class="zh">设置首页的<b>关闭所有实例</b>会停止全部系统并释放内存，应用和数据会保留。</span></li>
+    </ul>
+    <h2 id="language"><span class="en">Language</span><span class="zh">语言</span></h2>
+    <p><span class="en">iOS follows Android's language. To choose another, open <b>Language → Guest system language</b>; it applies at the next start.</span><span class="zh">iOS 默认跟随 Android 的语言。想换其他语言，打开<b>语言 → 客体系统语言</b>，下次启动时生效。</span></p>
+  </article>
+  </div>
+</main>
+<!--#footer-->
+</body>
+</html>

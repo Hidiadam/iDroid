@@ -10,17 +10,22 @@ void *CMBaseObjectGetDerivedStorage(CFTypeRef stream) { return &state; }
 const void *FigCaptureDeviceGetClassID(void) { abort(); }
 const void *FigCaptureStreamGetClassID(void) { abort(); }
 int CMDerivedObjectCreate(CFAllocatorRef a, const void *b, const void *c, CFTypeRef *d) { abort(); }
+void registerVideoEncoder(OSType codec, NSString *identifier) {}
 bool cameraEncoderStarting(void) { return false; }
 
-static NSDictionary *configuration(int width, int height) {
+static NSDictionary *pool_config(int width, int height, OSType format) {
   NSDictionary *attrs = @{(id)kCVPixelBufferWidthKey: @(width),
                           (id)kCVPixelBufferHeightKey: @(height),
-                          (id)kCVPixelBufferPixelFormatTypeKey: @(kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange)};
+                          (id)kCVPixelBufferPixelFormatTypeKey: @(format)};
   CVPixelBufferPoolRef pool = NULL;
   assert(!CVPixelBufferPoolCreate(NULL, NULL, (CFDictionaryRef)attrs, &pool));
   NSDictionary *config = @{@"BufferPool": (id)pool};
   CVPixelBufferPoolRelease(pool);
   return config;
+}
+
+static NSDictionary *configuration(int width, int height) {
+  return pool_config(width, height, kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange);
 }
 
 static void test_dynamic_outputs(void) {
@@ -145,11 +150,84 @@ static void test_zero_timestamps(void) {
   stream_dispose(stream);
 }
 
+static void test_bgra_output(bool native) {
+  init_stream();
+  CFTypeRef stream = CFSTR("bgra");
+  state.width = 32;
+  state.height = 16;
+  state.port = CFRetain(CFSTR("PortTypeFront"));
+  state.unique = CFRetain(CFSTR("test"));
+  CFTypeRef formats = NULL;
+  assert(!stream_copy(stream, CFSTR("SupportedFormatsArray"), NULL, &formats));
+  NSDictionary *outputs = ((NSArray *)formats)[0][@"SupportedOutputs"];
+  NSNumber *bgra = @(kCVPixelFormatType_32BGRA);
+  assert([outputs[@"PrimaryScaler"][@"SupportedPixelFormats"] containsObject:bgra]);
+  assert(![outputs[@"StillImage"][@"SupportedPixelFormats"] containsObject:bgra]);
+  CFRelease(formats);
+  __block int previews = 0, frames = 0;
+  __block CMTime previewTime = kCMTimeInvalid;
+  FrameHandler preview = ^(CVPixelBufferRef pixel, CMTime pts) {
+    previewTime = pts;
+    previews++;
+  };
+  FrameHandler data = ^(CVPixelBufferRef pixel, CMTime pts) {
+    assert(CMTimeCompare(pts, previewTime) == 0);
+    assert(CVPixelBufferGetPixelFormatType(pixel) == kCVPixelFormatType_32BGRA);
+    assert(CVPixelBufferGetWidth(pixel) == (native ? 32 : 8));
+    assert(CVPixelBufferGetHeight(pixel) == (native ? 16 : 8));
+    assert(!CVBufferCopyAttachment(pixel, kCVImageBufferYCbCrMatrixKey, NULL));
+    assert(!CVPixelBufferLockBaseAddress(pixel, kCVPixelBufferLock_ReadOnly));
+    for (size_t y = 0; y < CVPixelBufferGetHeight(pixel); ++y) {
+      const uint8_t *row = (const uint8_t *)CVPixelBufferGetBaseAddress(pixel)
+                           + y * CVPixelBufferGetBytesPerRow(pixel);
+      for (size_t x = 0; x < CVPixelBufferGetWidth(pixel); ++x) {
+        const uint8_t *c = row + 4 * x;
+        assert(c[0] <= 2 && c[1] <= 2 && c[2] >= 253 && c[3] == 255);
+      }
+    }
+    CVPixelBufferUnlockBaseAddress(pixel, kCVPixelBufferLock_ReadOnly);
+    frames++;
+  };
+  set(stream, CFSTR("VideoOutputsEnabled"), (CFTypeRef)@{@"PrimaryScaler": @YES, @"Extra": @YES});
+  set(stream, CFSTR("VideoOutputHandlers"), (CFTypeRef)@{
+      @"PrimaryScaler": @{@"PixelBufferHandler": [[preview copy] autorelease]},
+      @"Extra": @{@"PixelBufferHandler": [[data copy] autorelease]}});
+  set(stream, CFSTR("VideoOutputConfigurations"), (CFTypeRef)@{
+      @"PrimaryScaler": configuration(32, 16), @"Extra": pool_config(native ? 32 : 8, native ? 16 : 8, kCVPixelFormatType_32BGRA)});
+  FILE *input = tmpfile();
+  assert(input);
+  struct FrameSize sizes[] = {{32, 16}, {16, 16}};
+  assert(fwrite(sizes, sizeof sizes, 1, input) == 1);
+  // BT.601 video-range red. In the resized case, the dark sides must be cropped.
+  uint8_t pixels[32 * 16 * 3 / 2];
+  for (int i = 0; i < 32 * 16; ++i)
+    pixels[i] = (native || (i % 32 >= 8 && i % 32 < 24)) ? 81 : 16;
+  for (int i = 32 * 16; i < sizeof pixels; i += 2) {
+    pixels[i] = 90;
+    pixels[i + 1] = 240;
+  }
+  for (int i = 1; i <= 3; ++i) {
+    int64_t ts = i * 33333333LL;
+    fputc(0, input);
+    assert(fwrite(&ts, sizeof ts, 1, input) == 1);
+    assert(fwrite(pixels, sizeof pixels, 1, input) == 1);
+  }
+  rewind(input);
+  state.control = dup(fileno(input)) + 1;
+  state.pumping = true;
+  pump(CFRetain(stream), dup(fileno(input)), state.session, CFSTR("PortTypeFront"));
+  fclose(input);
+  assert(previews == 3 && frames == 3);
+  stream_dispose(stream);
+}
+
 int main(void) {
   @autoreleasepool {
     test_dynamic_outputs();
+    test_bgra_output(true);
+    test_bgra_output(false);
     test_zero_timestamps();
     test_zero_timestamps();  // A fresh stream starts its own source-frame clock.
-    puts("camera timestamps: existing NV12 outputs, zero and nonzero source times, reopen: OK");
+    puts("camera: NV12 and BGRA outputs, zero and nonzero source times, reopen: OK");
   }
 }

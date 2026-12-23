@@ -1,0 +1,12 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="settings_advanced_graphics">Grafik lanjutan</string>
+    <string name="settings_developer_diagnostics">Diagnostik pembangun</string>
+    <string name="settings_help_button">Bantuan untuk %1$s</string>
+    <string name="settings_mac_resolution_help">Mengehadkan resolusi pemaparan macOS pada skrin terbina dalam peranti ini sambil mengekalkan nisbah aspeknya. Monitor luaran dan Desktop pada komputer tidak terjejas. Menurunkannya mengurangkan beban GPU dan memori pada tablet beresolusi tinggi dan GPU kelas pertengahan. Perubahan berkuat kuasa apabila macOS dimulakan semula nanti.</string>
+    <string name="settings_refresh_help">Auto mengikut kadar segar semula yang dibenarkan oleh Android. Had 60 Hz atau 30 Hz dapat menjimatkan kuasa tetapi boleh menjadikan pergerakan kurang lancar. Perubahan berkuat kuasa apabila tetamu dimulakan semula nanti.</string>
+    <string name="settings_turnip_help">Tetapan ini hanya terpakai apabila iDroid menggunakan pemacu grafik Turnip. Jika anda melihat titik hitam atau grafik herot, pilih Selamat (Tanpa UBWC) dan mulakan semula tetamu.</string>
+    <string name="settings_logs_help">Ketik Kongsi log untuk mencipta fail ZIP pada peranti ini dan pilih tempat untuk berkongsinya. Fail tersebut mungkin mengandungi butiran peranti, nama fail dan laporan ranap. Semak maklumat peribadi sebelum menyiarkannya secara terbuka. ZIP tersebut mungkin menyertakan 64 KiB terakhir daripada log but sebelumnya.</string>
+    <string name="rebuild_icons">Bina semula ikon aplikasi</string>
+    <string name="rebuild_icons_detail">Untuk ikon kosong atau salah. Pada permulaan GPU penuh seterusnya, sistem akan mengosongkan cache ikonnya dan melukis semula ikon pada CPU sekali. Berikan masa beberapa minit. Aplikasi dan datanya tetap disimpan.</string>
+</resources>

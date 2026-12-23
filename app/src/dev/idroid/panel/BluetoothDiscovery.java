@@ -13,6 +13,36 @@ import java.util.function.BooleanSupplier;
 final class BluetoothDiscovery {
     static final int SCAN_MS = 10_000;
 
+    // Poll alongside discovery, never before it. The guest closes the
+    // socket at its own inquiry deadline (four intervals on 24B156).
+    static int accessoryWait(long requested, long now) {
+        return (int) Math.max(0, Math.min(160, SCAN_MS - (now - requested)));
+    }
+
+    // Two RFCOMM sockets may have the same Bluetooth address. Only the
+    // socket whose report reached the guest can be claimed with a later tap.
+    static final class Incoming<T> {
+        private T pending;
+        private long reportedAt;
+
+        synchronized T pending() { return pending; }
+
+        synchronized T replace(T next) {
+            T old = pending;
+            pending = next;
+            reportedAt = 0;
+            return old;
+        }
+
+        synchronized void reported(T candidate, long now) {
+            if (candidate == pending) reportedAt = now;
+        }
+
+        synchronized T selected(AudioPeers<?> taps, byte[] request, long now) {
+            return taps.after(request, now, reportedAt) ? pending : null;
+        }
+    }
+
     // bluetoothd reprograms the same LE scan at boot and periodically when
     // idle. Only a request following panel input can start a scan. Consume
     // that input once, even if the guest immediately changes its filters.
@@ -207,8 +237,11 @@ final class BluetoothDiscovery {
         }
 
         synchronized boolean routed(byte[] request, long now) {
-            return recent(request, now) && address(request, 1) == routed && routedAt > 0
-                    && input > routedAt && now - routedAt < 45_000;
+            return after(request, now, routedAt) && address(request, 1) == routed;
+        }
+
+        private synchronized boolean after(byte[] request, long now, long shown) {
+            return recent(request, now) && shown > 0 && input > shown && now - shown < 45_000;
         }
 
         synchronized void report(byte[] record, T device, long now) {

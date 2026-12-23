@@ -1,0 +1,126 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="settings_mac_mouse">Touch bilang mouse</string>
+    <string name="settings_mac_mouse_detail">Sa Touch bilang mouse, i-tap upang mag-click o mag-slide upang mag-drag. I-tap gamit ang dalawang daliri upang mag-right-click o mag-slide upang mag-scroll. Pindutin nang matagal ang button ng pointer sa key bar upang pumili ng mode.</string>
+    <string name="mac_command_key">Command at mga shortcut ng Mac</string>
+    <string name="mac_shortcut_undo">I-undo</string>
+    <string name="mac_shortcut_redo">I-redo</string>
+    <string name="mac_shortcut_find">Hanapin</string>
+    <string name="mac_shortcut_save">I-save</string>
+    <string name="mac_shortcut_full_screen">Full Screen</string>
+    <string name="mac_unicode_input">Mag-type gamit ang paraan ng pag-input ng Android. Pansamantalang gamitin ang Unicode Hex Input sa Mac.</string>
+    <string name="mac_unicode_unavailable">Hindi magagamit ang pag-input ng Unicode. Mag-sign in sa Mac at subukan muli.</string>
+    <string name="mac_unicode_modifier">Walang ipinadala. Bitawan ang mga modifier key bago maglagay ng text.</string>
+    <string name="mac_unicode_unsupported">Walang ipinadala. Naglalaman ang text na ito ng mga hindi sinusuportahang character. Gamitin ang Clipboard upang kopyahin ito sa Mac.</string>
+    <string name="mac_unicode_retry">Hindi naipadala ang text. Hintaying matapos ang pag-type, pagkatapos ay subukan ang hanggang 256 na character bawat pagkakataon.</string>
+    <string name="mac_desktop_title">Desktop sa computer</string>
+    <string name="mac_desktop_summary_off">Gamitin ang macOS nang full-screen sa computer sa pamamagitan ng scrcpy o external na display</string>
+    <string name="mac_desktop_summary_on">Handa · %1$s</string>
+    <string name="mac_desktop_summary_connected">Nakakonekta ang display · %1$s</string>
+
+    <string name="mac_desktop_status_heading">Pagsusuri ng environment</string>
+    <string name="mac_desktop_check_android">Android at UHID input</string>
+    <string name="mac_desktop_check_android_uhid">Android %1$s (API %2$d): sinusuportahan ang virtual display + UHID mouse at keyboard</string>
+    <string name="mac_desktop_check_android_mirror">Android %1$s (API %2$d): inirerekomenda ang Mirror + UHID o External Display (kailangan ang Android 15+ para sa virtual-display UHID mouse)</string>
+    <string name="mac_desktop_check_android_sdk">Android %1$s (API %2$d): SDK virtual display o External Display mode (kailangan ang Android 11+ para sa UHID at audio)</string>
+    <string name="mac_desktop_check_android_mirror_sdk">Android %1$s (API %2$d): Mirror (SDK) o External Display mode (kailangan ang Android 10+ para sa virtual display, Android 11+ para sa UHID at audio)</string>
+    <string name="mac_desktop_check_dev">Mga opsyon ng developer</string>
+    <string name="mac_desktop_check_dev_on">Naka-enable</string>
+    <string name="mac_desktop_check_dev_off">Naka-off: i-enable sa Tungkol sa telepono (i-tap ang Build number nang 7 beses) upang magamit ang ADB at scrcpy</string>
+    <string name="mac_desktop_check_adb">USB debugging</string>
+    <string name="mac_desktop_check_adb_on">Naka-enable</string>
+    <string name="mac_desktop_check_adb_off">Naka-off: i-on ang USB debugging sa Mga opsyon ng developer upang makakonekta ang scrcpy mula sa computer</string>
+    <string name="mac_desktop_check_display">External na display</string>
+    <string name="mac_desktop_check_display_found">Nakakonekta: %1$s</string>
+    <string name="mac_desktop_check_display_none">Wala pang nakakonekta — isaksak ang USB-C HDMI/DP o patakbuhin ang scrcpy sa iyong computer</string>
+
+    <string name="mac_desktop_setup_heading">Pag-set up ng computer (scrcpy)</string>
+    <string name="mac_desktop_setup_body">I-install ang scrcpy (inirerekomenda ang v3.3 o mas bago) at ADB sa iyong computer, pagkatapos ay ikonekta ang iyong telepono sa pamamagitan ng USB o wireless ADB. I-enable ang Desktop sa computer o i-tap ang Simulan bago patakbuhin ang custom-resolution command. Piliin ang OS ng iyong computer sa kanang itaas ng command box:</string>
+    <string name="mac_desktop_setup_install_label">I-install ang scrcpy</string>
+    <string name="mac_desktop_setup_linux_note">Kung may mas lumang scrcpy (&lt; 3.3) ang iyong Linux distribution, i-download ang pinakabagong release mula sa GitHub.</string>
+    <string name="mac_desktop_setup_releases">Buksan ang mga Release ng scrcpy</string>
+    <string name="mac_desktop_setup_done">Na-install ko na ang scrcpy</string>
+    <string name="mac_desktop_setup_reopen">Gabay sa pag-set up ng computer</string>
+    <string name="mac_desktop_setup_reopen_detail">Mga tagubilin sa pag-install ng scrcpy at ADB (i-tap upang tingnan muli)</string>
+
+    <string name="mac_desktop_launch_heading">Paglulunsad at command</string>
+    <string name="mac_desktop_launch_cmd_label">Command sa paglulunsad</string>
+    <string name="mac_desktop_launch_tip_macos">Ginagamit ang Right Option bilang sariling shortcut key ng scrcpy upang mapunta sa macOS ang Cmd, Ctrl, at Left Option. Kung nag-uulat ang scrcpy ng maraming ADB device (hal. USB + wireless), magdagdag ng -d (USB) o -e (wireless).</string>
+    <string name="mac_desktop_launch_tip_pc">Ginagamit ang Right Ctrl bilang sariling shortcut key ng scrcpy upang mapunta sa macOS ang Ctrl, Alt, at Super/Win. Kung nag-uulat ang scrcpy ng maraming ADB device (hal. USB + wireless), magdagdag ng -d (USB) o -e (wireless).</string>
+    <string name="mac_desktop_launch_external_note">Ikonekta ang iyong USB-C HDMI/DP monitor o i-enable ang DeX / desktop mode, pagkatapos ay i-tap ang Simulan. Awtomatikong lilipat ang macOS sa external na display at gagawing trackpad ang screen ng teleponong ito.</string>
+    <string name="mac_desktop_copy">Kopyahin</string>
+    <string name="mac_desktop_copied">Nakopya</string>
+    <string name="mac_desktop_share">Ibahagi</string>
+    <string name="mac_desktop_share_title">Ibahagi ang command ng scrcpy</string>
+    <string name="mac_desktop_start">Simulan</string>
+    <string name="mac_desktop_restarting">Nire-restart ang macOS…</string>
+
+    <string name="mac_desktop_options_heading">Display at input</string>
+    <string name="mac_desktop_enable">I-enable ang Desktop sa computer</string>
+    <string name="mac_desktop_enable_on">Ginagamit ang mga kagustuhan sa resolution at input sa ibaba kapag nag-boot ang macOS</string>
+    <string name="mac_desktop_enable_off">Naka-off: ginagamit ang default na screen o sukat ng external na display</string>
+    <string name="mac_desktop_resolution">Resolution at aspect ratio</string>
+    <string name="mac_desktop_resolution_auto_detail">Auto · tumutugma sa target na display (%1$s)</string>
+    <string name="mac_desktop_resolution_custom_detail">Custom · %1$s</string>
+    <string name="mac_desktop_custom_title">Custom na resolution</string>
+    <string name="mac_desktop_custom_hint">Mga landscape pixel (lapad 640–3840, taas 480–2560, ni-round sa even na value)</string>
+    <string name="mac_desktop_custom_width">Lapad (px)</string>
+    <string name="mac_desktop_custom_height">Taas (px)</string>
+
+    <string name="mac_desktop_mode">Mode ng koneksyon</string>
+    <string name="mac_desktop_mode_virtual_uhid">Virtual Display + UHID</string>
+    <string name="mac_desktop_mode_virtual_uhid_desc">Full-screen na window ng computer sa eksaktong aspect ratio na may hardware UHID keyboard at mouse (Android 15+)</string>
+    <string name="mac_desktop_mode_mirror_uhid">Mirror + UHID</string>
+    <string name="mac_desktop_mode_mirror_uhid_desc">Buong UHID keyboard at mouse sa Android 11–14 (pinapatay ang screen ng telepono)</string>
+    <string name="mac_desktop_mode_virtual_sdk">Virtual Display (SDK)</string>
+    <string name="mac_desktop_mode_virtual_sdk_desc">Virtual na window ng computer na may SDK mouse at keyboard (Android 10–14)</string>
+    <string name="mac_desktop_mode_mirror_sdk">Mirror (SDK)</string>
+    <string name="mac_desktop_mode_mirror_sdk_desc">Katugmang screen mirroring na may SDK input para sa Android 8.0–9</string>
+    <string name="mac_desktop_mode_external">External Display / DeX</string>
+    <string name="mac_desktop_mode_external_desc">Direktang USB-C HDMI/DP, DeX, o developer desktop display nang walang scrcpy</string>
+
+    <string name="mac_desktop_video_codec">Video codec</string>
+    <string name="mac_desktop_video_codec_h265">H.265 (HEVC)</string>
+    <string name="mac_desktop_video_codec_h265_desc">Mas mataas na kahusayan sa compression para sa mas malinaw na text at gradient (inirerekomenda kapag sinusuportahan)</string>
+    <string name="mac_desktop_video_codec_h264">H.264 (AVC)</string>
+    <string name="mac_desktop_video_codec_h264_desc">Pinakamalawak na compatibility ng encoder para sa mga mas lumang device</string>
+    <string name="mac_desktop_video_codec_av1">AV1</string>
+    <string name="mac_desktop_video_codec_av1_desc">Pinakamataas na kahusayan sa compression sa mga device na may hardware AV1 encoder</string>
+
+    <string name="mac_desktop_video_bitrate">Bit rate ng video</string>
+    <string name="mac_desktop_video_bitrate_24">24 Mbps</string>
+    <string name="mac_desktop_video_bitrate_24_desc">Mas mababang bandwidth — mabuti para sa wireless ADB</string>
+    <string name="mac_desktop_video_bitrate_40">40 Mbps</string>
+    <string name="mac_desktop_video_bitrate_40_desc">Balanseng detalye at linaw ng kulay (inirerekomenda)</string>
+    <string name="mac_desktop_video_bitrate_60">60 Mbps</string>
+    <string name="mac_desktop_video_bitrate_60_desc">Mataas na kalidad para sa QHD / WQXGA sa pamamagitan ng USB</string>
+    <string name="mac_desktop_video_bitrate_80">80 Mbps</string>
+    <string name="mac_desktop_video_bitrate_80_desc">Pinakamataas na kalidad sa pamamagitan ng USB</string>
+
+    <string name="mac_desktop_full_range_color">Full-range BT.709 na kulay</string>
+    <string name="mac_desktop_full_range_color_on">Humihiling ng buong 0–255 BT.709 output upang mabawasan ang maputlang kulay (color-range=1, color-standard=1)</string>
+    <string name="mac_desktop_full_range_color_off">Ginagamit ang default na saklaw ng kulay at matrix ng encoder</string>
+
+    <string name="mac_desktop_swap_alt_cmd">Pagpalitin ang Alt ↔ Cmd</string>
+    <string name="mac_desktop_swap_alt_cmd_on">Kumikilos ang Alt bilang Command (⌘) at ang Meta/Win bilang Option (⌥) — kapaki-pakinabang sa mga keyboard ng Windows/Linux</string>
+    <string name="mac_desktop_swap_alt_cmd_off">Karaniwang mapping: Alt → Option (⌥), Meta/Win/Cmd → Command (⌘)</string>
+    <string name="mac_desktop_natural_scroll">Natural na pag-scroll</string>
+    <string name="mac_desktop_natural_scroll_on">Tumutugma ang direksyon ng pag-scroll sa galaw ng daliri sa trackpad</string>
+    <string name="mac_desktop_natural_scroll_off">Karaniwang direksyon ng pag-scroll ng mouse wheel sa computer</string>
+    <string name="mac_desktop_hide_overlay">Itago ang button ng keyboard sa screen</string>
+    <string name="mac_desktop_hide_overlay_on">Itinatago ang lumulutang na ⌨ button habang may nakakabit na pisikal na keyboard</string>
+    <string name="mac_desktop_hide_overlay_off">Pinapanatili ang lumulutang na ⌨ button sa screen kapag naka-enable sa Mga Setting</string>
+    <string name="mac_desktop_forward_audio">Ipasa ang audio sa computer</string>
+    <string name="mac_desktop_forward_audio_on">Ini-stream ang tunog ng macOS sa pamamagitan ng scrcpy papunta sa mga speaker ng iyong computer</string>
+    <string name="mac_desktop_forward_audio_off">Pinapanatili ang tunog sa telepono (--no-audio)</string>
+    <string name="mac_desktop_turn_screen_off">Patayin ang screen ng telepono</string>
+    <string name="mac_desktop_turn_screen_off_on">Pinapatay ang screen ng telepono habang nagmi-mirror (--turn-screen-off)</string>
+    <string name="mac_desktop_turn_screen_off_off">Pinapanatiling nakabukas ang screen ng telepono habang nagmi-mirror</string>
+    <string name="mac_desktop_footer">Nalalapat ang resolution at aspect ratio kapag nagsimula o nag-restart ang macOS.</string>
+
+    <string name="mac_desktop_restart_title">I-restart ang macOS sa %1$s?</string>
+    <string name="mac_desktop_restart_body">Kasalukuyang tumatakbo ang macOS sa %1$s. I-restart ba ito ngayon upang magkabisa ang bagong resolution at aspect ratio?</string>
+    <string name="mac_desktop_restart_body_unknown">Tumatakbo na ang macOS mula sa nakaraang session. I-restart ba ito ngayon upang magkabisa ang %1$s?</string>
+    <string name="mac_desktop_restart_now">I-restart at Simulan</string>
+    <string name="mac_desktop_open_without_restart">Buksan ang kasalukuyang session</string>
+</resources>

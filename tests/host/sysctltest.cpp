@@ -202,7 +202,31 @@ void check_name_and_format() {
   }
 }
 
+// Hold the guest counter at 1.75 seconds to exercise subsecond subtraction.
+uint64_t idroid::commpage::absolute_time() { return kFrequency * 7 / 4; }
+
+static int64_t wall_us() {
+  timespec ts{};
+  clock_gettime(CLOCK_REALTIME, &ts);
+  return ts.tv_sec * 1000000LL + ts.tv_nsec / 1000;
+}
+
+static void test_boot_time() {
+  using namespace idroid::trap;
+  const int64_t before = wall_us();
+  init_boot_session();
+  const int64_t after = wall_us();
+  const auto boot = g_boottime;
+  const int64_t wall = boot.sec * 1000000 + boot.usec + 1750000;
+  check(boot.usec >= 0 && boot.usec < 1000000 && before <= wall && wall <= after,
+        "kern.boottime plus guest uptime matches wall time at boot");
+  init_boot_session();
+  check(boot.sec == g_boottime.sec && boot.usec == g_boottime.usec,
+        "boot session initialization preserves the original timestamp");
+}
+
 int main() {
+  test_boot_time();
   auto make_copy_in = [](GuestMem* m) {
     return [m](void* dst, uint64_t src, size_t n) -> bool {
       if (m->fail_copy_in || src != kLenAddr || n != sizeof(uint64_t)) return false;

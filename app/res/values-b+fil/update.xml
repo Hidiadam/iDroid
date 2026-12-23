@@ -1,0 +1,4 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="update_rate_limited">Nasagot na ng GitHub ang lahat ng pagsusuri mula sa network na ito sa loob ng isang oras (ibinabahagi ng marami sa likod ng iisang address, tulad ng sa VPN). Subukan muli mamaya.</string>
+</resources>

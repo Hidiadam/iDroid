@@ -1,0 +1,7 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="panel_brightness">Liwanag ng iDroid</string>
+    <string name="panel_brightness_follow">Sundin ang liwanag ng system</string>
+    <string name="panel_guest">Gamitin ang liwanag ng guest</string>
+    <string name="panel_guest_detail">Gamitin ang slider sa Control Center sa halip na mga setting sa itaas habang tumatakbo ang guest. Nakakaapekto lamang ito sa window na ito.</string>
+</resources>

@@ -1,0 +1,190 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: declan-wright <177784234+declan-wright@users.noreply.github.com>
+Date: Tue, 22 Dec 2026 01:57:08 -0500
+Subject: [PATCH] Runtime: record passes inline in dynamic rendering on PowerVR
+ build 6967606
+
+On a Pixel 11 Pro (Tensor G6, PowerVR C-Series, driver 26.1@6967606) gpu-host dies in
+RGXKickTA under vkQueueSubmit by the second opening of Control Center. Passes with
+discardable Memoryless attachments record into a secondary command buffer that inherits the
+dynamic rendering since the memoryless stores were omitted there. Without that, recording on
+the primary with the ordinary stores, the crash is gone and the tile reads stay on.
+
+Upstream-Status: Pending
+Signed-off-by: declan-wright <177784234+declan-wright@users.noreply.github.com>
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ crates/metal2vulkan-runtime/src/device.rs     |  5 ++++
+ .../metal2vulkan-runtime/src/driver_bugs.rs   | 10 ++++++++
+ crates/metal2vulkan-runtime/src/floor.rs      |  3 +++
+ .../src/render_encoder.rs                     |  4 ++-
+ .../src/tests/driver_bugs.rs                  | 25 ++++++++++++++++++-
+ .../src/tests/render_pass.rs                  |  4 ++-
+ crates/metal2vulkan/src/cache/mod.rs          |  2 +-
+ crates/metal2vulkan/tests/api_signatures.tsv  |  1 +
+ 8 files changed, 50 insertions(+), 4 deletions(-)
+
+diff --git a/crates/metal2vulkan-runtime/src/device.rs b/crates/metal2vulkan-runtime/src/device.rs
+index 57a4c40751f38f0cd969dc70c1054fb279b97896..5b0bf96415df9f3d97f3c761776510e90288a19b 100644
+--- a/crates/metal2vulkan-runtime/src/device.rs
++++ b/crates/metal2vulkan-runtime/src/device.rs
+@@ -326,6 +326,9 @@ pub(crate) struct Core {
+     pub(crate) tile_image_color_read: bool,
+     /// Whether multisampled passes must use subpass inputs instead of tile reads.
+     avoid_multisample_tile_read: bool,
++    /// Whether a dynamic rendering may be recorded in a secondary command buffer
++    /// (`floor::DriverBug::SecondaryInDynamicRendering`).
++    pub(crate) secondary_in_dynamic_rendering: bool,
+     /// Device creation enabled unified image layouts (`floor::Capabilities::unified_layouts`):
+     /// every image's home is the general layout, and a pass, blit, copy or staging write uses an
+     /// image there with no move ([`home`](Self::home)).
+@@ -1388,6 +1391,8 @@ impl Device {
+             loop_enable,
+             tile_image_color_read: capabilities.tile_image_color_read,
+             avoid_multisample_tile_read,
++            secondary_in_dynamic_rendering: !(capabilities.driver_bugs)
++                .contains(&floor::DriverBug::SecondaryInDynamicRendering),
+             unified_layouts: capabilities.unified_layouts,
+             raster_order: capabilities.raster_order,
+             raster_order_all: capabilities.raster_order && arm_proprietary,
+diff --git a/crates/metal2vulkan-runtime/src/driver_bugs.rs b/crates/metal2vulkan-runtime/src/driver_bugs.rs
+index 455415bb6452417ba703e3fd4014398ec30fa1af..04da9702e8dddc51aa5a3e30c8faff33a1ea324c 100644
+--- a/crates/metal2vulkan-runtime/src/driver_bugs.rs
++++ b/crates/metal2vulkan-runtime/src/driver_bugs.rs
+@@ -73,6 +73,16 @@ const ROWS: &[Row] = rows! {
+         repro: "https://github.com/tiann/iDroid/pull/4083",
+         dies: "multisample_tile_read_bug_range",
+     },
++    // The same build on a Pixel 11 Pro (Tensor G6): with passes recorded into secondary command
++    // buffers that inherit a dynamic rendering, a later vkQueueSubmit faults in RGXKickTA, by the
++    // second opening of Control Center.
++    DriverBug {
++        bug: DriverBug::SecondaryInDynamicRendering,
++        driver: vk::DriverId::IMAGINATION_PROPRIETARY,
++        versions: 0x006a_5136..0x006a_5137,
++        repro: "https://github.com/tiann/iDroid/pull/4362",
++        dies: "secondary_in_dynamic_rendering_bug_range",
++    },
+     // AMD's open-source driver (AMDVLK): a `VkPipeline` linked from graphics pipeline libraries
+     // writes the colour of the fragments its fragment shader demoted where the shader needs the
+     // quad (a derivative, an interpolation at an offset) and a neighbour in the quad lives, and a
+diff --git a/crates/metal2vulkan-runtime/src/floor.rs b/crates/metal2vulkan-runtime/src/floor.rs
+index 23ea650f45e3cdd9f5e510953dcfb3ef45208b64..ed86afb5297540d1280045376b0d6de979d6a4f1 100644
+--- a/crates/metal2vulkan-runtime/src/floor.rs
++++ b/crates/metal2vulkan-runtime/src/floor.rs
+@@ -1368,6 +1368,9 @@ pub enum DriverBug {
+     /// The driver aborts compiling a per-sample colour tile read. Keep single-sample
+     /// tile reads and use the attachment feedback path on multisampled passes.
+     MultisampleTileRead,
++    /// A secondary command buffer that inherits a dynamic rendering leaves the driver's state
++    /// broken. Such passes record inline on the primary, with their ordinary stores.
++    SecondaryInDynamicRendering,
+ }
+ 
+ /// No Metal counterpart: one item of the floor that a device lacks.
+diff --git a/crates/metal2vulkan-runtime/src/render_encoder.rs b/crates/metal2vulkan-runtime/src/render_encoder.rs
+index fe2d9bd6d67d3d38378dc5aa0921f47ae5e78310..03dafea708156902caa65824f96861219c0f9ba0 100644
+--- a/crates/metal2vulkan-runtime/src/render_encoder.rs
++++ b/crates/metal2vulkan-runtime/src/render_encoder.rs
+@@ -6815,7 +6815,9 @@ impl RenderCommandEncoder {
+                 objects
+                     .inheritance()
+                     .and_then(|inheritance| building.secondary(&inheritance))
+-            } else if !self.core.use_inputs(self.pass.samples.as_raw()) {
++            } else if self.core.secondary_in_dynamic_rendering
++                && !self.core.use_inputs(self.pass.samples.as_raw())
++            {
+                 let mut rendering = self.pass.inheritance_rendering();
+                 let inheritance =
+                     vk::CommandBufferInheritanceInfo::default().push_next(&mut rendering);
+diff --git a/crates/metal2vulkan-runtime/src/tests/driver_bugs.rs b/crates/metal2vulkan-runtime/src/tests/driver_bugs.rs
+index a80c3e92766dd48c605334825d74bbbdb760948d..4ef4bb5ca0e7ad9b23b5b2682f8da9bf408e8d5c 100644
+--- a/crates/metal2vulkan-runtime/src/tests/driver_bugs.rs
++++ b/crates/metal2vulkan-runtime/src/tests/driver_bugs.rs
+@@ -9,6 +9,21 @@ use crate::driver_bugs::{applying, applying_to};
+ use crate::floor::DriverBug;
+ use crate::texture::{misread_pitch, SLICE_BYTES, SLICE_TEXELS};
+ 
++#[test]
++fn secondary_in_dynamic_rendering_bug_range() {
++    let driver = vk::DriverId::IMAGINATION_PROPRIETARY;
++    let affected = |id, version| {
++        applying_to(id, version, b"").contains(&DriverBug::SecondaryInDynamicRendering)
++    };
++    assert!(!affected(driver, 0x006a_5135));
++    assert!(affected(driver, 0x006a_5136));
++    assert!(!affected(driver, 0x006a_5137));
++    assert!(!affected(
++        vk::DriverId::IMAGINATION_OPEN_SOURCE_MESA,
++        0x006a_5136
++    ));
++}
++
+ #[test]
+ fn multisample_tile_read_bug_range() {
+     let driver = vk::DriverId::IMAGINATION_PROPRIETARY;
+@@ -283,7 +298,8 @@ fn applying_reads_vulkan12_driver_info_exact() {
+ 
+ /// Every device of the cfg's kind holds the rows of its driver: the pipeline-library row and no
+ /// graphics pipeline libraries on AMD's XGL drivers, the linear plane pitch row on RADV,
+-/// the AFBC row on PanVK, and both Mali workarounds on affected r49p1 builds.
++/// the AFBC row on PanVK, both Mali workarounds on affected r49p1 builds, and both PowerVR rows on
++/// build 6967606.
+ #[cfg(any(m2v_gpu, m2v_cpu_icd))]
+ #[test]
+ fn every_device_of_the_cfgs_kind_holds_its_drivers_rows() {
+@@ -320,6 +336,13 @@ fn every_device_of_the_cfgs_kind_holds_its_drivers_rows() {
+                 DriverBug::OptimalColorAfbc,
+                 DriverBug::DeclaredSharedHeapCoherence,
+             ]
++        } else if driver.driver_id == vk::DriverId::IMAGINATION_PROPRIETARY
++            && version == 0x006a_5136
++        {
++            &[
++                DriverBug::MultisampleTileRead,
++                DriverBug::SecondaryInDynamicRendering,
++            ]
+         } else {
+             rows_of(driver.driver_id)
+         };
+diff --git a/crates/metal2vulkan-runtime/src/tests/render_pass.rs b/crates/metal2vulkan-runtime/src/tests/render_pass.rs
+index a5917248c45fdbb6529be896c2175a72ed66f99f..db773fc5d7911afdb7af7cf93c856f3d9fd1a6c8 100644
+--- a/crates/metal2vulkan-runtime/src/tests/render_pass.rs
++++ b/crates/metal2vulkan-runtime/src/tests/render_pass.rs
+@@ -1032,8 +1032,10 @@ mod on_device {
+                     "{name}: memoryless scratch plain pass stays single-subpass"
+                 );
+             }
+-            assert!(
++            // A driver whose dynamic renderings record inline keeps the ordinary stores.
++            assert_eq!(
+                 enc.stores_deferred(),
++                device.core().secondary_in_dynamic_rendering || device.core().use_inputs(1),
+                 "{name}: memoryless scratch plain pass keeps deferred stores after draw"
+             );
+             enc.end_encoding();
+diff --git a/crates/metal2vulkan/src/cache/mod.rs b/crates/metal2vulkan/src/cache/mod.rs
+index c3034eb9923113b6b89fbc69ebb58a6f81dd4f86..3f3cfecc8273f30cf56cb063f7da5e565b88c533 100644
+--- a/crates/metal2vulkan/src/cache/mod.rs
++++ b/crates/metal2vulkan/src/cache/mod.rs
+@@ -93,7 +93,7 @@ pub const ARTIFACT_FORMAT_VERSION: u32 = 641;
+ /// changes no behaviour, and then updates that hash alone with the commit saying why, or changes
+ /// behaviour and also bumps this version. The commit that bumps it says what changed; this comment
+ /// keeps no history.
+-pub const RUNTIME_VERSION: u32 = 2660;
++pub const RUNTIME_VERSION: u32 = 2661;
+ 
+ /// Writes a digest as lowercase hex.
+ pub(crate) fn write_hex(f: &mut fmt::Formatter<'_>, name: &str, hash: &Hash256) -> fmt::Result {
+diff --git a/crates/metal2vulkan/tests/api_signatures.tsv b/crates/metal2vulkan/tests/api_signatures.tsv
+index b13c0adf54d0519bb42f472739b639cc00c43b7e..45d8c8f3f87f733200c87fe3501316188eaa69aa 100644
+--- a/crates/metal2vulkan/tests/api_signatures.tsv
++++ b/crates/metal2vulkan/tests/api_signatures.tsv
+@@ -9385,6 +9385,7 @@ variant	metal2vulkan-runtime::floor::DriverBug::LinearPlanePitch	LinearPlanePitc
+ variant	metal2vulkan-runtime::floor::DriverBug::MultisampleTileRead	MultisampleTileRead
+ variant	metal2vulkan-runtime::floor::DriverBug::OptimalColorAfbc	OptimalColorAfbc
+ variant	metal2vulkan-runtime::floor::DriverBug::PipelineLibraries	PipelineLibraries
++variant	metal2vulkan-runtime::floor::DriverBug::SecondaryInDynamicRendering	SecondaryInDynamicRendering
+ variant	metal2vulkan-runtime::floor::Missing::Extension	Extension(&'static CStr)
+ variant	metal2vulkan-runtime::floor::Missing::Feature	Feature { structure: &'static str, member: String }
+ variant	metal2vulkan-runtime::floor::Missing::Limit	Limit { name: &'static str, device: u32, needed: u32 }

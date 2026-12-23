@@ -1,0 +1,33 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="ipa_history">Історія встановлення IPA</string>
+    <string name="ipa_history_detail">Перебіг, реєстрація та результати відкату</string>
+    <string name="ipa_status_error">Не вдалося зберегти стан встановлення.</string>
+    <string name="ipa_none">У цьому середовищі ще не було встановлень.</string>
+    <string name="ipa_note">Реєстрація не перевіряє перший запуск. Ви можете закрити цю панель, поки встановлення триває.</string>
+    <string name="ipa_queued_job">У черзі</string>
+    <string name="ipa_unpacking">Розпакування</string>
+    <string name="ipa_waiting">Очікування iOS</string>
+    <string name="ipa_checking">Перевірка застосунку</string>
+    <string name="ipa_moving">Заміна пакета застосунку</string>
+    <string name="ipa_registering">Реєстрація в iOS</string>
+    <string name="ipa_installed">Зареєстровано в iOS</string>
+    <string name="ipa_restoring">Відновлення попередньої версії</string>
+    <string name="ipa_restored">Оновлення не вдалося · Попередню версію відновлено</string>
+    <string name="ipa_recovery">Очікує відновлення · Перезапустіть iOS, щоб повторити спробу</string>
+    <string name="ipa_invalid">Перевірка застосунку не вдалася</string>
+    <string name="ipa_failed">Помилка встановлення</string>
+    <string name="ipa_unpack_failed">Помилка розпакування</string>
+    <string name="ipa_interrupted">Розпакування перервано · Виберіть IPA ще раз</string>
+    <string name="ipa_unpacked">%1$s розпаковано</string>
+    <string name="ipa_result_unknown">Очікування результату встановлення</string>
+    <string name="ipa_move_reason">Не вдалося перемістити пакет застосунку.</string>
+    <string name="ipa_register_reason">LaunchServices не вдалося зареєструвати застосунок.</string>
+    <string name="ipa_interrupted_reason">Встановлення було перервано.</string>
+    <string name="ipa_bad_executable">Виконуваний файл застосунку відсутній або неповний.</string>
+    <string name="ipa_no_arm64">Цей застосунок не підтримує ARM64. Виберіть збірку ARM64.</string>
+    <string name="ipa_store_encrypted">App Store зашифрував цей застосунок. Виберіть незашифровану збірку від розробника.</string>
+    <string name="ipa_bad_info">Метадані застосунку в Info.plist відсутні або недійсні.</string>
+    <string name="ipa_bad_payload">Payload має містити рівно один застосунок.</string>
+    <string name="ipa_no_receipt">Результат встановлення недоступний. Перевірте головний екран.</string>
+</resources>

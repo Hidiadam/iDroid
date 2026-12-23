@@ -33,7 +33,7 @@ enum Security : uint8_t {
 };
 
 // Fixed-size payload following the 4-byte 'IDWF' magic on the Wi-Fi host link.
-// All fields are little-endian except ipv4_addr / ipv4_mask / ipv4_gw (network byte order).
+// IPv4 addresses and masks are in network byte order. Other words are little-endian.
 struct Report {
   uint32_t powered;     // 1 = Wi-Fi radio on, 0 = off
   uint32_t associated;  // 1 = connected to an AP, 0 = idle
@@ -48,9 +48,26 @@ struct Report {
   uint8_t bssid[6];     // AP MAC address
   uint8_t security;     // Security enum value (0 = unknown)
   uint8_t reserved0;    // padding for 4-byte alignment
-  uint32_t reserved[2]; // must be 0
+  uint32_t carplay_peer;     // negotiated IPv4 peer, zero outside a CarPlay session
+  uint32_t carplay_session;  // request generation, little endian. Zero peer while awaiting IPv4.
 };
-static_assert(sizeof(Report) == 84);
+static_assert(sizeof(Report) == 84 && offsetof(Report, carplay_peer) == 76);
+
+struct CarPlayLink {
+  uint32_t local = 0, mask = 0, peer = 0, session = 0, epoch = 0;
+  explicit operator bool() const { return session != 0; }
+  bool operator==(const CarPlayLink&) const = default;
+};
+
+// Only the AirPlay sender and its mDNS discovery see this additional address.
+// A scoped, local-only access point must never replace Android's default route.
+CarPlayLink carplay_link();
+void set_bind_socket_path(const char* wifi_path);
+// Even a negative reply can follow an actual change to the network mark.
+enum class BindResult { kNotSent, kUnconfirmed, kConfirmed };
+BindResult bind_carplay_socket(int fd, const CarPlayLink& link);
+// Also revoke an accepted callback when its control-plane session disappears.
+bool watch_carplay_socket(int fd, const CarPlayLink& link, int pinned = -1);
 
 // One nearby AP in an 'IDWS' scan batch (u32 'IDWS', u32 scan_seq, u32 count, ScanEntry[count]).
 struct ScanEntry {
@@ -69,6 +86,8 @@ static_assert(sizeof(ScanEntry) == 564);
 enum CommandOp : uint32_t {
   kCmdNone = 0,
   kCmdScan = 1,
+  kCmdLeaveCarPlay = 2,
+  kCmdApproveCarPlay = 3,
 };
 
 // Fixed-size server-to-client control command sent over --wifi-socket.
@@ -76,7 +95,7 @@ struct Command {
   uint32_t magic;  // kCommandMagic ('IDWC')
   uint32_t seq;    // monotonic command sequence (> 0)
   uint32_t op;     // CommandOp
-  uint32_t arg;    // reserved (0)
+  uint32_t arg;    // request generation for CarPlay commands, otherwise zero
 };
 static_assert(sizeof(Command) == 16);
 

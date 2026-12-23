@@ -3,7 +3,7 @@
 <head>
 <!--#head-->
 <title><span class="en">Install IPA files on Android with iDroid</span><span class="zh">用 iDroid 在安卓手机上安装 IPA</span></title>
-<meta name="description" content="How to install an iOS app from an .ipa file on an Android phone with iDroid: share it from Android or from Files in iOS. Unencrypted builds run; App Store apps are encrypted and do not." data-zh-content="如何用 iDroid 在安卓手机上安装 .ipa 文件里的 iOS App：从 Android 分享，或在 iOS 的“文件”里分享。未加密的 IPA 可以运行；App Store 的应用是加密的，不能运行。">
+<meta name="description" content="Install an iOS app from an .ipa file on an Android phone with iDroid, from Android or from Files in iOS. Unencrypted builds run; App Store apps do not." data-zh-content="如何用 iDroid 在安卓手机上安装 .ipa 文件里的 iOS App：从 Android 分享，或在 iOS 的“文件”里分享。未加密的 IPA 可以运行；App Store 的应用是加密的，不能运行。">
 </head>
 <body>
 <!--#nav-->
@@ -17,7 +17,7 @@
     <ul>
       <li><span class="en">Unencrypted <code>.ipa</code> builds: apps you build yourself (with Xcode, or <code>flutter build ipa --no-codesign</code>) and open-source apps built from their code. <code>.tipa</code> files install too.</span><span class="zh">未加密的 <code>.ipa</code>：你自己构建的 App（用 Xcode，或 <code>flutter build ipa --no-codesign</code>），以及从源代码构建的开源 App。<code>.tipa</code> 文件也可以安装。</span></li>
       <li><span class="en">An unsigned app is signed ad hoc as it installs, and an app built for several processors runs from its arm64 part.</span><span class="zh">没有签名的 App 会在安装时自动做临时签名；为多种处理器构建的 App 会运行其中的 arm64 部分。</span></li>
-      <li><span class="en">Apps go into the iPhone or the iPad system, not the Mac or the Watch.</span><span class="zh">App 安装到 iPhone 或 iPad 系统中，Mac 和 Watch 不行。</span></li>
+      <li><span class="en">IPA files go into the iPhone or the iPad system, not the Mac, the Watch, the Apple TV or HomeView.</span><span class="zh">IPA 安装到 iPhone 或 iPad 系统中，Mac、Watch、Apple TV 和 HomeView 不行。</span></li>
       <li><span class="en">Not App Store downloads: they are encrypted. iDroid does not give apps TrollStore's privileges either.</span><span class="zh">App Store 下载的应用不行：它们是加密的。iDroid 也不提供 TrollStore 那样的权限。</span></li>
     </ul>
 
@@ -43,7 +43,7 @@
       <tr><td><span class="en">… has no app in it (no Payload folder).</span><span class="zh">…里没有 App（缺少 Payload 文件夹）。</span></td><td><span class="en">The archive is not laid out as an IPA. Ask whoever made it for an <code>.ipa</code>.</span><span class="zh">压缩包的结构不是 IPA。请向提供者要一个真正的 <code>.ipa</code>。</span></td></tr>
       <tr><td><span class="en">Not enough storage: … needed, … free.</span><span class="zh">存储空间不足：需要…，可用…。</span></td><td><span class="en">The app is unpacked on the phone first. Free that much space and try again.</span><span class="zh">App 要先在手机上解包。腾出足够空间后重试。</span></td></tr>
       <tr><td><span class="en">Set up iOS in iDroid first.</span><span class="zh">请先在 iDroid 中完成 iOS 的设置。</span></td><td><span class="en">Finish the setup guide: the app goes into the installed system.</span><span class="zh">先完成设置向导：App 要装进已安装的系统里。</span></td></tr>
-      <tr><td><span class="en">Apps are installed on the iPhone or the iPad: switch to one in Settings first.</span><span class="zh">App 只能安装到 iPhone 或 iPad：请先在设置中切换。</span></td><td><span class="en">The Mac or the Watch is selected: switch to the iPhone or the iPad in Settings.</span><span class="zh">当前选的是 Mac 或 Watch：在设置中切换到 iPhone 或 iPad。</span></td></tr>
+      <tr><td><span class="en">Apps are installed on the iPhone or the iPad: switch to one in Settings first.</span><span class="zh">App 只能安装到 iPhone 或 iPad：请先在设置中切换。</span></td><td><span class="en">Another system is selected: switch to the iPhone or the iPad in Settings.</span><span class="zh">当前选的是其他系统：在设置中切换到 iPhone 或 iPad。</span></td></tr>
     </table></div>
     <p><span class="en">An app that installs but closes at once is most often an encrypted App Store build. If it is not, report it with the logs (Settings → Feedback and diagnostics), after reading the <a href="https://github.com/tiann/iDroid/blob/main/KNOWN-ISSUES.md">known issues</a>.</span><span class="zh">装上了但一打开就退出的，最常见的是加密的 App Store 版本。如果不是，请先看看<a href="https://github.com/tiann/iDroid/blob/main/KNOWN-ISSUES.md">已知问题</a>，再附上日志反馈（设置 → 反馈与诊断）。</span></p>
 

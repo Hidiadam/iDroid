@@ -1,0 +1,28 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="nav_wifi">Tetapan Wi-Fi</string>
+    <string name="nav_location">Tetapan lokasi</string>
+    <string name="nav_switch">Tukar sistem</string>
+    <string name="nav_restart">Tahan untuk memulakan semula iOS</string>
+    <string name="nav_unavailable">Pintasan tidak tersedia</string>
+    <string name="nav_control">Control Center</string>
+    <string name="nav_offline">Luar talian</string>
+    <string name="nav_mobile">Selular</string>
+    <string name="nav_ethernet">Ethernet</string>
+    <string name="nav_network">Rangkaian</string>
+    <string name="nav_online">Dalam talian</string>
+    <string name="nav_limited">Belum disahkan</string>
+    <string name="nav_enable_assist">Aktifkan AssistiveTouch iOS</string>
+    <string name="nav_control_hint">Ketik untuk Control Center, tahan untuk Pusat Pemberitahuan</string>
+    <string name="nav_title">Tindakan pantas tetamu</string>
+    <string name="nav_detail">AssistiveTouch, Wi-Fi, lokasi dan kawalan tetamu</string>
+    <string name="nav_button">Butang tindakan pantas terapung</string>
+    <string name="nav_button_detail">Ketik untuk membuka tindakan pantas tetamu. Tahan untuk ke Skrin Utama dalam iOS. Seret untuk mengalihkan butang.</string>
+    <string name="nav_confirm_restart">Mulakan semula tetamu iOS semasa?</string>
+    <string name="nav_back">Kembali</string>
+    <string name="nav_switcher">Penukar Aplikasi</string>
+    <string name="nav_output">Output media Android</string>
+    <string name="nav_pin">Sematkan skrin (sekat gerak isyarat Android)</string>
+    <string name="nav_unpin">Nyahsemat skrin</string>
+    <string name="nav_pin_unavailable">Aktifkan Penyematan Aplikasi dalam tetapan Keselamatan Android terlebih dahulu</string>
+</resources>

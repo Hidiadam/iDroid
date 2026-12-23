@@ -231,6 +231,9 @@ class PrHygieneTest(unittest.TestCase):
             "#!/usr/bin/env python3\n# SPDX-License-Identifier: GPL-2.0-or-later OR LGPL-3.0-or-later\n",
         )
         self.write("tools/fwprep/aea/extra.go", "// SPDX-License-Identifier: MIT\npackage aea\n")
+        self.write(
+            "tools/fwprep/lzraven/extra.go", "// SPDX-License-Identifier: GPL-2.0-or-later\npackage lzraven\n"
+        )
         # Non-enforced and skipped paths:
         self.write("docs/notes.md", "# Notes without SPDX\n")
         self.write("kernel/gen/generated.c", "/* generated table */\n")
@@ -287,6 +290,11 @@ class PrHygieneTest(unittest.TestCase):
                 "tools/fwprep/aea/wrong.go",
                 "// SPDX-License-Identifier: GPL-3.0-or-later\npackage aea\n",
                 "expected MIT",
+            ),
+            (
+                "tools/fwprep/lzraven/wrong.go",
+                "// SPDX-License-Identifier: GPL-3.0-or-later\npackage lzraven\n",
+                "expected GPL-2.0-or-later",
             ),
             (
                 "scripts/late.py",

@@ -6,6 +6,9 @@ Workflows for testing `ikernel`, iterating on a device without rebuilding the AP
 For GPU development boot, GPU tests, frame-rate measurement, and `gpu-host` debugging, see
 [gpu/README.md](../gpu/README.md).
 
+For the Apple TV 4K guest, its firmware and the Android remote gestures, see [tvOS](tvos.md).
+For the square touchscreen model, see [HomeView](homeview.md).
+
 ## Common commands
 
 ```sh
@@ -129,11 +132,14 @@ Options accepted by `ikernel` (via `scripts/boot.sh [options]`, `scripts/run.sh`
 | `--panel-port N` | TCP port on `127.0.0.1` for the panel link, and `N + 1` for the audio link (default `27042`; `0` disables both; the app passes `0`) |
 | `--panel-socket PATH`, `--audio-socket PATH` | Unix sockets for the panel and audio links, beside TCP if both are given; clients must be ikernel's user. The app passes `files/panel.sock` and `files/audio.sock` (the watch's under `files/watch/`); overriding them in `ikernel.args` moves only ikernel's end, not the app's |
 | `--bluetooth-socket PATH` | [Bluetooth discovery, pairing and GATT](architecture.md#bluetooth-discovery-pairing-and-gatt) on iPhone14,7 (24B156). The panel supplies its private socket on Android 12+ with BLE. Use the iOS Bluetooth switch. A command-line kernel needs a separate socket server. |
+| `--carplay` | Enable the experimental [wireless CarPlay display](../guest/carplay/README.md#wireless-setup) during an ordinary iPhone boot. Includes the Bluetooth transport, Android Wi-Fi request and AVC encoder. Off by default. |
+| `--carplay-bluetooth` | Opt into [Wireless iAP2 over Bluetooth](architecture.md#wireless-iap2-over-bluetooth) for an already paired head unit. Requires the phone panel's Bluetooth link on Android 16+. Off by default. |
 | `--dynamic-island activities\|always` | iPhone only: iOS shows its own Dynamic Island (Live Activities, compact and expanded) where the iPhone 14 has its notch. Its idle pill is black from the display's gain map, which the framebuffer does not carry: with `activities` the island shows only while a Live Activity runs; `always` also draws the idle pill via SpringBoard's `SBAlwaysRenderSystemApertureFillOnGPU` in `/private/var/Managed Preferences/mobile/com.apple.springboard.plist`, managed by `fwprep` (`fwprep job -island-fill yes\|no` in the app and `scripts/boot-gpu.sh`, `fwprep data -island-fill yes\|no\|keep` via `scripts/boot.sh` and `scripts/run.sh`; direct `ikernel` callers run `fwprep job -island-fill yes\|no` before booting) while preserving `SBDontLockEver` and any other keys (boots without `always` remove only that key). The device tree's `product` node gets an `island-notch-location` (MobileGestalt's `DeviceSupportsDynamicIsland`) and the `artwork-device-subtype` and `display-corner-radius` of the island iPhone whose screen in points is nearest the panel's (`kernel/gen/island_phones.inc`, generated from Xcode's simulator device types by `tools/gen_island_phones.py` for the firmware's iOS), from which UIKit takes the screen's shape. A firmware made for an island iPhone has its island without the option, its shape fitted the same way. Settings → Display → Dynamic Island (Off, With Live Activities, Always) passes it. Takes effect at boot; turning it on or off drops MobileGestalt's cache |
 | `--avc-decoder` | Experimental [Android AVC decoder](../spikes/avplayer/README.md) for VideoToolbox on the app's iPhone and macOS guests. Off by default. |
 | `--hevc-decoder` | Experimental [Android HEVC decoder](../spikes/avplayer/README.md#exercise-hevc) for the same guests, including supported macOS Aerial movies. Off by default. |
 | `--vp9-decoder`, `--av1-decoder` | Experimental [macOS video playback](../spikes/avplayer/README.md#macos-video-playback) through Android hardware. Off by default. Each decoder flag can be used independently. |
 | `--pacga-trap` | On a core without PAuth, keep emulating every `pacga` in the SIGILL handler instead of rewriting the cache's trapping sites to stubs ([pacga.md](pacga.md)); for A/B measurements |
+| `--rcv-spin US` | How long, at most, a thread about to sleep for a Mach message in `mach_msg`, or for work as an idle workqueue thread, first watches for it (default `200`; `0`: never, as with one online CPU). What arrives meanwhile wakes no sleeping thread on another CPU. Each thread learns per port whether watching pays and stops where it keeps finding nothing. For A/B measurements |
 | `--scratch DIR` | Separate directory for this run's shared arena, allowing a guest run beside a booted system on the same root |
 | `--casefold-volume PATH` | On macOS, give an existing case-insensitive directory under `/Users/darwin/` a distinct filesystem ID for clients that cache lookup rules per volume. The mount reports its backing directory as its source so Launch Services can distinguish it from the Data mount. Use a canonical guest path without symlinks or casefold ancestors. While mounted, the path and its ancestors cannot be moved or removed. Renames and hard links across the boundary return EXDEV. The host directory must already have the Linux casefold flag. This option does not convert files or set flags. |
 | `--gpu SOCKET`, `--gpu-not PROG`, `--gpu-record FILE` | Hardware rendering ([gpu/README.md](../gpu/README.md)): GPU host socket; programs excluded from GPU; replay device answers from a record with no host |
@@ -232,6 +238,12 @@ host scripts. To add a new patch to the shared cache:
   `/System/Library/xpc/launchd.plist`. A plist dropped into `LaunchDaemons` is ignored. To
   add a permanent iDroid daemon, use `fwprep job`; to inject a temporary job for one test
   boot, see `scripts/test-audio.sh`.
+- **Wireless CarPlay.** On a regular iPhone boot with `--carplay`, the app
+  installs the display encoder and supplies `-carplay` to `fwprep job`.
+  This restores `carkitd` and `caraccessoryd` from the saved job cache and
+  keeps their Mach services available on demand. A subsequent boot without
+  the option removes them unless a package still requests them. For the
+  connection procedure see [wireless setup](../guest/carplay/README.md#wireless-setup).
 - **Launch daemons of packages (experimental):** with the Sileo setting on, the app runs
   `fwprep job -packages`, which copies the jobs packages have put in
   `/var/jb/Library/LaunchDaemons/*.plist` into that cache (`tools/fwprep/pkgjobs.go`), under

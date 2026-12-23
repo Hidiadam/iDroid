@@ -265,11 +265,18 @@ func writePackageServices(path string, want []byte) error {
 	return writeFileAtomic(path, want)
 }
 
-// syncRestoredJobs makes the disabled jobs in launchd's cache the ones packages' services
-// bring back, and no others. pruneLaunchdCache takes a disabled job out of the cache it
-// makes from the firmware's (launchd.plist.orig); one that is brought back is put in again
-// from there, as the cache keeps the firmware's other daemons: started on demand, by its
-// Mach services, not with the system. The cache is written only when that changes it.
+func restoredOnDemand(job map[string]any) bool {
+	before := len(job)
+	delete(job, "RunAtLoad")
+	delete(job, "KeepAlive")
+	delete(job, "LaunchEvents")
+	return len(job) != before
+}
+
+// syncRestoredJobs makes the disabled jobs in launchd's cache the ones CarPlay
+// and packages' services bring back, and no others. pruneLaunchdCache leaves
+// these jobs out of the firmware cache. Restore them from launchd.plist.orig
+// on demand, keeping their Mach services. Write only when the cache changes.
 func syncRestoredJobs(root string, restored map[string]bool) error {
 	cachePath := filepath.Join(root, "System/Library/xpc/launchd.plist")
 	raw, err := os.ReadFile(cachePath)
@@ -312,6 +319,14 @@ func syncRestoredJobs(root string, restored map[string]bool) error {
 			continue
 		}
 		if restored[label] {
+			// A package with this label cannot stand in for the firmware job.
+			// syncPackageJobs resolves the conflict once the original is back.
+			if isPackageJobKey(key) {
+				continue
+			}
+			if restoredOnDemand(job) {
+				changed = true
+			}
 			have[label] = true
 		} else {
 			delete(lds, key)
@@ -338,16 +353,14 @@ func syncRestoredJobs(root string, restored map[string]bool) error {
 			if !restored[label] || have[label] {
 				continue
 			}
-			delete(job, "RunAtLoad")
-			delete(job, "KeepAlive")
-			delete(job, "LaunchEvents")
+			restoredOnDemand(job)
 			lds[key] = job
 			have[label] = true
 			changed = true
 		}
 		for label := range restored {
 			if !have[label] {
-				fmt.Printf("package services: the firmware has no job %s to bring back\n", label)
+				fmt.Printf("launchd: the firmware has no job %s to bring back\n", label)
 			}
 		}
 	}
@@ -358,5 +371,5 @@ func syncRestoredJobs(root string, restored map[string]bool) error {
 	if err != nil {
 		return fmt.Errorf("marshal launchd.plist: %w", err)
 	}
-	return writeFileAtomic(cachePath, out)
+	return writeLaunchdCache(cachePath, out)
 }

@@ -3,6 +3,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -116,11 +117,19 @@ func maxRegistryID(v value) uint64 {
 
 // Legacy local IPSW installs only have the generated registry. Refresh synthetic
 // services under AppleARMPE, preserving their IDs and all other registry entries.
-func migrateRegistry(dir string) error {
+func migrateRegistry(root, dir string) error {
 	path := filepath.Join(dir, registryFile)
 	v, err := readRegistry(path)
 	if err != nil {
 		return err
+	}
+	devID, idErr := loadDeviceIdentity(root)
+	if idErr != nil && !errors.Is(idErr, errMalformedDeviceIdentity) {
+		return fmt.Errorf("device identity: %w", idErr)
+	}
+	migFills := fills
+	if devID != nil {
+		migFills = applyIdentityFills(fills, devID)
 	}
 	_, children, _ := registryNodes(v)
 	for _, child := range children {
@@ -143,6 +152,8 @@ func migrateRegistry(dir string) error {
 				battery = true
 			case name == vStr("gamepad"):
 				replace = gamepadService
+			case name == vStr("stylus"):
+				replace = stylusService
 			case name == vStr("mouse"):
 				replace = mouseService
 			default:
@@ -158,7 +169,7 @@ func migrateRegistry(dir string) error {
 		if !battery {
 			services = append(services, nodeValue(batteryService(next)))
 		}
-		for _, n := range append(motionServices(&ids{}), ringerService(&ids{}), keyboardService(&ids{}), gamepadService(&ids{}), mouseService(&ids{}), lightService(&ids{})) {
+		for _, n := range append(motionServices(&ids{}), stylusService(&ids{}), ringerService(&ids{}), keyboardService(&ids{}), gamepadService(&ids{}), mouseService(&ids{}), lightService(&ids{})) {
 			if !names[vStr(n.name)] {
 				n.id = next.take()
 				services = append(services, nodeValue(n))
@@ -168,8 +179,10 @@ func migrateRegistry(dir string) error {
 		platform.set("children", services)
 		singleFramebufferLayer(v)
 		addBacklightControl(v, next)
+		clampBacklightEDR(v)
 		removeDeviceTreeNodes(v)
 		wrapBlockStorageDevice(v, next)
+		fillZeroDeviceTreeProps(v, migFills)
 		return writeRegistryAndStamp(dir, v, registryVersion)
 	}
 	return fmt.Errorf("registry has no AppleARMPE node")
@@ -241,6 +254,27 @@ func addBacklightControl(v value, next *ids) {
 	}
 }
 
+// clampBacklightEDR clamps EDR headroom properties on the DeviceTree backlight node
+// in legacy registries migrated without a retained DeviceTree.
+func clampBacklightEDR(v value) {
+	node, children, ok := registryNodes(v)
+	if !ok {
+		return
+	}
+	if name, _ := node.get("name"); name == vStr("backlight") {
+		if props, i := node.get("props"); i >= 0 {
+			if d, ok := props.(vDict); ok {
+				clampBacklightEDRHeadroom(&d)
+				node[i].v = d
+			}
+		}
+		return
+	}
+	for _, child := range children {
+		clampBacklightEDR(child)
+	}
+}
+
 // removeDeviceTreeNodes strips removed DeviceTree nodes (e.g. ane) from legacy
 // registries migrated without a retained DeviceTree.
 func removeDeviceTreeNodes(v value) {
@@ -305,5 +339,34 @@ func wrapBlockStorageDevice(v value, next *ids) {
 			}
 		}
 		wrapBlockStorageDevice(child, next)
+	}
+}
+
+// fillZeroDeviceTreeProps populates all-zero non-placeholder iBoot properties on
+// IODeviceTree nodes (planes == 2) when migrating legacy registries without a retained
+// DeviceTree, preserving non-zero values and key order.
+func fillZeroDeviceTreeProps(v value, f map[string][]byte) {
+	node, children, ok := registryNodes(v)
+	if !ok {
+		return
+	}
+	if planes, _ := node.get("planes"); planes == vNum(2) {
+		if props, idx := node.get("props"); idx >= 0 {
+			if d, ok := props.(vDict); ok {
+				for i, e := range d {
+					b, ok := e.v.(vData)
+					if !ok || len(b) == 0 || !isAllZero(b) {
+						continue
+					}
+					if rep, ok := f[e.k]; ok {
+						d[i].v = vData(rep)
+					}
+				}
+				node[idx].v = d
+			}
+		}
+	}
+	for _, child := range children {
+		fillZeroDeviceTreeProps(child, f)
 	}
 }

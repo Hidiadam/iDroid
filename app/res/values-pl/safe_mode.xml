@@ -1,0 +1,7 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="safe_start">Uruchom w trybie awaryjnym</string>
+    <string name="safe_detail">Najpierw zapisz swoją pracę. Ten rozruch używa renderowania CPU, pomija konfigurację aparatu oraz ignoruje niestandardowe argumenty jądra i polecenia startowe. Następne uruchomienie użyje zwykłych ustawień.</string>
+    <string name="safe_failed">Nie udało się uruchomić trybu awaryjnego.</string>
+    <string name="safe_setup">Dokończ konfigurację iDroid przed uruchomieniem w trybie awaryjnym.</string>
+</resources>

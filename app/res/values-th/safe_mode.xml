@@ -1,0 +1,7 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="safe_start">เริ่มในเซฟโหมด</string>
+    <string name="safe_detail">บันทึกงานของคุณก่อน การบูตครั้งนี้จะใช้การเรนเดอร์ด้วย CPU ข้ามการตั้งค่ากล้อง และละเว้นอาร์กิวเมนต์เคอร์เนลและคำสั่งเริ่มต้นที่กำหนดเอง การรีสตาร์ทครั้งถัดไปจะใช้การตั้งค่าปกติของคุณ</string>
+    <string name="safe_failed">ไม่สามารถเริ่มเซฟโหมดได้</string>
+    <string name="safe_setup">ตั้งค่า iDroid ให้เสร็จสมบูรณ์ก่อนเริ่มในเซฟโหมด</string>
+</resources>

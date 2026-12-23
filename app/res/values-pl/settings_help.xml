@@ -1,0 +1,12 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="settings_advanced_graphics">Zaawansowana grafika</string>
+    <string name="settings_developer_diagnostics">Diagnostyka deweloperska</string>
+    <string name="settings_help_button">Pomoc dla: %1$s</string>
+    <string name="settings_mac_resolution_help">Ogranicza rozdzielczość renderowania macOS na wbudowanym ekranie tego urządzenia przy zachowaniu proporcji. Zewnętrzne monitory i Pulpit na komputerze pozostają bez zmian. Obniżenie jej zmniejsza obciążenie GPU i pamięci na tabletach o wysokiej rozdzielczości i średniej klasy GPU. Zmiany zaczną obowiązywać przy następnym uruchomieniu macOS.</string>
+    <string name="settings_refresh_help">Opcja Auto dostosowuje się do częstotliwości odświeżania dozwolonej przez Androida. Limit 60 Hz lub 30 Hz może oszczędzać energię, ale może zmniejszyć płynność obrazu. Zmiany zaczną obowiązywać przy następnym uruchomieniu systemu gościa.</string>
+    <string name="settings_turnip_help">To ustawienie ma zastosowanie tylko wtedy, gdy iDroid używa sterownika graficznego Turnip. Jeśli widzisz czarne kropki lub zniekształconą grafikę, wybierz Bezpieczny (bez UBWC) i uruchom ponownie system gościa.</string>
+    <string name="settings_logs_help">Stuknij Udostępnij dzienniki, aby utworzyć plik ZIP na tym urządzeniu i wybrać, gdzie go udostępnić. Plik może zawierać szczegóły urządzenia, nazwy plików i raporty awarii. Przed publicznym udostępnieniem sprawdź, czy nie zawiera danych osobowych. Archiwum ZIP może zawierać ostatnie 64 KiB poprzedniego dziennika rozruchu.</string>
+    <string name="rebuild_icons">Przebuduj ikony aplikacji</string>
+    <string name="rebuild_icons_detail">W przypadku pustych lub nieprawidłowych ikon. Przy następnym pełnym uruchomieniu z GPU system wyczyści pamięć podręczną ikon i przerysuje je raz na CPU. Odczekaj kilka minut. Aplikacje i ich dane zostaną zachowane.</string>
+</resources>

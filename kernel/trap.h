@@ -102,8 +102,8 @@ int replace_guest_slot(int from, int to, int flags);
 void init_ino_cache();
 // Optional Mac volume backed by an existing casefold directory. Set once at boot.
 bool set_casefold_volume(const char* guest);
-// Generate kern.bootsessionuuid once before the first fork so every guest process shares it.
-void init_boot_session_uuid();
+// Set kern.bootsessionuuid and kern.boottime once before any guest forks.
+void init_boot_session();
 void record_inode_path(int32_t fsid, uint64_t ino, const char* guest_path, bool listed = false);
 void note_inode_path(int32_t fsid, uint64_t ino, const char* guest_path);
 bool lookup_inode_path(int32_t fsid, uint64_t ino, char* out, size_t cap);

@@ -215,7 +215,7 @@ final class Setup {
         NONE,
         /** The limit's monitor is off (Developer options, or `settings put`). */
         OFF,
-        /** The user lifted the limit with ADB (device_config, which an app cannot read). */
+        /** Android 12: the user lifted the limit with ADB (device_config, which an app cannot read). */
         ADB,
         ON
     }
@@ -226,7 +226,7 @@ final class Setup {
      * FeatureFlagUtils reads it: the global setting, else the property Developer options'
      * switch ("Disable child process restrictions", Android 14) writes, else on. The limit
      * itself (device_config activity_manager max_phantom_processes, what scripts/demo.sh
-     * raises) cannot be read by an app: the user tells.
+     * raises) cannot be read by an app: on Android 12 the user tells (PhantomGuide.computerOnly).
      */
     static Phantom phantom(Context c) {
         if (Build.VERSION.SDK_INT < 31) return Phantom.NONE;
@@ -239,7 +239,8 @@ final class Setup {
         }
         if (v == null || v.isEmpty()) v = property("persist.sys.fflag.override." + flag);
         if (!flagOn(v)) return Phantom.OFF;
-        return prefs(c).getBoolean(PHANTOM_ADB, false) ? Phantom.ADB : Phantom.ON;
+        return PhantomGuide.computerOnly(Build.VERSION.SDK_INT) && prefs(c).getBoolean(PHANTOM_ADB, false)
+                ? Phantom.ADB : Phantom.ON;
     }
 
     /**

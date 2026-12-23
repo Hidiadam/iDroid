@@ -379,6 +379,74 @@ inline bool parse_macho_signature(int fd, ParsedSig* s, bool eager_cdhash = true
   return ok;
 }
 
+// The end of the range a signature SuperBlob covers, from the codeLimit of its primary
+// CodeDirectory rounded up to that directory's signing page, which is the end XNU reports
+// (ubc_cs_blob_add -> csb_end_offset). F_ADDFILESIGS_FOR_DYLD_SIM is handed the blob rather than
+// the image and answers with that end, relative to the start of the image; dyld_sim aborts when
+// the range it is told about does not reach its own signature. Each directory is checked the way
+// cs_validate_codedirectory checks it before its limit is used, and must carry the code hash slots
+// for the range it claims. A blob with no CodeDirectory, or with two that disagree, is not one
+// signature and is rejected.
+inline bool read_superblob_code_limit(int fd, uint64_t blob_off, uint64_t blob_size,
+                                      uint32_t* out_end) {
+  if (blob_size < 12 || blob_size > kMaxSigBytes) return false;
+  uint8_t hdr[12];
+  if (!pread_all(fd, hdr, sizeof hdr, blob_off)) return false;
+  if (be32(hdr) != 0xfade0cc0) return false;
+  const uint32_t len = be32(hdr + 4);
+  if (len < 12 || len > blob_size) return false;
+  const uint32_t count = be32(hdr + 8);
+  if (count > (len - 12) / 8) return false;
+  uint8_t* blob = static_cast<uint8_t*>(malloc(len));
+  if (!blob) return false;
+  bool ok = pread_all(fd, blob, len, blob_off);
+  uint32_t end = 0;
+  bool found = false;
+  for (uint32_t k = 0; ok && k < count; ++k) {
+    const uint32_t type = be32(blob + 12 + k * 8), off = be32(blob + 16 + k * 8);
+    // Index types 0 and 0x1000..0x1004 name CodeDirectories. One of those that does not hold a
+    // well-formed directory is a damaged signature, not a slot to pass over: the directory it
+    // replaced may have been the one that covers the image.
+    if (type != 0 && (type < 0x1000 || type >= 0x1005)) continue;
+    if (off > len || len - off < 8) {
+      ok = false;
+      break;
+    }
+    const uint8_t* b = blob + off;
+    const uint32_t blen = be32(b + 4);
+    if (be32(b) != 0xfade0c02 || blen < 88 || blen > len - off) {
+      ok = false;
+      break;
+    }
+    const uint32_t hash_off = be32(b + 16), special = be32(b + 24), code_slots = be32(b + 28);
+    const uint32_t limit = be32(b + 32);
+    const uint8_t hash_size = b[36], hash_type = b[37], page_shift = b[39];
+    const uint8_t want = hash_type == 1 || hash_type == 3 ? 20
+                         : hash_type == 2               ? 32
+                         : hash_type == 4               ? 48
+                                                        : 0;
+    if (want == 0 || hash_size != want || (page_shift != 12 && page_shift != 14) ||
+        hash_off > blen || special > hash_off / hash_size ||
+        code_slots > (blen - hash_off) / hash_size || limit == 0 ||
+        static_cast<uint64_t>(code_slots) << page_shift < limit) {
+      ok = false;
+      break;
+    }
+    const uint64_t page_mask = (1ULL << page_shift) - 1;
+    const uint64_t rounded = (static_cast<uint64_t>(limit) + page_mask) & ~page_mask;
+    if (rounded > UINT32_MAX || (found && rounded != end)) {
+      ok = false;
+      break;
+    }
+    end = static_cast<uint32_t>(rounded);
+    found = true;
+  }
+  free(blob);
+  if (!ok || !found) return false;
+  *out_end = end;
+  return true;
+}
+
 // CS_OPS_STATUS flag bits and CS_OPS_VALIDATION_CATEGORY values (XNU osfmk/kern/cs_blobs.h).
 // CS_DYLD_PLATFORM (0x02000000, now CS_NO_UNTRUSTED_HELPERS) stays in kCsBaseFlags because
 // iDroid maps the platform /usr/lib/dyld for third-party applications too.

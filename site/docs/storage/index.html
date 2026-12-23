@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<!--#head-->
+<title><span class="en">iDroid storage, IPSW files, updates and systems</span><span class="zh">iDroid 的存储空间、IPSW 固件、更新与系统管理</span></title>
+<meta name="description" content="How much storage iDroid needs, using an IPSW file already on the phone, updating the app, switching systems and deleting one to free space." data-zh-content="iDroid 需要多少存储空间，如何使用手机上已有的 IPSW 文件，以及更新应用、切换系统和删除系统释放空间。">
+</head>
+<body>
+<!--#nav-->
+<main class="page docs">
+  <div class="wrap">
+<!--#docs-->
+  <article>
+    <!--#crumbs-->
+    <h1><span class="en">Storage, firmware and systems</span><span class="zh">存储、固件与系统管理</span></h1>
+    <p class="lede"><span class="en">What takes the space, how to need less of it, and how to update, switch or remove a system.</span><span class="zh">空间用在哪里，怎样少占一些，以及如何更新、切换和删除系统。</span></p>
+
+    <h2><span class="en">How much storage you need</span><span class="zh">需要多少空间</span></h2>
+    <div class="tablewrap"><table>
+      <tr><th><span class="en">System</span><span class="zh">系统</span></th><th><span class="en">Download</span><span class="zh">下载</span></th><th><span class="en">Free storage to install</span><span class="zh">安装时需要的可用空间</span></th></tr>
+      <tr><td><span class="en">iOS</span><span class="zh">iOS</span></td><td><span class="en">11 GB</span><span class="zh">11 GB</span></td><td><span class="en">50 GB</span><span class="zh">50 GB</span></td></tr>
+      <tr><td><span class="en">iPadOS</span><span class="zh">iPadOS</span></td><td><span class="en">10.5 GB</span><span class="zh">10.5 GB</span></td><td><span class="en">50 GB</span><span class="zh">50 GB</span></td></tr>
+      <tr><td><span class="en">macOS</span><span class="zh">macOS</span></td><td><span class="en">14 GB</span><span class="zh">14 GB</span></td><td><span class="en">65 GB</span><span class="zh">65 GB</span></td></tr>
+      <tr><td><span class="en">watchOS</span><span class="zh">watchOS</span></td><td><span class="en">5 GB</span><span class="zh">5 GB</span></td><td><span class="en">24 GB</span><span class="zh">24 GB</span></td></tr>
+      <tr><td><span class="en">tvOS</span><span class="zh">tvOS</span></td><td><span class="en">5 GB</span><span class="zh">5 GB</span></td><td><span class="en">26 GB</span><span class="zh">26 GB</span></td></tr>
+      <tr><td><span class="en">HomeView Software</span><span class="zh">HomeView Software</span></td><td><span class="en">7.4 GB</span><span class="zh">7.4 GB</span></td><td><span class="en">29 GB</span><span class="zh">29 GB</span></td></tr>
+    </table></div>
+    <p><span class="en">Setup needs room for the download and the unpacked system at the same time. The download is deleted afterwards, so the installed system takes much less: iOS takes over 20 GB before your own apps and files.</span><span class="zh">安装时，下载的文件和解包后的系统要同时放得下。装好后下载的文件会删除，所以实际占用要少得多：iOS 占 20 多 GB，不含你自己的应用和文件。</span></p>
+    <h2 id="ipsw"><span class="en">Use an IPSW you already have</span><span class="zh">使用已有的 IPSW</span></h2>
+    <ol class="steps-list">
+      <li><span class="en">Copy the file to the phone. For iOS it must be Apple's original IPSW for the iPhone 14, of the version the setup guide names. Other versions do not work.</span><span class="zh">把文件拷到手机上。安装 iOS 时，必须是设置向导所示版本的 iPhone 14 原始 IPSW，其他版本不行。</span></li>
+      <li><span class="en">At the firmware step, choose <b>Open local IPSW</b> and pick the file.</span><span class="zh">在固件步骤选择<b>打开本地 IPSW</b>，然后选中文件。</span></li>
+      <li><span class="en">Stay online: small keys from Apple may still be needed.</span><span class="zh">保持联网：可能仍需从 Apple 获取少量密钥数据。</span></li>
+    </ol>
+    <p><span class="en">iOS then needs about 39 GB free instead of 50.</span><span class="zh">这样 iOS 需要的可用空间约为 39 GB，而不是 50 GB。</span></p>
+    <h2 id="download"><span class="en">The download is slow or stops</span><span class="zh">下载慢或中断</span></h2>
+    <ul>
+      <li><span class="en">It continues from where it stopped. Do not cancel it: that deletes what was downloaded.</span><span class="zh">下载会从中断处继续。不要取消下载，否则已下载的内容会被删除。</span></li>
+      <li><span class="en">Allow iDroid to run in the background and keep the phone charging.</span><span class="zh">允许 iDroid 在后台运行，并保持充电。</span></li>
+      <li><span class="en">If your network blocks parallel downloads, set <b>Device → Firmware download connections</b> to one connection in iDroid's settings.</span><span class="zh">如果网络限制多连接下载，在 iDroid 设置的<b>设备 → 固件下载连接数</b>中改为 1 个连接。</span></li>
+    </ul>
+    <h2 id="switch"><span class="en">Add or switch systems</span><span class="zh">添加或切换系统</span></h2>
+    <p><span class="en">Open <b>Settings → Device</b> in iDroid and choose a system. A new one is downloaded first. Systems are kept side by side, each with its own apps and data, and one runs at a time: switching shuts down the running one, so save your work first.</span><span class="zh">在 iDroid 中打开<b>设置 → 设备</b>，选择一个系统。新系统会先下载。各系统并存，各有各的应用和数据，但一次只运行一个：切换会关闭正在运行的系统，请先保存内容。</span></p>
+    <p class="shot"><img class="en" src="/docs/img/device-en.webp" width="720" height="813" loading="lazy" alt="The Device page lists the systems"><img class="zh" src="/docs/img/device-zh.webp" width="720" height="795" loading="lazy" alt="“设备”页列出各个系统"></p>
+    <h2 id="update"><span class="en">Update iDroid</span><span class="zh">更新 iDroid</span></h2>
+    <p><span class="en">iDroid offers a new version when it starts, or in <b>Settings → About and updates</b>. Installing it over the old one keeps your systems and data. Do not uninstall first: that deletes everything.</span><span class="zh">iDroid 启动时会提示新版本，也可以在<b>设置 → 关于与更新</b>中检查。直接覆盖安装会保留系统和数据。不要先卸载，否则所有内容都会删除。</span></p>
+    <p><span class="en"><b>Beta builds</b>, on the same page, offers the latest code before a release. They are not tested, and you cannot go back to an older release over one: Android refuses that.</span><span class="zh">同一页的<b>接收测试版</b>会提供正式发布前的最新代码。测试版未经测试，而且装上之后不能直接覆盖回旧的正式版，Android 不允许这样做。</span></p>
+    <h2 id="delete"><span class="en">Delete a system</span><span class="zh">删除系统</span></h2>
+    <p><span class="en">In <b>Settings → Device</b>, choose <b>Delete a system</b>. Its apps and data go with it, and using it again means downloading it again. Copy out what you want to keep first: see <a href="/docs/files/">Files and clipboard</a>.</span><span class="zh">在<b>设置 → 设备</b>中选择<b>删除系统</b>。其中的应用和数据会一起删除，再次使用需要重新下载。请先把要保留的内容拷出来，见<a href="/docs/files/">文件与剪贴板</a>。</span></p>
+  </article>
+  </div>
+</main>
+<!--#footer-->
+</body>
+</html>

@@ -39,6 +39,12 @@ section "guest crashes (program, signal, pc)"
 grep -aE '^ikernel: guest .* pid [0-9]+\): signal .* pc ' "$L" |
   sed -E 's/^ikernel: guest (fault|breakpoint \(brk\)|illegal instruction) \((.*) pid [0-9]+\): (signal [0-9]+) code -?[0-9]+ pc (0x[0-9a-f]+|0).*/\2  \3  pc \4/' | "$crash_count"
 
+# signals.cpp records faults outside guest code separately. The address and
+# link register can vary between occurrences at the same program counter.
+section "host faults (program, signal, pc)"
+word='(0x[0-9a-f]+|0)'
+sed -nE "s/^ikernel: host fault (signal [0-9]+) pc $word lr $word addr $word \\((.*)\\)$/\\5  \\1  pc \\2/p" "$L" | count
+
 section "aborts with a reason (program, reason)"
 grep -aE '^ikernel: abort_with_payload' "$L" |
   sed -E 's/^ikernel: abort_with_payload \(pid [0-9]+ (.*)\) (namespace [0-9]+ code [^:]+: )/\1  \2/' | count

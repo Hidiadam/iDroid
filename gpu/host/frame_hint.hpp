@@ -30,19 +30,21 @@
 // on a OnePlus CPH2651) but accept the advertised count (5). After a refusal, try that count if
 // smaller, then halve down to one. Prefer the thread reporting the frame, then the window and
 // core translation/display threads (`reims-vgpu.wind`, `m2v-submit`, `m2v-complete`,
-// `gpu-service`, `display-link`), then frame-critical vGPU, display-reader, and GPU driver event
-// threads (`rvg-control`, `rvg-refresh`, `rvg-ring0-*`, `rvg-queue-*`, `rvg-lane-*`,
-// `rvg-helper`, `rvg-surfaces-*`, `ImageReader-*`, `mali-event-hand`), then the host's own
+// `gpu-service`, `display-link`), then frame-critical vGPU, completion-handoff, staged-copy,
+// display-reader, and GPU driver event threads (`rvg-control`, `rvg-refresh`, `rvg-ring0-*`,
+// `reims-vgpu.rt-h`, `rvg-queue-*`, `rvg-lane-*`, `rvg-helper`, `rvg-surfaces-*`, `rvg-views-*`,
+// `rvg-into-pages-`, `reims-vgpu.page`, `ImageReader-*`, `mali-event-hand`), then the host's own
 // threads, then the library's background workers (its shader compile pool and age timers): under
 // a cap of five or six neither early-TID vGPU/driver threads nor workers displace core frame
 // threads. Within `kVgpu`, sleeping daemon `rvg-queue-*` threads from boot can outnumber the
-// remaining slots of a 31-thread session and carry lower TIDs than late foreground `rvg-lane-*`
-// and `rvg-ring0-*` workers: rank active `kVgpu` threads (by `/proc/self/task/<tid>/stat`
+// remaining slots of a 31-thread session and carry lower TIDs than late foreground `rvg-lane-*`,
+// `rvg-ring0-*`, `reims-vgpu.rt-h`, `rvg-into-pages-`, `reims-vgpu.page`, or replacement
+// `ImageReader-*` workers: rank active `kVgpu` threads (by `/proc/self/task/<tid>/stat`
 // `utime + stime` delta, with hysteresis against single-tick rollover) ahead of held and freshly
-// spawned `rvg-control`/`rvg-refresh`/`rvg-ring0-*` and `rvg-lane-*` workers, then held idle
-// `kVgpu` members ahead of remaining unheld idle threads (with shared support, display-reader,
-// and driver-event threads ahead of sleeping `rvg-queue-*` threads) so `setThreads` does not
-// ping-pong when rendering pauses.
+// spawned `rvg-control`/`rvg-refresh`/`rvg-ring0-*`/`reims-vgpu.rt-h` and `rvg-lane-*` workers,
+// then held and freshly spawned support, staged-copy, display-reader, and driver-event threads
+// ahead of held sleeping `rvg-queue-*` threads, and finally remaining unheld idle threads so
+// `setThreads` does not ping-pong when rendering pauses.
 //
 // iOS's own threads carry the frame too, and on a phone's slower cores they are most of its time:
 // the compositor's render thread, and the main thread of the app the screen shows (SpringBoard
@@ -164,7 +166,9 @@ class FrameHint {
     if (strncmp(comm, "rvg-control", 11) == 0 || strncmp(comm, "rvg-refresh", 11) == 0 ||
         strncmp(comm, "rvg-ring0-", 10) == 0 || matches_worker(comm, "rvg-queue", 9) ||
         matches_worker(comm, "rvg-lane", 8) || matches_worker(comm, "rvg-helper", 10) ||
-        strncmp(comm, "rvg-surfaces-", 13) == 0 || strncmp(comm, "ImageReader-", 12) == 0 ||
+        strncmp(comm, "rvg-surfaces-", 13) == 0 || matches_indexed(comm, "rvg-views-", 10) ||
+        strncmp(comm, "rvg-into-pages-", 15) == 0 || strncmp(comm, "reims-vgpu.rt-h", 15) == 0 ||
+        strncmp(comm, "reims-vgpu.page", 15) == 0 || strncmp(comm, "ImageReader-", 12) == 0 ||
         strncmp(comm, "mali-event-hand", 15) == 0)
       return ThreadKind::kVgpu;
     if (strncmp(comm, "reims-vgpu", 10) == 0 || strncmp(comm, "rvg-", 4) == 0)
@@ -175,7 +179,7 @@ class FrameHint {
   static VgpuRole classify_vgpu_role(const char* comm) {
     if (!comm) return VgpuRole::kOther;
     if (strncmp(comm, "rvg-control", 11) == 0 || strncmp(comm, "rvg-refresh", 11) == 0 ||
-        strncmp(comm, "rvg-ring0-", 10) == 0)
+        strncmp(comm, "rvg-ring0-", 10) == 0 || strncmp(comm, "reims-vgpu.rt-h", 15) == 0)
       return VgpuRole::kControl;
     if (matches_worker(comm, "rvg-lane", 8)) return VgpuRole::kLane;
     if (matches_worker(comm, "rvg-queue", 9)) return VgpuRole::kQueue;
@@ -435,6 +439,17 @@ class FrameHint {
            (comm[length] == '-' || comm[length] == '\n' || comm[length] == '\0');
   }
 
+  // Matches `<prefix><digits>` (with optional trailing newline from /proc/.../comm), distinguishing
+  // indexed worker threads like `rvg-views-0` from background siblings like `rvg-views-age` and
+  // `rvg-views-let-g`.
+  static bool matches_indexed(const char* comm, const char* prefix, size_t length) {
+    if (strncmp(comm, prefix, length) != 0) return false;
+    const char* p = comm + length;
+    if (*p < '0' || *p > '9') return false;
+    while (*p >= '0' && *p <= '9') ++p;
+    return *p == '\0' || *p == '\n';
+  }
+
   // What a test leaves out: the platform's own.
   void defaults() {
     const bool proc_threads = !seams_.thread_kind;
@@ -485,12 +500,15 @@ class FrameHint {
 
   // What `tid` is, from one comm read: `reims-vgpu.wind` draws the window; the translator's
   // submit and completion threads and this host's service and display threads carry the frame;
-  // `reims-vgpu.graphics-*` control, refresh, ring0, queue, lane, helper, and surface threads
-  // (shortened on Linux to `rvg-*` inside `thread_times.rs`), the `AImageReader` output listener
-  // (`ImageReader-*`), and the Mali CSF event handler (`mali-event-hand`, spawned internally by
-  // `libGLES_mali.so` during `vkCreateDevice`) form their own tier below core frame threads so
-  // early TIDs cannot evict them on capped devices; the rest of the library's `rvg-*` /
-  // `reims-vgpu*` threads are background workers.
+  // `reims-vgpu.graphics-*` control, refresh, ring0, queue, lane, helper, surface, views, and
+  // staged-copy (`rvg-into-pages-`) threads (shortened on Linux to `rvg-*` inside
+  // `thread_times.rs`), the completion-handoff queue (`reims-vgpu.rt-h`, truncated from
+  // `reims-vgpu.rt-handed-on`), the parallel page-copy pool (`reims-vgpu.page`, truncated from
+  // `reims-vgpu.page-copy.*`), the `AImageReader` output listener (`ImageReader-*`), and the
+  // Mali CSF event handler (`mali-event-hand`, spawned internally by `libGLES_mali.so` during
+  // `vkCreateDevice`) form their own tier below core frame threads so early TIDs cannot evict
+  // them on capped devices; the rest of the library's `rvg-*` / `reims-vgpu*` threads are
+  // background workers.
   static ThreadKind thread_kind(int32_t tid) {
     char comm[64] = {};
     if (!thread_comm(tid, comm)) return ThreadKind::kHost;
@@ -658,9 +676,11 @@ class FrameHint {
   // thread reporting the frame, the window thread that draws it, the core translation/display
   // threads, the frame-critical vGPU, display-reader, and driver-event threads, then the host's
   // other threads. Within kVgpu, rank recently active workers (with hysteresis), then held
-  // foreground control/ring0 and lane threads, then freshly arrived 0-tick control/ring0 and
-  // lane threads, then held idle support/display-reader/driver-event and queue workers, and
-  // finally remaining unheld idle threads by role and TID.
+  // foreground control/ring0/handoff and lane threads, then freshly arrived 0-tick
+  // control/ring0/handoff and lane threads, then held support/staged-copy/display-reader/
+  // driver-event threads, then freshly arrived 0-tick support/staged-copy/display-reader/
+  // driver-event threads, then held sleeping queue workers, and finally remaining unheld idle
+  // threads by role and TID.
   std::vector<int32_t> preferred(const std::vector<ClassifiedThread>& classified) const {
     struct VgpuCandidate {
       int32_t tid;
@@ -704,8 +724,10 @@ class FrameHint {
         if (c.active) return 0;
         if (c.held && fg) return 1;
         if (c.fresh && fg) return 2;
-        if (c.held) return 3;
-        return 4;
+        if (c.held && c.role != VgpuRole::kQueue) return 3;
+        if (c.fresh && c.role != VgpuRole::kQueue) return 4;
+        if (c.held) return 5;
+        return 6;
       };
       const int ba = band(a), bb = band(b);
       if (ba != bb) return ba < bb;
@@ -794,8 +816,7 @@ class FrameHint {
         for (const ClassifiedThread& e : classified) {
           if (e.kind != ThreadKind::kVgpu || std::binary_search(tids_.begin(), tids_.end(), e.tid))
             continue;
-          if (e.tick_delta >= kPromoteTickDelta ||
-              (e.fresh_vgpu && (e.role == VgpuRole::kControl || e.role == VgpuRole::kLane)))
+          if (e.tick_delta >= kPromoteTickDelta || (e.fresh_vgpu && e.role != VgpuRole::kQueue))
             promoted_vgpu.push_back(e.tid);
         }
         if (promoted_vgpu.empty()) return;

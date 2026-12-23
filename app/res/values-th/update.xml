@@ -1,0 +1,4 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="update_rate_limited">GitHub ตอบกลับคำขอตรวจสอบจากเครือข่ายนี้ครบโควต้าต่อชั่วโมงแล้ว (ใช้ร่วมกันหลายคนภายใต้ที่อยู่ IP เดียว เช่น บน VPN) โปรดลองอีกครั้งภายหลัง</string>
+</resources>

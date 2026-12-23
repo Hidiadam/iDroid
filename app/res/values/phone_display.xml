@@ -7,6 +7,7 @@
     <string name="phone_quality_no_clock">no clock in the status bar</string>
     <string name="phone_pixel_perfect">Pixel-perfect display</string>
     <string name="phone_pixel_perfect_detail">Centers the iPhone display at 1:1 with black bars when it fits. Scales it down to fit smaller windows.</string>
+    <string name="phone_points_iphone14">iPhone 14 · 390 × 844 pt for apps with keyboard overlap</string>
     <string name="phone_points">%1$d pt wide · fewer points enlarge the interface</string>
     <string name="phone_points_native">%1$d pt wide · matches this screen\'s resolution at 3×</string>
     <string name="phone_points_auto">Auto · %1$d pt (%2$s at %3$d×, fits screen)</string>

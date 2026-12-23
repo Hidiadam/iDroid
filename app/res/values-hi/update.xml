@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="update_rate_limited">GitHub ने इस नेटवर्क से एक घंटे में दी जाने वाली अधिकतम जांचों का उत्तर दे दिया है (VPN की तरह एक पते के पीछे कई लोगों द्वारा साझा किया गया)। बाद में फिर से प्रयास करें।</string>
+</resources>

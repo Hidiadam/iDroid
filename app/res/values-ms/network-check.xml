@@ -1,0 +1,30 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="net_lan">Rangkaian tempatan</string>
+    <string name="net_lan_on">Dibenarkan · Urus akses dalam tetapan Android</string>
+    <string name="net_lan_off">Benarkan aplikasi tetamu bersambung ke peranti pada rangkaian tempatan anda</string>
+    <string name="net_check">Diagnostik rangkaian</string>
+    <string name="net_check_detail">Semak sambungan Android, DNS tetamu dan HTTPS</string>
+    <string name="net_host">Android · %s</string>
+    <string name="net_validated">Internet disahkan</string>
+    <string name="net_unverified">Internet belum disahkan</string>
+    <string name="net_unknown">Status tidak diketahui</string>
+    <string name="net_offline">Tiada rangkaian aktif</string>
+    <string name="net_consent">Rangkaian tetamu belum diuji lagi. Jalankan semakan di dalam %1$s? Ia akan menyemak antara muka, menyelesaikan example.com dan menghantar permintaan HTTPS HEAD ke https://example.com/ tanpa kuki, kelayakan atau fail. Laman tersebut dapat melihat alamat IP awam anda.</string>
+    <string name="net_run">Jalankan semakan</string>
+    <string name="net_not_running">Tetamu tidak diuji. Mulakan sistem yang dipilih dan cuba lagi.</string>
+    <string name="net_unavailable">Tiada keputusan tetamu. Pastikan tetamu menjalankan versi semasa pembantu iDroid.</string>
+    <string name="net_in_progress">Menyemak %s…</string>
+    <string name="net_busy">Semakan sebelumnya masih berjalan dalam %s. Cuba lagi nanti.</string>
+    <string name="net_previous">Semakan sebelumnya\n\n%s</string>
+    <string name="net_report">%1$s · example.com\nAntara muka (en0 IPv4) · %2$s\nDNS · %3$s\nHTTPS · %4$s</string>
+    <string name="net_ok">Lulus</string>
+    <string name="net_failed">Gagal</string>
+    <string name="net_timeout">Tamat masa</string>
+    <string name="net_skipped">Tidak diuji</string>
+    <string name="net_http">Bersambung, pelayan mengembalikan status bukan 2xx</string>
+    <string name="net_tls">Ralat TLS atau sijil</string>
+    <string name="net_context">VPN · %1$s\nDNS Peribadi · %2$s</string>
+    <string name="net_enabled">Hidup</string>
+    <string name="net_disabled">Mati</string>
+</resources>

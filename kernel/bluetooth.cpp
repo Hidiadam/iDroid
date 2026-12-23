@@ -405,6 +405,7 @@ struct ClassicPairing {
   Clock::time_point deadline = never;
   uint8_t address[6]{}, name[248]{};
   bool outgoing = false, routing = false, resume = false, encrypted = false;
+  bool serial_peer = false;
   uint8_t key_size = 0;
   uint16_t flush_timeout = 0;
   // The audio sink negotiates a 1000-byte MTU. Reassemble the 251-byte
@@ -449,8 +450,12 @@ struct ClassicPairing {
     return send_event(events, frame, 5 + n);
   }
 
-  bool ready(int events, int panel, uint8_t size) {
-    if (!outgoing || stage != Verify || size < 7 || size > 16 || Clock::now() >= deadline)
+  // S is a bonded, connected secure RFCOMM socket for the selected peer.
+  // Android 16 reports its key size only on an encryption-change broadcast,
+  // which may predate the inquiry. Never substitute a size for a missed event.
+  bool ready(int events, int panel, uint8_t size, bool serial) {
+    if (!outgoing || stage != Verify || serial != serial_peer ||
+        (size < 7 && !(serial && !size)) || size > 16 || Clock::now() >= deadline)
       return finish(events);
     key_size = size;
     if (resume) {
@@ -474,7 +479,7 @@ struct ClassicPairing {
   bool start(int events, const uint8_t* record, size_t n) {
     if (stage == Paging) {
       if (!std::equal(address, address + 6, std::make_reverse_iterator(record + 6))
-          || (record[7] & 31) != 4) return finish(events);
+          || (!serial_peer && (record[7] & 31) != 4)) return finish(events);
       memcpy(name, record + 9, n - 9);
       return connected(events);
     }
@@ -596,6 +601,7 @@ struct ClassicPairing {
       else if (stage < Key || p[0] != 1 || p[1]) reply[6] = 2;
       else if (size) {
         if (!encrypted) reply[6] = 0x0c;
+        else if (!key_size) reply[6] = 0x11;  // Unsupported Feature or Parameter Value
         else reply[9] = key_size;
       }
       return send_event(events, reply, 3 + reply[2]);
@@ -799,7 +805,7 @@ void* serve(void* opaque) {
   // up Android's permission UI. The panel also ignores this notice at boot.
   int power = connect_panel('P');
   if (power >= 0) close(power);
-  int scan = -1, inquiry = -1, visibility = -1;
+  int scan = -1, inquiry = -1, visibility = -1, accessory = -1;
   bool offered = false, waiting = false;
   ClassicPairing classic;
   Central central;
@@ -859,7 +865,12 @@ void* serve(void* opaque) {
         if (n < 0 && (errno == EINTR || errno == EAGAIN)) continue;
         auto now = Clock::now();
         bool paging = classic.stage == ClassicPairing::Paging && now < classic.deadline;
-        if (n == 1 && record[0] == 'B' && paging && !classic.routing) {
+        if (n == 1 && record[0] == 'S' && wireless_iap && paging && !classic.routing && !classic.serial_peer) {
+          // A paired RFCOMM accessory can be a computer or a head unit.
+          // Preserve its actual Class of Device, and require the matching
+          // serial confirmation after the guest completes its own pairing.
+          classic.serial_peer = true;
+        } else if (n == 1 && record[0] == 'B' && paging && !classic.routing && !classic.serial_peer) {
           // Android bonded. Keep Create Connection cancellable and allow
           // one bounded wait for the selected A2DP output, even on a late bond.
           classic.routing = true;
@@ -869,8 +880,8 @@ void* serve(void* opaque) {
           // audio route. Do not import Android's list of paired devices.
           classic.resume = true;
           if (!classic.connected(events)) break;
-        } else if (n == 2 && record[0] == 'A' && classic.stage == ClassicPairing::Verify) {
-          if (!classic.ready(events, visibility, record[1])) break;
+        } else if (n == 2 && (record[0] == 'A' || record[0] == 'S') && classic.stage == ClassicPairing::Verify) {
+          if (!classic.ready(events, visibility, record[1], record[0] == 'S')) break;
           if (classic.stage == ClassicPairing::Idle) end_offer();
         } else if (n > 0 && !waiting && state.pairing && state.pairing_events &&
             (classic.stage == ClassicPairing::Idle || paging)
@@ -971,7 +982,10 @@ void* serve(void* opaque) {
     bool searching = state.inquiring();
     unsigned size = state.command(op, packet + 4, packet[3], event);
     bool reset = op == 0x0c03 && !event[6];
-    if (reset) central.reset();
+    if (reset) {
+      central.reset();
+      if (accessory >= 0) close(std::exchange(accessory, -1));
+    }
     if (!send_event(events, event, size)) break;
     // Opening Bluetooth settings on 24B156 enables page scan and starts
     // Inquiry in either order. Page scan is not discoverability. Offer a
@@ -999,6 +1013,13 @@ void* serve(void* opaque) {
     if (searching != state.inquiring()) {
       if (inquiry >= 0) close(inquiry);
       inquiry = state.inquiring() && classic.stage != ClassicPairing::Paging ? connect_panel('I') : -1;
+      if (inquiry >= 0 && wireless_iap) {
+        // A displayed accessory can be selected after Inquiry Complete.
+        // Keep its lifetime separate from the scan, up to reset or teardown.
+        pollfd watch{accessory, POLLIN, 0};
+        if (accessory >= 0 && poll(&watch, 1, 0) > 0) close(std::exchange(accessory, -1));
+        if (accessory < 0) accessory = connect_panel('J');
+      }
     }
     if (active != state.discovering()) {
       if (scan >= 0) close(scan);
@@ -1008,6 +1029,7 @@ void* serve(void* opaque) {
   }
   if (scan >= 0) close(scan);
   if (inquiry >= 0) close(inquiry);
+  if (accessory >= 0) close(accessory);
   if (visibility >= 0) close(visibility);
   central.reset();
   close(commands);

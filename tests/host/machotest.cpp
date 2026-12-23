@@ -86,6 +86,33 @@ int main() {
   // A table too short to hold even a command header.
   expect(macho::command_at(cmds, 4, 0, &cmd) == 0, true, "table below a command header");
 
+  // An encryption-info command: cmd, cmdsize, cryptoff, cryptsize, cryptid (and four
+  // bytes of padding in the 64-bit one). Only cryptid 1 over a range of bytes is code
+  // the App Store encrypted; XNU fails that exec with EAUTH when it has no keys.
+  uint8_t enc[24] = {};
+  put32(enc + 0, macho::kEncryptionInfo64);
+  put32(enc + 4, 24);
+  put32(enc + 8, 0xEB000);
+  put32(enc + 12, 0x1000);
+  auto crypt = [&](uint32_t id, uint32_t size = 24) {
+    put32(enc + 16, id);
+    return macho::encrypted_errno(enc, size);
+  };
+  expect(crypt(0) == 0, true, "cryptid 0 runs: the IPA was decrypted");
+  expect(crypt(1) == 80, true, "cryptid 1 over a range is EAUTH");
+  expect(crypt(1, 20) == 80, true, "the 32-bit command is read the same");
+  expect(crypt(0x10) == 0, true, "the null decrypter's cryptid loads as it is");
+  expect(crypt(2) == 88, true, "another cryptid is a bad Mach-O");
+  expect(crypt(0xFFFFFFFFu) == 88, true, "cryptid of all ones is a bad Mach-O");
+  expect(crypt(1, 19) == 88, true, "a command too short for its fields is a bad Mach-O");
+  expect(crypt(0, 8) == 88, true, "a bare command header is a bad Mach-O");
+  uint32_t at = 0, len = 0;
+  put32(enc + 16, 1);
+  expect(macho::encrypted_errno(enc, 24, &at, &len) == 80 && at == 0xEB000 && len == 0x1000, true,
+         "the encrypted range is reported");
+  put32(enc + 12, 0);
+  expect(crypt(1) == 0, true, "cryptid 1 over no bytes runs");
+
   if (failures) {
     fprintf(stderr, "machotest: %d failed\n", failures);
     return 1;

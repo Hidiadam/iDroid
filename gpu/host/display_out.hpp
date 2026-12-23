@@ -43,6 +43,7 @@
 
 #include "display_gate.hpp"
 #include "display_link.h"
+#include "display_pace.hpp"
 #include "display_socket.hpp"
 #include "gpu_link.h"
 #include "swap_images.hpp"
@@ -77,6 +78,24 @@ class DisplayOut {
     return gate_.wait_until_showing(timeout);
   }
 
+  // Registers the release-signal and admission callbacks used by DisplayPace when throttling swaps.
+  void set_release_callback(DisplayPace::ReleaseFn fn, void* ctx, DisplayPace::AdmitFn admit = nullptr) {
+    pace_.set_release_callback(fn, ctx, admit);
+  }
+
+  // Schedules a swap surface release on the physical display's live period when
+  // Android caps it below the guest's nominal rate. Returns true if deferred;
+  // returns false when the caller should signal immediately (native refresh,
+  // first frame after idle, hidden/disconnected, or closing/unready port).
+  bool defer_release(uint64_t guest_period_ns, uint64_t name, uint64_t value) {
+    return pace_.defer_release(guest_period_ns, name, value);
+  }
+
+  // Serializes event-port teardown with paced release admission and flushes any queued
+  // releases for `name` before its port is removed.
+  void begin_unname(uint64_t name) { pace_.begin_unname(name); }
+  void end_unname(uint64_t name) { pace_.end_unname(name); }
+
   // A second's count, for the log: frames sent, and since the start. A present shows the
   // layer again. `swap`, where nonzero, is the id of the swap the present is of: the frame the
   // present makes is the swap's, and take_shown tells of the swap once that frame is on the glass.
@@ -85,7 +104,10 @@ class DisplayOut {
   void note_presented(uint32_t swap, uint64_t not_before_ns = 0) {
     std::lock_guard<std::mutex> hold(lock_);
     ++presented_;
-    hidden_ = false;
+    if (hidden_) {
+      hidden_ = false;
+      sync_gate_locked();
+    }
     if (swap) presents_.posted(swap, mono_ns(), not_before_ns);
   }
 
@@ -128,6 +150,7 @@ class DisplayOut {
     std::lock_guard<std::mutex> hold(lock_);
     if (hidden_) return;
     hidden_ = true;
+    sync_gate_locked();
     if (link_ < 0 || !showing_) return;
     DisplayPacket p = {kDisplayFrame, 0, 0, 0, 0};
     if (send(link_, &p, sizeof p, MSG_NOSIGNAL) != static_cast<ssize_t>(sizeof p)) shutdown(link_, SHUT_RDWR);
@@ -431,7 +454,9 @@ class DisplayOut {
   }
 
   void sync_gate_locked() {
-    gate_.set_state(DisplayGate::classify(link_ >= 0, retired_, showing_, hidden_by_app_));
+    const auto state = DisplayGate::classify(link_ >= 0, retired_, showing_, hidden_by_app_);
+    gate_.set_state(state);
+    pace_.set_active(state == DisplayGate::State::kShowing && !hidden_);
   }
 
   pid_t start_relay(int& fd) {
@@ -580,6 +605,7 @@ class DisplayOut {
           int64_t period_ns = 0;
           if (display_parse_refresh_packet(&p, &period_ns) &&
               display_period_ns_.exchange(period_ns, std::memory_order_relaxed) != period_ns) {
+            pace_.set_period(period_ns);
             say_("the display: live refresh %.1f Hz (%lld ns)", 1e9 / static_cast<double>(period_ns),
                  static_cast<long long>(period_ns));
           }
@@ -598,6 +624,7 @@ class DisplayOut {
         hidden_by_app_ = false;
         release_fences_ = false;
         display_period_ns_.store(0, std::memory_order_relaxed);
+        pace_.set_period(0);
         budget_ = ready_age_ = 0;
         tells_glass_times_ = false;
         paces_frames_ = false;
@@ -626,6 +653,7 @@ class DisplayOut {
   bool panvk_ = false;
   ANativeWindow* window_ = nullptr;  // initial window, for graphics device creation only
   DisplayGate gate_;
+  DisplayPace pace_;
   std::atomic<int64_t> display_period_ns_{0};  // live physical panel period from kDisplayRefresh (0: unset)
 
   std::mutex lock_;  // all below

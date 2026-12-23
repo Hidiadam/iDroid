@@ -363,6 +363,12 @@
     <string name="settings_audio_effects">系統音效</string>
     <string name="settings_audio_effects_on">讓客體音訊經過一般混音器，使裝置可套用系統音效（例如裝置與耳機支援時的 Dolby Atmos／空間音訊），可能改善音質。若發現觸覺回饋同步異常，請關閉此選項。</string>
     <string name="settings_audio_effects_off">低延遲路徑（預設），讓鈴聲與震動保持同步</string>
+    <string name="settings_background_audio">背景播放</string>
+    <string name="settings_background_audio_detail">離開 iDroid 或鎖定螢幕後，iOS 會繼續播放聲音，並可用通知與耳機控制。</string>
+    <string name="media_play">播放</string>
+    <string name="media_pause">暫停</string>
+    <string name="media_next">下一首</string>
+    <string name="media_previous">上一首</string>
     <string name="settings_delete_system_installing">正在安裝 App，請在完成後重試。</string>
     <string name="settings_download_connections">韌體下載連線數</string>
     <string name="settings_download_connections_help">Apple 的伺服器對每條連線的速率有限，因此韌體會同時透過多個範圍分段下載。如果網路封鎖或減慢平行下載，請改用一條連線。連線較少時 CPU、記憶體與電池用量較低，但下載可能較慢。變更會在下次開始下載時生效；若正在下載，請先暫停再繼續。</string>

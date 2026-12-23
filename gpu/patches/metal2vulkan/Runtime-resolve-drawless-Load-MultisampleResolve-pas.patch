@@ -21,10 +21,10 @@ Signed-off-by: Ádám Hidegkuti <adam.hidegkuti@gmail.com>
  2 files changed, 155 insertions(+), 4 deletions(-)
 
 diff --git a/crates/metal2vulkan-runtime/src/render_encoder.rs b/crates/metal2vulkan-runtime/src/render_encoder.rs
-index fe2d9bd6d67d3d38378dc5aa0921f47ae5e78310..16d678afa367275a66738ec93c08849ef6aa76b3 100644
+index 03dafea708156902caa65824f96861219c0f9ba0..e16d88bcce81802851fb1f1a6796da2f52103756 100644
 --- a/crates/metal2vulkan-runtime/src/render_encoder.rs
 +++ b/crates/metal2vulkan-runtime/src/render_encoder.rs
-@@ -7200,12 +7200,148 @@ impl RenderCommandEncoder {
+@@ -7202,12 +7202,148 @@ impl RenderCommandEncoder {
          self.end();
      }
  

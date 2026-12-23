@@ -1,0 +1,19 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="gpu_required">Kailangan ng iOS ng GPU na kayang mag-draw para rito, at hindi ito kaya ng device na ito. Pananatilihin ang mga naka-install.</string>
+    <string name="gpu_unsupported">Hindi kaya ng GPU na mag-draw para sa iOS: hindi sinusuportahan ang device na ito.</string>
+    <string name="gpu_start_failed">Nabigong magsimula ang GPU rendering para sa iOS. Pananatilihin ang mga naka-install mong app at data.</string>
+    <string name="gpu_check_failed">Hindi natapos ang pagsusuri sa GPU. Subukang suriin muli.</string>
+    <string name="gpu_required_before">Sa mga naunang bersyon, iginuhit ang iOS sa processor dito nang hindi nagtatanong. Ngayon, maaari mo nang piliin ito sa ibaba ng pahinang ito. Pananatilihin ang mga naka-install.</string>
+    <string name="gpu_required_android">Kailangan ng hardware rendering ng Android 11 o mas bago: hindi sinusuportahan ang device na ito.</string>
+    <string name="gpu_required_build">Walang suporta sa GPU ang build na ito ng app.</string>
+    <string name="gpu_required_report">Upang iulat ang GPU ng device na ito, kopyahin ang mga detalye sa ibaba.</string>
+    <string name="gpu_cpu_anyway">Gamitin pa rin ang CPU rendering</string>
+    <string name="gpu_cpu_title">Gamitin ang CPU rendering?</string>
+    <string name="gpu_cpu_detail">Kapag iginuhit sa processor sa halip na sa GPU, mag-i-stutter ang iOS at mababa ang frame rate nito, at hindi tama ang pagkaka-draw ng ilang screen at app.\n\nInaasahan ito at hindi bug: hindi susuriin ang mga problema sa bilis o pag-draw sa device na ito.</string>
+    <string name="gpu_cpu_confirm">Gamitin pa rin</string>
+    <string name="gpu_cpu_wait">Gamitin pa rin (%1$d)</string>
+    <string name="settings_cpu_rendering">Payagan ang CPU fallback (hindi sinusuportahan)</string>
+    <string name="settings_cpu_rendering_detail">Kung hindi magagamit ang GPU rendering, maaaring magsimula ang iOS gamit ang CPU. Mabagal ang CPU rendering at maaaring magdulot ng mga isyu sa display.</string>
+    <string name="settings_cpu_rendering_lighter">Kapag nag-render ang CPU sa screen ng iPhone, gumagamit ang iOS ng 2× resolution at ino-on ang Reduce Transparency. Malalapat ang mga pagbabago sa susunod na pag-boot ng iPhone.</string>
+</resources>

@@ -47,6 +47,7 @@
 
 #include "../../kernel/darwin.h"
 #include "../../kernel/diskimage.h"
+#include "../../kernel/iokit.h"
 #include "../../kernel/path.h"
 #include "../../kernel/proc.h"
 #include "../../kernel/sandbox.h"
@@ -84,6 +85,16 @@ bool copy_out(uint64_t dst, const void* src, size_t n) {
   return true;
 }
 }  // namespace idroid::trap
+
+// The registry's one APFS volume here.
+namespace idroid::iokit {
+bool apfs_volume(const char* bsd, std::string* name, std::string* uuid) {
+  if (strcmp(bsd, "disk0s1s1") != 0) return false;
+  if (name) *name = "Macintosh HD";
+  if (uuid) *uuid = "DAC00000-0000-4000-8000-000000000001";
+  return true;
+}
+}  // namespace idroid::iokit
 
 using namespace idroid;
 
@@ -1005,6 +1016,37 @@ static void test_attach_mount_point(const std::string& top) {
   diskimage::g_fwprep = nullptr;
 }
 
+// diskarbitrationd's probes of the internal disk: the volume's name (FSUR_RECOGNIZED), its UUID
+// (FSUR_IO_SUCCESS), clean; anything else runs the real tool.
+static void test_apfs_probes() {
+  bool was_mac = darwin::g_macos_ssv;
+  darwin::g_macos_ssv = true;
+  const char* util = "/System/Library/Filesystems/apfs.fs/Contents/Resources/apfs.util";
+  auto reply = [](const char* exe, const char* const* args, const char* out, const char* code) {
+    diskimage::ExecRequest request;
+    if (!diskimage::plan_exec(exe, args, request)) return false;
+    char** r = diskimage::run_exec(request);
+    bool ok = !strcmp(r[4], out) && !strcmp(r[6], code);
+    for (int i = 0; r[i]; ++i) free(r[i]);
+    free(r);
+    return ok;
+  };
+  const char* p[] = {"apfs.util", "-p", "disk0s1s1", "removable", "readonly", nullptr};
+  const char* k[] = {"apfs.util", "-k", "disk0s1s1", nullptr};
+  const char* q[] = {"fsck_apfs", "-q", "/dev/rdisk0s1s1", nullptr};
+  check(reply(util, p, "Macintosh HD", "255"), "apfs.util -p gives the volume's name, FSUR_RECOGNIZED");
+  check(reply(util, k, "DAC00000-0000-4000-8000-000000000001", "253"), "apfs.util -k gives its UUID");
+  check(reply("/sbin/fsck_apfs", q, "", "0"), "fsck_apfs -q finds it clean");
+  diskimage::ExecRequest request;
+  const char* other[] = {"apfs.util", "-p", "disk4s1", "removable", "readonly", nullptr};
+  const char* repair[] = {"fsck_apfs", "-y", "/dev/rdisk0s1s1", nullptr};
+  check(!diskimage::plan_exec(util, other, request) && !diskimage::plan_exec("/sbin/fsck_apfs", repair, request),
+        "other disks and other fsck runs are left to the real tools");
+  darwin::g_macos_ssv = false;
+  check(!diskimage::plan_exec(util, p, request), "and iOS has none of it");
+  darwin::g_macos_ssv = was_mac;
+}
+
 static void test_eject_and_boot(const std::string& top) {
   std::string root = top + "/root", volumes = root + "/Volumes";
   mkdir(root.c_str(), 0755);
@@ -1129,6 +1171,7 @@ int main() {
   shm::init();
   proc::init_first(getpid());  // the guest's process table: in_use looks at it
   test_mount_source();
+  test_apfs_probes();
 
   const char* dir = getenv("TMPDIR");
   if (!dir || !*dir) dir = access("/data/local/tmp", W_OK) == 0 ? "/data/local/tmp" : "/tmp";

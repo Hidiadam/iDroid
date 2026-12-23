@@ -18,6 +18,7 @@ final class ThemePrefs {
 
     private static final String PREFS = "panel";
     private static final String KEY = "ui_mode";
+    private static final String KEY_MONET = "ui_monet";
 
     private ThemePrefs() {
     }
@@ -28,6 +29,66 @@ final class ThemePrefs {
 
     static void setMode(Context context, int mode) {
         prefs(context).edit().putInt(KEY, mode).apply();
+    }
+
+    /** Optional Android 12+ Monet wallpaper palette; defaults to the original green theme. */
+    static boolean monet(Context context) {
+        return android.os.Build.VERSION.SDK_INT >= 31
+                && prefs(context).getBoolean(KEY_MONET, false);
+    }
+
+    static void setMonet(Context context, boolean enabled) {
+        prefs(context).edit().putBoolean(KEY_MONET, enabled).apply();
+    }
+
+    private static int pick(Context c, int defRes, int monetDark, int monetLight) {
+        if (!monet(c)) return c.getColor(defRes);
+        return c.getColor(isDark(c) ? monetDark : monetLight);
+    }
+
+    static int bg(Context c) {
+        return pick(c, R.color.bg,
+                android.R.color.system_neutral1_1000, android.R.color.system_neutral1_50);
+    }
+
+    static int card(Context c) {
+        return pick(c, R.color.card,
+                android.R.color.system_neutral1_900, android.R.color.system_neutral1_0);
+    }
+
+    static int line(Context c) {
+        return pick(c, R.color.line,
+                android.R.color.system_neutral2_700, android.R.color.system_neutral2_200);
+    }
+
+    static int textPrimary(Context c) {
+        return pick(c, R.color.text_primary,
+                android.R.color.system_neutral1_50, android.R.color.system_neutral1_900);
+    }
+
+    static int textSecondary(Context c) {
+        return pick(c, R.color.text_secondary,
+                android.R.color.system_neutral2_200, android.R.color.system_neutral2_600);
+    }
+
+    static int accent(Context c) {
+        return pick(c, R.color.accent,
+                android.R.color.system_accent1_200, android.R.color.system_accent1_600);
+    }
+
+    static int ok(Context c) {
+        return pick(c, R.color.ok,
+                android.R.color.system_accent1_200, android.R.color.system_accent1_600);
+    }
+
+    static int info(Context c) {
+        return pick(c, R.color.info,
+                android.R.color.system_accent1_200, android.R.color.system_accent1_600);
+    }
+
+    static int inputFill(Context c) {
+        return pick(c, R.color.dialog_input_fill,
+                android.R.color.system_neutral1_800, android.R.color.system_neutral1_100);
     }
 
     static boolean isDark(Context context) {

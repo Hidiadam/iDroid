@@ -1,0 +1,19 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="gpu_required">iOS heeft een GPU nodig die ervoor kan tekenen, en die van dit apparaat kan dat niet. Wat is geïnstalleerd blijft behouden.</string>
+    <string name="gpu_unsupported">De GPU kan niet tekenen voor iOS: dit apparaat wordt niet ondersteund.</string>
+    <string name="gpu_start_failed">GPU-rendering voor iOS kon niet worden gestart. Je geïnstalleerde apps en gegevens blijven behouden.</string>
+    <string name="gpu_check_failed">De GPU-controle kon niet worden voltooid. Probeer opnieuw te controleren.</string>
+    <string name="gpu_required_before">Eerdere versies tekenden iOS hier zonder te vragen op de processor. Dat kun je nu zelf kiezen onderaan deze pagina. Wat is geïnstalleerd blijft behouden.</string>
+    <string name="gpu_required_android">Hardware-rendering vereist Android 11 of nieuwer: dit apparaat wordt niet ondersteund.</string>
+    <string name="gpu_required_build">Deze build van de app heeft geen GPU-ondersteuning.</string>
+    <string name="gpu_required_report">Kopieer de onderstaande gegevens om de GPU van dit apparaat te melden.</string>
+    <string name="gpu_cpu_anyway">Toch CPU-rendering gebruiken</string>
+    <string name="gpu_cpu_title">CPU-rendering gebruiken?</string>
+    <string name="gpu_cpu_detail">Wanneer iOS op de processor in plaats van de GPU wordt getekend, hapert het, is de framerate laag en worden sommige schermen en apps niet goed weergegeven.\n\nDat is verwacht en geen bug: problemen met snelheid of weergave op dit apparaat worden niet onderzocht.</string>
+    <string name="gpu_cpu_confirm">Toch gebruiken</string>
+    <string name="gpu_cpu_wait">Toch gebruiken (%1$d)</string>
+    <string name="settings_cpu_rendering">CPU-terugval toestaan (niet ondersteund)</string>
+    <string name="settings_cpu_rendering_detail">Als GPU-rendering niet beschikbaar is, kan iOS opstarten met de CPU. CPU-rendering is traag en kan weergaveproblemen veroorzaken.</string>
+    <string name="settings_cpu_rendering_lighter">Wanneer de CPU het iPhone-scherm rendert, gebruikt iOS 2×-resolutie en schakelt het Verminder doorzichtigheid in. Wijzigingen worden toegepast bij de volgende herstart van de iPhone.</string>
+</resources>

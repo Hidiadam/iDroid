@@ -1,0 +1,13 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="clip_send">Trimite text către iOS</string>
+    <string name="clip_get">Copiază text din iOS</string>
+    <string name="clip_send_mac">Copiază textul din Android în clipboardul Mac</string>
+    <string name="clip_get_mac">Copiază textul de pe Mac în clipboardul Android</string>
+    <string name="clip_ok">Text copiat</string>
+    <string name="clip_failed">Nu există text sau clipboardul nu este disponibil</string>
+    <string name="clip_long">Textul depășește 4087 de octeți UTF-8</string>
+    <string name="clip_long_mac">Textul depășește 65.534 de octeți UTF-8</string>
+    <string name="clip_title">Clipboard</string>
+    <string name="clip_detail">Transferă text simplu prin iDroid Assistant</string>
+</resources>

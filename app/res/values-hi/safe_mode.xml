@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="safe_start">सेफ़ मोड में शुरू करें</string>
+    <string name="safe_detail">पहले अपना काम सहेजें। यह बूट CPU रेंडरिंग का उपयोग करता है, कैमरा सेटअप छोड़ देता है और कस्टम कर्नेल तर्कों तथा स्टार्टअप कमांड को अनदेखा करता है। अगला पुनरारंभ आपकी सामान्य सेटिंग्स का उपयोग करता है।</string>
+    <string name="safe_failed">सेफ़ मोड शुरू नहीं किया जा सका।</string>
+    <string name="safe_setup">सेफ़ मोड में शुरू करने से पहले iDroid सेटअप पूरा करें।</string>
+</resources>

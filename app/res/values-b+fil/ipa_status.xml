@@ -1,0 +1,33 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="ipa_history">History ng pag-install ng IPA</string>
+    <string name="ipa_history_detail">Progreso, pagpaparehistro at mga resulta ng rollback</string>
+    <string name="ipa_status_error">Hindi ma-save ang status ng pag-install.</string>
+    <string name="ipa_none">Wala pang pag-install sa environment na ito.</string>
+    <string name="ipa_note">Hindi bine-verify ng pagpaparehistro ang unang paglulunsad. Maaari mong isara ang panel na ito habang nagpapatuloy ang pag-install.</string>
+    <string name="ipa_queued_job">Nasa pila</string>
+    <string name="ipa_unpacking">Ina-unpack</string>
+    <string name="ipa_waiting">Naghihintay sa iOS</string>
+    <string name="ipa_checking">Sinusuri ang app</string>
+    <string name="ipa_moving">Pinapalitan ang app bundle</string>
+    <string name="ipa_registering">Ipinaparehistro sa iOS</string>
+    <string name="ipa_installed">Nakarehistro sa iOS</string>
+    <string name="ipa_restoring">Ibinabalik ang nakaraang bersyon</string>
+    <string name="ipa_restored">Nabigo ang update · Naibalik ang nakaraang bersyon</string>
+    <string name="ipa_recovery">Nakabinbin ang recovery · I-restart ang iOS upang subukan muli</string>
+    <string name="ipa_invalid">Nabigo ang pagpapatunay sa app</string>
+    <string name="ipa_failed">Nabigo ang pag-install</string>
+    <string name="ipa_unpack_failed">Nabigo ang pag-unpack</string>
+    <string name="ipa_interrupted">Naantala ang pag-unpack · Piliin muli ang IPA</string>
+    <string name="ipa_unpacked">Na-unpack ang %1$s</string>
+    <string name="ipa_result_unknown">Naghihintay sa resulta ng pag-install</string>
+    <string name="ipa_move_reason">Nabigong ilipat ang app bundle.</string>
+    <string name="ipa_register_reason">Nabigo ang LaunchServices na iparehistro ang app.</string>
+    <string name="ipa_interrupted_reason">Naantala ang pag-install.</string>
+    <string name="ipa_bad_executable">Nawawala o hindi kumpleto ang executable ng app.</string>
+    <string name="ipa_no_arm64">Walang suporta sa ARM64 ang app na ito. Pumili ng ARM64 build.</string>
+    <string name="ipa_store_encrypted">Naka-encrypt ng App Store ang app na ito. Pumili ng hindi naka-encrypt na build mula sa developer.</string>
+    <string name="ipa_bad_info">Nawawala o hindi wasto ang metadata ng app sa Info.plist.</string>
+    <string name="ipa_bad_payload">Dapat maglaman ang Payload ng eksaktong isang app.</string>
+    <string name="ipa_no_receipt">Hindi magagamit ang resulta ng pag-install. Tingnan ang Home Screen.</string>
+</resources>

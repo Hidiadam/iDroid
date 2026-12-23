@@ -243,6 +243,19 @@ bool is_hidden_fd(int32_t target, int32_t caller, int fd, int self_dir_fd = -1) 
   return fd >= fileport::kPrivate;
 }
 
+// Parse a decimal /proc/<pid>/fd entry strictly, rejecting non-digits or overflow.
+bool parse_fd_name(const char* name, int* out) {
+  if (!name || !name[0]) return false;
+  uint64_t val = 0;
+  for (const char* p = name; *p; ++p) {
+    if (*p < '0' || *p > '9') return false;
+    val = val * 10 + static_cast<uint64_t>(*p - '0');
+    if (val > static_cast<uint64_t>(INT32_MAX)) return false;
+  }
+  *out = static_cast<int>(val);
+  return true;
+}
+
 // proc_pidinfo clients size their PROC_PIDLISTFDS buffer from pbi_nfiles.
 // Count only slots visible through that same query.
 uint32_t visible_fd_count(int32_t target, int32_t caller) {
@@ -256,8 +269,9 @@ uint32_t visible_fd_count(int32_t target, int32_t caller) {
   uint32_t count = 0;
   int skip = target == caller ? dirfd(dir) : -1;
   while (dirent* ent = readdir(dir)) {
-    if (ent->d_name[0] < '0' || ent->d_name[0] > '9') continue;
-    if (!is_hidden_fd(target, caller, atoi(ent->d_name), skip)) ++count;
+    int fd = -1;
+    if (!parse_fd_name(ent->d_name, &fd)) continue;
+    if (!is_hidden_fd(target, caller, fd, skip)) ++count;
   }
   closedir(dir);
   return count;
@@ -378,8 +392,8 @@ Sys proc_info(Ctx&, const uint64_t* a) {
           std::vector<FdEnt> fds;
           const int self_dir_fd = (pid == caller) ? dirfd(dir) : -1;
           while (dirent* ent = readdir(dir)) {
-            if (ent->d_name[0] < '0' || ent->d_name[0] > '9') continue;
-            int fd = atoi(ent->d_name);
+            int fd = -1;
+            if (!parse_fd_name(ent->d_name, &fd)) continue;
             if (is_hidden_fd(pid, caller, fd, self_dir_fd)) continue;
             char fpath[96];
             path::format_proc_pid_fd(fpath, sizeof fpath, hp, fd);

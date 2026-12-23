@@ -345,6 +345,66 @@ bool wait(std::atomic<uint32_t>* w, uint32_t expect, int64_t timeout_ns, bool* i
   return wait_raw(w, expect, timeout_ns, interrupted);
 }
 
+uint32_t g_spin_cap_us = 200;
+
+bool SpinBudget::watch() {
+  if (found >= kWatchMin) return true;
+  if (++skip < (1u << backoff)) return false;
+  skip = 0;
+  return true;
+}
+
+void SpinBudget::watched(bool hit) {
+  found = static_cast<uint16_t>(found + (((hit ? 256 : 0) - static_cast<int>(found)) >> 4));
+  if (hit) backoff = 0;
+  else if (backoff < kMaxBackoff) ++backoff;
+}
+
+namespace {
+
+// A few objects per thread (a client's reply port, its run loop's port set); another object
+// that hashes to the same slot starts over.
+struct SpinSlot {
+  uint64_t tag;
+  SpinBudget budget;
+};
+thread_local SpinSlot t_spin[8];
+
+}  // namespace
+
+bool spin_for_change(SpinSite site, uint32_t key, std::atomic<uint32_t>* w, uint32_t expect,
+                     int64_t* timeout_ns) {
+  const uint32_t cap = g_spin_cap_us;
+  // Never with an shm::Lock held (or inside a QuiesceGuard): an exiting sibling waits for those.
+  if (!cap || t_lock_depth || (timeout_ns && *timeout_ns == 0)) return false;
+  const uint64_t tag = static_cast<uint64_t>(site) << 32 | key;
+  SpinSlot& slot = t_spin[(key * 0x9e3779b1u + static_cast<uint32_t>(site)) >> 29];
+  if (slot.tag != tag) slot = {tag, {}};
+  if (!slot.budget.watch()) return false;
+  static const uint64_t kRate = tick_rate();
+  uint64_t limit_ns = cap * 1000ull;
+  if (timeout_ns && *timeout_ns > 0 && static_cast<uint64_t>(*timeout_ns) < limit_ns)
+    limit_ns = static_cast<uint64_t>(*timeout_ns);
+  const uint64_t limit = ns_to_ticks(limit_ns, kRate);
+  const uint32_t signals = t_signals.load(std::memory_order_relaxed);
+  const uint64_t t0 = ticks();
+  uint64_t spent;
+  do {
+    if (w->load(std::memory_order_acquire) != expect) {
+      slot.budget.watched(true);
+      return true;
+    }
+    if (t_signals.load(std::memory_order_relaxed) != signals) return true;
+    asm volatile("yield");
+  } while ((spent = ticks() - t0) < limit);
+  slot.budget.watched(false);
+  if (timeout_ns && *timeout_ns > 0) {
+    const uint64_t ns = ticks_to_ns(spent, kRate);
+    *timeout_ns = static_cast<uint64_t>(*timeout_ns) > ns ? *timeout_ns - static_cast<int64_t>(ns) : 0;
+  }
+  return false;
+}
+
 void init() {
   // Arena reclamation follows host pages, independently of the guest granule.
   const long page = sysconf(_SC_PAGESIZE);
@@ -365,6 +425,13 @@ void init() {
   void* p = mmap(nullptr, kArenaSize, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_NORESERVE, fd, 0);
   if (p == MAP_FAILED) fatal("shared arena: mmap");
   close(fd);
+#ifdef MADV_DONTDUMP
+  // Exclude the 8 GiB sparse memfd arena from Linux core dumps: when
+  // RLIMIT_CORE is unlimited (for example inside Docker containers),
+  // elf_core_dump() would otherwise read all 8 GiB, faulting zero holes into
+  // unreclaimable shmem and OOM-killing the container.
+  madvise(p, kArenaSize, MADV_DONTDUMP);
+#endif
   g_base = static_cast<uint8_t*>(p);
   g_hdr = reinterpret_cast<Header*>(g_base);
   new (g_hdr) Header();
@@ -385,11 +452,16 @@ void* alloc_impl(size_t n, bool zero_fill) {
       Hold h(g_hdr->classes[c].lock);
       if ((b = g_hdr->classes[c].head)) {
         g_hdr->classes[c].head = b->next;
+        punched = (b->size & kPunchedBit) != 0;
       }
     }
     if (!b) {
       const int batch = (size <= 1024) ? 4 : 1;
       Hold h(g_hdr->lock);
+      if (size >= 65536 && size > g_page) {
+        const uint64_t mask = g_page - 1;
+        g_hdr->bump = (g_hdr->bump + mask) & ~mask;
+      }
       uint64_t total = size * static_cast<uint64_t>(batch);
       if (g_hdr->bump + total > kArenaSize) total = size;
       if (g_hdr->bump + total <= kArenaSize) {
@@ -418,6 +490,7 @@ void* alloc_impl(size_t n, bool zero_fill) {
         Hold ch(g_hdr->classes[c].lock);
         if ((b = g_hdr->classes[c].head)) {
           g_hdr->classes[c].head = b->next;
+          punched = (b->size & kPunchedBit) != 0;
         }
       }
       if (!b) fatal("shared arena exhausted");
@@ -484,11 +557,14 @@ void free(void* p) {
   // Give a large block's pages back to the memfd (before the lock: it is still the
   // caller's alone); the block stays reusable without re-faulting zeroed pages.
   bool punched = false;
-  if (!small && b->size > g_page) {
+  const bool reclaim_small = small && b->size >= 65536 && b->size > g_page &&
+                             (reinterpret_cast<uintptr_t>(b) & (g_page - 1)) == 0;
+  if ((!small || reclaim_small) && b->size > g_page) {
     punched = madvise(reinterpret_cast<uint8_t*>(b) + g_page, b->size - g_page, MADV_REMOVE) == 0;
   }
   if (small) {
     Hold h(g_hdr->classes[c].lock);
+    if (punched) b->size |= kPunchedBit;
     b->next = g_hdr->classes[c].head;
     g_hdr->classes[c].head = b;
   } else {

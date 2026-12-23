@@ -1,0 +1,28 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="nav_wifi">Ustawienia Wi-Fi</string>
+    <string name="nav_location">Ustawienia lokalizacji</string>
+    <string name="nav_switch">Przełącz system</string>
+    <string name="nav_restart">Przytrzymaj, aby uruchomić ponownie iOS</string>
+    <string name="nav_unavailable">Skrót niedostępny</string>
+    <string name="nav_control">Control Center</string>
+    <string name="nav_offline">Offline</string>
+    <string name="nav_mobile">Sieć komórkowa</string>
+    <string name="nav_ethernet">Ethernet</string>
+    <string name="nav_network">Sieć</string>
+    <string name="nav_online">Online</string>
+    <string name="nav_limited">Niezweryfikowane</string>
+    <string name="nav_enable_assist">Włącz iOS AssistiveTouch</string>
+    <string name="nav_control_hint">Stuknij, aby otworzyć Control Center, przytrzymaj dla centrum powiadomień</string>
+    <string name="nav_title">Szybkie akcje gościa</string>
+    <string name="nav_detail">AssistiveTouch, Wi-Fi, lokalizacja i sterowanie gościem</string>
+    <string name="nav_button">Pływający przycisk szybkich akcji</string>
+    <string name="nav_button_detail">Stuknij, aby otworzyć szybkie akcje gościa. Przytrzymaj, aby przejść do ekranu początkowego w iOS. Przeciągnij, aby przesunąć przycisk.</string>
+    <string name="nav_confirm_restart">Uruchomić ponownie bieżący system gościa iOS?</string>
+    <string name="nav_back">Wstecz</string>
+    <string name="nav_switcher">Przełącznik aplikacji</string>
+    <string name="nav_output">Wyjście multimediów Androida</string>
+    <string name="nav_pin">Przypnij ekran (zablokuj gesty Androida)</string>
+    <string name="nav_unpin">Odepnij ekran</string>
+    <string name="nav_pin_unavailable">Najpierw włącz przypinanie aplikacji w ustawieniach zabezpieczeń Androida</string>
+</resources>

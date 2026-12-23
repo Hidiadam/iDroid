@@ -1,0 +1,8 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="mic_input">Mikrofon</string>
+    <string name="mic_disabled">Wył. · Mikrofon zostanie ukryty przy następnym uruchomieniu iOS.</string>
+    <string name="mic_enabled">Wł. · Dostępny od następnego uruchomienia iOS, gdy iDroid ma fokus.</string>
+    <string name="mic_denied">Zezwól aplikacji iDroid na dostęp do mikrofonu w ustawieniach Androida, a następnie wróć tutaj i włącz mikrofon.</string>
+    <string name="mic_revoked">Włączony, brak uprawnienia. Stuknij, aby wyłączyć.</string>
+</resources>

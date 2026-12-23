@@ -6,6 +6,7 @@
 
 <p align="center">
   Run unmodified iOS natively on Android, inside an ordinary app.<br>
+  Or iPadOS, macOS, watchOS, tvOS.<br>
   No flashing. No root. No CPU emulation.
 </p>
 
@@ -22,6 +23,8 @@
 iDroid runs an unmodified iOS system on Android — up to the Home Screen and apps — natively
 on your phone's arm64 CPU, inside an ordinary app, without root or flashing. There is no CPU
 emulation and no hypervisor: a small program, `ikernel`, stands in for Apple's XNU kernel.
+Apple's other systems are built on the same kernel, so iDroid runs them too: see
+[Supported systems](#supported-systems).
 
 > **Work in progress.** Expect rough edges and missing features. iDroid contains no Apple
 > software: the app downloads the firmware directly from Apple's servers onto your device.
@@ -39,7 +42,25 @@ emulation and no hypervisor: a small program, `ikernel`, stands in for Apple's X
   · Interactive preview at <a href="https://idroid.run/">idroid.run</a>
 </p>
 
+## Supported systems
+
+| System | Device | Status | Download | Free storage |
+| --- | --- | --- | --- | --- |
+| **iOS 27.2.1** | iPhone 14 | Default, the most complete | 11 GB | 50 GB |
+| **iPadOS 27.2.1** | iPad mini (6th generation) | Supported | 10.5 GB | 50 GB |
+| **macOS 27.2.1** | MacBook Air (M1) | Experimental | 14 GB | 65 GB |
+| **watchOS 27.2** | Apple Watch Series 9 | Experimental | 5 GB | 24 GB |
+| **tvOS 27.3** ([guide](docs/tvos.md)) | Apple TV 4K | Experimental | 5 GB | 26 GB |
+| **HomeView Software 27.3** ([guide](docs/homeview.md)) | Apple HomeView | Experimental | 7.4 GB | 29 GB |
+
+Choose one on the welcome screen, and add others later in **Settings → Device**. The app
+downloads and prepares each of them on the phone. They are installed side by side, each with
+its own apps and data, and one runs at a time. In the experimental ones, some system services
+and apps do not work yet.
+
 ## What it can do
+
+This list is about iOS; the other systems share the kernel, the graphics and the network.
 
 - **Ordinary app, no flashing or root.** Your Android system and data stay untouched.
   Switching away keeps iOS running in the background; force-stopping or uninstalling the app
@@ -69,7 +90,8 @@ emulation and no hypervisor: a small program, `ikernel`, stands in for Apple's X
 
 ## How it works
 
-Android phones and iPhones share the arm64 architecture, so iDroid replaces only the kernel:
+Android phones and Apple's devices share the arm64 architecture, so iDroid replaces only the
+kernel. iOS is the example here; the other systems run the same way:
 
 - **`ikernel` plays XNU.** Every system call iOS makes is intercepted via `seccomp` and
   answered by `ikernel` (BSD calls, Mach IPC, IOKit, and more).
@@ -96,9 +118,9 @@ The in-app setup guide checks your device automatically. See
 | **Processor** | arm64 with LSE atomics |
 | **Kernel** | Linux 4.19+ without pointer authentication. With it, Linux 5.13+ or a kernel with PAC key control backported (e.g. Android 5.10 GKI). |
 | **Memory** | 6 GB RAM for iOS, 8 GB recommended. Support for 4 GB is experimental. Enable memory expansion if available. |
-| **Free storage** | 50 GB free (less when using a local IPSW file) |
+| **Free storage** | 50 GB free for iOS (less when using a local IPSW file), 24 to 65 GB for [the other systems](#supported-systems) |
 | **GPU** | Android 11 or later and a supported GPU ([KNOWN-ISSUES.md](KNOWN-ISSUES.md#gpu)). Other devices are not supported: iOS starts there only once you choose CPU rendering, which is slow. |
-| **Firmware** | iOS 27.2.1 for iPhone 14, downloaded from Apple's servers during setup (Apple's software, under Apple's license; complying with that license is up to you) |
+| **Firmware** | iOS 27.2.1 for iPhone 14, or [another system's](#supported-systems), downloaded from Apple's servers during setup (Apple's software, under Apple's license; complying with that license is up to you) |
 
 ## Getting started
 
@@ -107,16 +129,19 @@ The in-app setup guide checks your device automatically. See
    Untested builds of the latest code, made at every change, are the
    [beta](https://github.com/tiann/iDroid/releases/tag/beta) pre-release; turn on
    **Settings → About and updates → Beta builds** to be offered them in the app.
-2. Follow the first-run setup guide:
+2. Choose a system (iOS unless you pick another) and follow the first-run setup guide:
    - **Check device:** checks processor, kernel, memory, storage, and GPU.
    - **Allow processes:** lifts Android's child-process ("phantom process") limit
      (Developer options on Android 13+, ADB on Android 12) and allows background running.
-   - **Get firmware:** downloads the required firmware (~11 GB, resumable) from Apple's
-     servers, or lets you pick a local IPSW file already on your phone.
+   - **Get firmware:** downloads the required firmware (~11 GB for iOS, resumable) from
+     Apple's servers, or lets you pick a firmware file already on your phone.
    - **Prepare:** unpacks and prepares the firmware on the phone (about two minutes).
-3. **Boot iOS.** The first boot takes a few minutes at the Apple logo, like setting up a
+3. **Boot.** The first boot of iOS takes a few minutes at the Apple logo, like setting up a
    newly restored iPhone. Later boots take under a minute and go straight to the Home Screen
-   (there is no lock screen, and the side button does not lock).
+   (there is no lock screen, and the side button does not lock). macOS starts at its login
+   window instead: sign in as `darwin` with the password `darwin`.
+4. **Add another system** (optional) in **Settings → Device**, and switch between the
+   installed ones there. Switching shuts down the one that is running.
 
 ### External keyboards
 
@@ -172,7 +197,7 @@ the feedback plug-in. No USB takeover or root is needed.
 
 ### Running in Docker
 
-You can also run iDroid on an `arm64` Linux host (Linux 5.13+) or an Apple Silicon Mac
+You can also run iOS with iDroid on an `arm64` Linux host (Linux 5.13+) or an Apple Silicon Mac
 (via OrbStack, Docker Desktop, or Colima) with at least 8 GB of RAM available to Docker
 (on macOS, allocate at least 8 GB to the Docker VM) and ~40 GB free disk:
 
@@ -207,6 +232,7 @@ Want to build iDroid from source, inspect how it works, or contribute?
 | --- | --- |
 | [docs/building.md](docs/building.md) | Building from source, deploying from a computer, and host-side firmware setup |
 | [docs/development.md](docs/development.md) | Running tests, `ikernel` options, remote panel/audio tools, and debugging |
+| [docs/tvos.md](docs/tvos.md), [docs/homeview.md](docs/homeview.md) | Using the Apple TV and HomeView systems, and how their firmware is prepared |
 | [docs/architecture.md](docs/architecture.md) | System internals, Android app details, host links, and repository layout |
 | [gpu/README.md](gpu/README.md) | Hardware rendering, GPU build, tests, and frame-rate benchmarks |
 | [docs/gpu/README.md](docs/gpu/README.md) | GPU engineering notes and driver workarounds |
@@ -216,7 +242,8 @@ Want to build iDroid from source, inspect how it works, or contribute?
 ## Legal
 
 iDroid is an independent project, not affiliated with or endorsed by Apple or Google.
-iOS and iPhone are trademarks of Apple Inc.; Android is a trademark of Google LLC.
+iOS, iPhone, iPad, iPadOS, Mac, macOS, Apple Watch, watchOS, Apple TV and tvOS are trademarks
+of Apple Inc.; Android is a trademark of Google LLC.
 
 This repository contains no firmware and no code of Apple's. `kernel/gen/` holds names of
 system calls and MIG routines taken from the tables in Apple's open-source XNU;

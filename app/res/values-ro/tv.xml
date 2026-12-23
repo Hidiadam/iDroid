@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="tv_remote">Telecomandă</string>
+    <string name="tv_remote_hint">Glisează pentru a muta · Atinge pentru a selecta</string>
+    <string name="tv_show_here">Afișează pe acest dispozitiv</string>
+    <string name="tv_show_external">Afișează pe %1$s</string>
+    <string name="tv_external_unnamed">Ecran extern</string>
+    <string name="tv_back">Înapoi</string>
+    <string name="tv_home">Acasă</string>
+</resources>

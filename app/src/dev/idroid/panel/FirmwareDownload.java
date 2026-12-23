@@ -40,7 +40,8 @@ import java.util.zip.ZipException;
  * in chunks of CHUNK bytes, up to the number the user chose at a time (FirmwareConnections;
  * Apple's servers give one connection only so much speed); files/firmware/NAME.part.chunks
  * says how much of each chunk is on the storage, so a download goes on from where it stopped.
- * When all are there, its CRC (the zip's) is checked and it is renamed NAME. Run by
+ * When all are there, its CRC (the zip's) is checked and it is renamed NAME. Where Apple has
+ * only an OTA update (Device.ota) that is the one member, the whole file. Run by
  * DownloadService; the guide shows `status`.
  */
 final class FirmwareDownload {
@@ -306,10 +307,12 @@ final class FirmwareDownload {
 
     // ---- the archive ----
 
+    private static final long NO_CRC = -1;
+
     static final class Member {
         String name;
         int method;       // 0 stored, 8 deflated
-        long crc, size, compressedSize, header;  // header: the local header's offset
+        long crc, size, compressedSize, header;  // crc: or NO_CRC; header: the local header's offset
         long data;        // the data's offset, from the local header
     }
 
@@ -320,6 +323,16 @@ final class FirmwareDownload {
 
     private List<Member> plan(String onlyMember) throws IOException {
         etag = null;
+        if (device.ota()) {
+            // An encrypted Apple Archive, fetched whole. fwprep checks all of it as it reads it.
+            if (!"AEA1".equals(new String(get(0, 4), StandardCharsets.US_ASCII)))
+                throw new Failed("not an encrypted Apple Archive", false);
+            Member m = new Member();
+            m.name = device.members[0];
+            m.size = m.compressedSize = device.ipswSize;
+            m.crc = NO_CRC;
+            return Collections.singletonList(m);
+        }
         long tailFrom = FirmwareRange.tailStart(device.ipswSize, 65536);
         byte[] tail = get(tailFrom, (int) (device.ipswSize - tailFrom));  // also takes the archive's strong ETag, if any
         ByteBuffer b = ByteBuffer.wrap(tail).order(ByteOrder.LITTLE_ENDIAN);
@@ -590,7 +603,7 @@ final class FirmwareDownload {
             list.delete();
             Log.i(TAG, "firmware: " + m.name + " downloaded");
             return;
-        } else if (crc(part) != m.crc) {
+        } else if (m.crc != NO_CRC && crc(part) != m.crc) {
             addDone(-part.length());
             part.delete();
             list.delete();

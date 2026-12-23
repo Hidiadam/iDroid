@@ -1,0 +1,8 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="mic_input">Mikropono</string>
+    <string name="mic_disabled">Naka-off · Itatago ang mikropono sa susunod na pagsisimula ng iOS.</string>
+    <string name="mic_enabled">Naka-on · Magagamit simula sa susunod na pagsisimula ng iOS habang nasa focus ang iDroid.</string>
+    <string name="mic_denied">Payagan ang access sa mikropono para sa iDroid sa mga setting ng Android, pagkatapos ay bumalik dito at i-on ang mikropono.</string>
+    <string name="mic_revoked">Naka-on, kulang ng pahintulot. I-tap upang i-off.</string>
+</resources>

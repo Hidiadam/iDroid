@@ -651,6 +651,120 @@ func TestPhonePatchesAreTheIPhonesAlone(t *testing.T) {
 	}
 }
 
+func macIconRetryFixture(t *testing.T) (string, string, string) {
+	t.Helper()
+	root := t.TempDir()
+	write := func(rel string, data []byte) {
+		t.Helper()
+		p := filepath.Join(root, rel)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, data, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("System/Library/CoreServices/SystemVersion.plist", []byte(`<plist version="1.0"><dict><key>ProductName</key><string>macOS</string></dict></plist>`))
+	write("System/Library/Caches/idroid/cache-patches.version", []byte("mac-4\n"))
+	header := make([]byte, 0x2000)
+	copy(header, "dyld_v1  arm64e")
+	uuid, _ := hex.DecodeString("c208f2eb29b03d9eba5645fd90e37b16")
+	copy(header[0x58:], uuid)
+	le.PutUint32(header[0x10:], 0x100)
+	le.PutUint32(header[0x14:], 1)
+	le.PutUint64(header[0x100:], macNativeGlyphAddr&^0xfff)
+	le.PutUint64(header[0x108:], 0x1000)
+	le.PutUint64(header[0x110:], 0x1000)
+	le.PutUint32(header[0x1000+(macNativeGlyphAddr&0xfff):], 0x5280001A)
+	write("System/Library/dyld/dyld_shared_cache_arm64e", header)
+	const index = "private/var/folders/ab/user/C/com.apple.iconservices/store.index"
+	write(index, []byte("stale"))
+	return root, filepath.Join(root, index), filepath.Join(root, filepath.Dir(index))
+}
+
+// A retry state that cannot be written must not defer the removal to a later
+// boot: that boot would take an index IconServices rebuilt after the patch for
+// a stale one and delete it.
+func TestMacIconIndexRemovedWhenRetryStateCannotBeWritten(t *testing.T) {
+	root, index, _ := macIconRetryFixture(t)
+	// The state file is replaced by an atomic rename, which cannot replace a
+	// directory, so this makes the write fail while the stamp's directory stays
+	// writable.
+	if err := os.MkdirAll(filepath.Join(root, macIconIndexRetryFile), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := refreshMacCachePatches(root); err != nil {
+		t.Fatalf("a retry state that cannot be written must not fail the upgrade: %v", err)
+	}
+	if _, err := os.Stat(index); !os.IsNotExist(err) {
+		t.Fatalf("expected the index to be removed, got %v", err)
+	}
+	stamp, err := os.ReadFile(filepath.Join(root, "System/Library/Caches/idroid/cache-patches.version"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(stamp) != macCachePatchVersion {
+		t.Fatalf("expected the upgrade stamp to advance to %q, got %q", macCachePatchVersion, stamp)
+	}
+}
+
+func TestMacIconIndexRetriesOnlyUnchangedIndexes(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root ignores directory modes")
+	}
+	old := activePatches
+	defer func() { activePatches = old }()
+
+	t.Run("retry failed removal", func(t *testing.T) {
+		root, index, indexDir := macIconRetryFixture(t)
+		if err := os.Chmod(indexDir, 0o555); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = os.Chmod(indexDir, 0o755) })
+		if err := refreshMacCachePatches(root); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := os.Stat(index); err != nil {
+			t.Fatalf("expected failed removal to leave index for retry: %v", err)
+		}
+		if err := os.Chmod(indexDir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := refreshMacCachePatches(root); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := os.Stat(index); !os.IsNotExist(err) {
+			t.Fatalf("stale icon index survived retry: %v", err)
+		}
+	})
+
+	t.Run("keep regenerated index", func(t *testing.T) {
+		root, index, indexDir := macIconRetryFixture(t)
+		if err := os.Chmod(indexDir, 0o555); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = os.Chmod(indexDir, 0o755) })
+		if err := refreshMacCachePatches(root); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(indexDir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Rename(index, index+".old"); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(index, []byte("fresh"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := refreshMacCachePatches(root); err != nil {
+			t.Fatal(err)
+		}
+		if b, err := os.ReadFile(index); err != nil || string(b) != "fresh" {
+			t.Fatalf("regenerated icon index was removed or changed: %q, %v", b, err)
+		}
+	})
+}
+
 func TestMacIconIndexUpgrade(t *testing.T) {
 	old := activePatches
 	defer func() { activePatches = old }()
@@ -804,12 +918,120 @@ func TestPhoneAndPadDisplayPatches(t *testing.T) {
 		if found := slices.ContainsFunc(activePatches, func(p codePatch) bool { return p.addr == 0x1A88B49DC }); found != (uuid != unknown) {
 			t.Errorf("cache %s selected snapshot gamut patch: %t", uuid, found)
 		}
-		for _, addr := range []uint64{0x18BFF7CAC, 0x18C07A738, 0x227045778, 0x2270457B8, 0x1C5B15168, layeredIconPC} {
+		for _, addr := range []uint64{0x18BFF7CAC, 0x18C07A738, 0x227045778, 0x2270457B8, 0x1C5B15168, layeredIconPC, fullScreenPC} {
 			found := slices.ContainsFunc(activePatches, func(p codePatch) bool { return p.addr == addr })
 			if found != (uuid == phoneCacheUUID) {
 				t.Errorf("cache %s selected patch %#x: %t", uuid, addr, found)
 			}
 		}
+	}
+}
+
+// Which apps fill the screen: the patch's own instructions, run with SpringBoard's answers to
+// the three messages they send. Every caller-saved register is lost in a call.
+func TestFullScreenApps(t *testing.T) {
+	const (
+		app, info  = 0x1000, 0x2000
+		ownChoice  = 0x226A192E8
+		screenSize = 0x226A192B8 // mov x19, #-1
+		garbage    = 0xDEAD0000DEAD
+	)
+	words := fullScreenApps()
+	if end := fullScreenPC + 4*uint64(len(words)); end != screenSize {
+		t.Fatalf("the patch ends at %#x, not at %#x", end, uint64(screenSize))
+	}
+	fills := func(t *testing.T, storyboard bool, screenType, appTypes uint64) bool {
+		var x [32]uint64
+		for i := range x {
+			x[i] = garbage
+		}
+		x[0], x[19] = app, app
+		pc := uint64(fullScreenPC)
+		for pc >= fullScreenPC && pc < screenSize {
+			w := words[(pc-fullScreenPC)/4]
+			next := pc + 4
+			switch {
+			case w == 0xF9405800: // ldr x0, [x0, #0xb0]
+				if x[0] != app {
+					t.Fatalf("%#x: loads from %#x", pc, x[0])
+				}
+				x[0] = info
+			case w&0xFFE0FFE0 == 0xAA0003E0: // mov xD, xM
+				x[w&31] = x[w>>16&31]
+			case w&0xFFE00000 == 0x52800000: // mov wD, #imm16
+				x[w&31] = uint64(w >> 5 & 0xFFFF)
+			case w&0x7E000000 == 0x34000000: // cbz and cbnz, w or x
+				v := x[w&31]
+				if w>>31 == 0 {
+					v = uint64(uint32(v))
+				}
+				if (v != 0) == (w>>24&1 == 1) {
+					next = pc + uint64(int64(int32(w<<8)>>13)*4)
+				}
+			case w>>26 == 0x25: // bl
+				receiver, arg := x[0], x[2]
+				for i := range 19 {
+					x[i] = garbage
+				}
+				is := func(v bool) uint64 {
+					if v {
+						return 1
+					}
+					return 0
+				}
+				switch to := pc + uint64(int64(int32(w<<6)>>6)*4); {
+				case to == 0x2281192D0 && receiver == info:
+					x[0] = is(storyboard)
+				case to == 0x2280C7630 && receiver == app:
+					x[0] = screenType
+				case to == 0x2280C7640 && receiver == app:
+					x[0] = is(appTypes&arg != 0)
+				default:
+					t.Fatalf("%#x: calls %#x of %#x", pc, to, receiver)
+				}
+			default:
+				t.Fatalf("%#x: instruction %#08x", pc, w)
+			}
+			pc = next
+		}
+		if pc != ownChoice && pc != screenSize {
+			t.Fatalf("left for %#x", pc)
+		}
+		if x[19] != app {
+			t.Fatalf("x19 is %#x", x[19])
+		}
+		return pc == screenSize
+	}
+
+	// The types SpringBoard gives an app, and its type for a screen (0: a size it does not know).
+	const (
+		oldIPhone = 0x1D      // an SDK before iOS 11's
+		iPhone    = 0x5D      // iOS 11's
+		newIPhone = 0x7FFD    // a recent one
+		iPad      = 1<<32 | 2 // an iPad's alone
+	)
+	for _, c := range []struct {
+		name       string
+		storyboard bool
+		screen     uint64
+		types      uint64
+		want       bool
+	}{
+		{"recent app, unknown screen", true, 0, newIPhone, true},
+		{"iOS 11 app, unknown screen", true, 0, iPhone, true},
+		{"iPhone and iPad app, unknown screen", true, 0, newIPhone | iPad, true},
+		{"iOS 10 app, unknown screen", true, 0, oldIPhone, false},
+		{"iPad app, unknown screen", true, 0, iPad, false},
+		{"no launch storyboard, unknown screen", false, 0, newIPhone, false},
+		{"recent app, an iPhone's screen", true, 0x20, newIPhone, false},
+		{"iOS 11 app, an iPhone's screen", true, 0x20, iPhone, false},
+		{"recent app, an iPad's screen", true, 1 << 32, newIPhone, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if got := fills(t, c.storyboard, c.screen, c.types); got != c.want {
+				t.Errorf("fills the screen: %t, want %t", got, c.want)
+			}
+		})
 	}
 }
 

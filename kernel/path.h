@@ -17,6 +17,14 @@ inline constexpr size_t kMax = 4096;
 // Set once at startup on hosts that allow openat2.
 inline bool g_direct_lookup = false;
 
+// Whether a name ends in a slash (but is not "/"): it asks for the directory its last component
+// names, so namei follows a last link whatever the call's flags say (and refuses it under
+// *_NOFOLLOW_ANY), and what it finds has to be a directory. The resolver drops the slash.
+inline bool names_directory(const char* guest) {
+  const size_t n = guest ? strlen(guest) : 0;
+  return n > 1 && guest[n - 1] == '/';
+}
+
 // Fast decimal formatters for hot /proc and shm paths (avoids __vfprintf overhead).
 inline char* append_u64(char* dst, char* end, uint64_t v) {
   char tmp[24];
@@ -153,5 +161,8 @@ int resolve_stat(const char* guest, bool follow_last, char* host_out, struct sta
 // unlink_file follows unlink(2)'s return convention.
 int link_fallback(const char* src, const char* dst, int error);
 int unlink_file(const char* name);
+// Whether the host path name is one of the links link_fallback made for a WebKit cache body
+// (the hash in Blobs, a record) where a hard link was denied: body gets the file it stands for.
+bool blob_alias(const char* name, char* body);
 
 }  // namespace idroid::path
