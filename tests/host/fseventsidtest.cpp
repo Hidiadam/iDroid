@@ -210,6 +210,9 @@ void refusals() {
   int fds[f::kWatchers + 1], n = 0;
   while (n <= f::kWatchers && (fds[n] = open_watcher()) >= 0) ++n;
   check(n == f::kWatchers && errno == d::ENOSPC_, "as many watchers as XNU has");
+  bool quiet = true;
+  for (int i = 0; i < n; ++i) quiet &= !rung(fds[i]);
+  check(quiet, "and one too many leaves the others with nothing to read");
   while (n) close(fds[--n]);
   rlimit was, none;
   getrlimit(RLIMIT_NOFILE, &was);

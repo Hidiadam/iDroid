@@ -334,6 +334,7 @@ static int check_idle(void) {
   CHECK(!ioctl(copy, GET_CURRENT_ID, &id) && !id, "the id with no event: %llu", id);
   while (n < 16 && (many[n] = watch_all(0)) >= 0) ++n;
   CHECK(n < 16 && errno == ENOSPC, "watchers end: %d", n);
+  for (int i = 0; i < n; ++i) CHECK(!readable(many[i], 0), "one too many makes watcher %d readable", i);
   while (n) close(many[--n]);
   fd = watch_all(0);
   CHECK(fd >= 0, "a closed watcher's place is free");
@@ -497,8 +498,10 @@ int main(int argc, char **argv) {
 
   // As many as there can be, and again once they are closed.
   int many[16], n = 0;
-  while (n < 16 && (many[n] = watch_all(0)) >= 0) ++n;
+  memset(list, 0, sizeof list);
+  while (n < 16 && (many[n] = make_watcher(list, TYPES, 0)) >= 0) ++n;
   CHECK(n < 16 && errno == ENOSPC, "watchers end: %d", n);
+  for (int i = 0; i < n; ++i) CHECK(!readable(many[i], 0), "one too many makes watcher %d readable", i);
   while (n) close(many[--n]);
   int again = watch_all(0);
   CHECK(again >= 0, "a closed watcher's place is free");

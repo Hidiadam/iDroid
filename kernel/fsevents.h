@@ -95,6 +95,7 @@ int current_id(uint64_t watcher, uint64_t* id);
 
 // read(2) on a watcher. Waits while there is nothing (EAGAIN where fd is nonblocking, which
 // XNU ignores). *error is a Darwin errno, wait(fd) a host one or 0 once the doorbell rang.
+// wait has to make sure that fd is still the watcher: nothing keeps it from being replaced.
 // As in XNU, 0 bytes where the next event is larger than len: it stays for a larger read.
 template <typename Wait, typename CopyOut, typename Settle>
 long read_events(uint64_t w, int fd, uint64_t addr, size_t len, int* error, Wait&& wait, CopyOut&& copy_out,

@@ -141,6 +141,15 @@ Ring ring(Watcher& w) {
   return result;
 }
 
+// Whether every descriptor of a watcher has closed, found out without ringing it: one with
+// nothing to read would look ready. fd is a socket connected to the ringer. Connecting it to a
+// watcher is refused either way and changes nothing: ECONNREFUSED where nobody has the name,
+// EPERM where somebody does, who takes datagrams from the ringer alone.
+bool gone(int fd, const Watcher& w) {
+  const sockaddr_un addr = address(w.name);
+  return connect(fd, reinterpret_cast<const sockaddr*>(&addr), kNameLen) != 0 && errno == ECONNREFUSED;
+}
+
 void copy_in(Watcher& w, uint64_t at, const void* from, size_t n) {
   const size_t start = at % kQueueBytes, first = n < kQueueBytes - start ? n : kQueueBytes - start;
   memcpy(w.bytes + start, from, first);
@@ -326,7 +335,7 @@ int clone(const int8_t* list, int32_t count, int32_t depth, int* error) {
   Watcher* slot = nullptr;
   for (int look = 0; look < 2 && !slot; ++look) {
     for (Watcher& w : g_shared->watchers) {
-      if (w.used && look && ring(w) == Ring::kGone) release(w);
+      if (w.used && look && gone(fd, w)) release(w);
       if (!w.used) {
         slot = &w;
         break;

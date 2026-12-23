@@ -498,6 +498,33 @@ struct VolumePin {
   VolumePin& operator=(const VolumePin&) = delete;
 };
 
+// A read's own descriptor of an FSEvents watcher while it waits, a pending open as above. The
+// guest may close or replace its own meanwhile, whose number is then another file's.
+struct WatcherPin {
+  int fd = -1;  // -1: err
+  int err = 0;
+  WatcherPin(uint64_t watcher, int from) {
+    Hold hold(g_open_lock);
+    fd = fcntl(from, F_DUPFD_CLOEXEC, fileport::kPrivate);
+    if (fd < 0) {
+      err = errno;
+    } else if (fsevents::watcher(fd) != watcher) {
+      close(std::exchange(fd, -1));
+      err = EBADF;
+    } else {
+      g_pending_opens.push_back(fd);
+    }
+  }
+  ~WatcherPin() {
+    if (fd < 0) return;
+    Hold hold(g_open_lock);
+    std::erase(g_pending_opens, fd);
+    close(fd);
+  }
+  WatcherPin(const WatcherPin&) = delete;
+  WatcherPin& operator=(const WatcherPin&) = delete;
+};
+
 // A successful exclusive creation is the only proof that this caller
 // created the inode. Never leave O_CREAT on the existing-file retry.
 int open_known(const char* path, int flags, mode_t mode, bool& created) {
@@ -2825,6 +2852,10 @@ void close_exec_pipes() {
     }
   }
   g_exec_pipes.clear();
+  // Left by threads that exec ended in a wait. An open counted in g_opening refuses the exec.
+  Hold hold(g_open_lock);
+  for (int fd : g_pending_opens) close(fd);
+  g_pending_opens.clear();
 }
 
 namespace {
@@ -3257,9 +3288,11 @@ __attribute__((noinline)) static Sys fsevents_ioctl(int fd, uint32_t req, uint64
 __attribute__((noinline)) static Sys read_watcher(uint64_t watcher, int fd, uint64_t addr, size_t len) {
   int e;
   // The doorbell is left for settle, so two readers waiting both look.
-  auto wait = [](int f) {
+  auto wait = [watcher](int f) {
+    const WatcherPin pin(watcher, f);
+    if (pin.fd < 0) return pin.err;
     char bell;
-    return recv(f, &bell, sizeof bell, MSG_PEEK) < 0 ? errno : 0;
+    return recv(pin.fd, &bell, sizeof bell, MSG_PEEK) < 0 ? errno : 0;
   };
   auto settle = [](uint64_t w, int f, bool lost) {
     Hold slot(fd_slot(f));
