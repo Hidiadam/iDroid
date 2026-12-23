@@ -1,0 +1,115 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?=C3=81d=C3=A1m=20Hidegkuti?= <adam.hidegkuti@gmail.com>
+Date: Mon, 21 Dec 2026 21:42:23 +0100
+Subject: [PATCH] gpu: resolve real host VkDeviceAddress for unpinned buffers
+ on gpuAddress read
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+When the host does not negotiate POOL_ADDRESSES / IMPORT_ADDRESSES (as in
+iDroid's gpu-host), buffers allocated from guest region slabs or device
+allocations carry a guest-picked virtual address in [RGFX_CONTEXT_VA_BASE,
+RGFX_CONTEXT_VA_END) while the Vulkan runtime places the underlying VkBuffer
+at its own VkDeviceAddress. Directly-bound buffers still work because the
+host binds the real VkDeviceAddress, but pointers written into argument
+buffers via -[MTLArgumentEncoder setBuffer:offset:atIndex:] or buffer.gpuAddress
+(such as VFX's globals.lights and globals.ibl in Weather.app) point to the
+unmapped guest-picked address and read zeros on the GPU.
+
+Allow RGFX_CMD_PAGES_BUFFER_ADDRESS to answer buffer.gpu_address() for any
+ObjHandle::Buffer owned by the sender, and lazily query and cache the host
+address in -[RgfxBuffer gpuAddress] when the stored address is a guest pick
+(preserving _gpuAddress for dealloc address release).
+
+Upstream-Status: Pending
+Signed-off-by: Ádám Hidegkuti <adam.hidegkuti@gmail.com>
+---
+ .../src/graphics/decode/surface_pages.rs      | 33 ++++++-------------
+ guest/bundle/src/RgfxBuffer.mm                | 10 ++++++
+ 2 files changed, 20 insertions(+), 23 deletions(-)
+
+diff --git a/crates/reims-vgpu/src/graphics/decode/surface_pages.rs b/crates/reims-vgpu/src/graphics/decode/surface_pages.rs
+index e5df20d6c7e271478c143ad4322d137a8d275626..9ddee3f7a80b212c0f6f5f01ff192ba746564471 100644
+--- a/crates/reims-vgpu/src/graphics/decode/surface_pages.rs
++++ b/crates/reims-vgpu/src/graphics/decode/surface_pages.rs
+@@ -3852,10 +3852,8 @@ impl<P: Platform> super::GraphicsDecoder<P> {
+     }
+ 
+     /// A `PAGES_BUFFER_ADDRESS`' answer: [`RGFX_STATUS_OK`] and the GPU address of the buffer it
+-    /// names, a no-copy buffer a `BUFFER_OVER_PAGES` or a `BUFFER_OVER_HOST_MEMORY` of the
+-    /// sender's made, the address it lies at (a pages buffer's `gpuAddress` where the guest took
+-    /// `IMPORT_ADDRESSES_LATER`; the host's own for a region buffer the guest gave none, the
+-    /// guest's bundle's copy reserve); [`RGFX_STATUS_REFUSED`] where the host refused the buffer's
++    /// names in the sender's context, including buffers whose guest-selected address differs
++    /// from the address assigned by the host. [`RGFX_STATUS_REFUSED`] where the host refused the buffer's
+     /// create, [`RGFX_STATUS_NOT_FOUND`] where the id names no such buffer the sender may name
+     /// (another context's object among them), and [`RGFX_STATUS_INVALID_ARGUMENT`] for a body too
+     /// short, each with 0. `None` for a message too short to carry its seqno, which no
+@@ -3877,30 +3875,19 @@ impl<P: Platform> super::GraphicsDecoder<P> {
+             return Some(answer(RGFX_STATUS_INVALID_ARGUMENT, 0));
+         };
+         let entry = self.entry(m.obj_id);
+-        // A region buffer's the guest does not keep: its bundle asks the address of its copy
+-        // reserve alone, to learn that the host made it.
+         if let Some(escape) = entry.and_then(|e| e.escape.as_ref())
+             && escape.over() != super::escape::NoCopy::HostMemory
+         {
+             escape.hand(super::escape::HandedTo::Guest);
+         }
+-        Some(
+-            match entry.map(|e| (&e.handle, e.escape.as_ref().map(|e| e.over()))) {
+-                Some((super::ObjHandle::Refused(refused), _)) => {
+-                    refused.used(m.obj_id);
+-                    answer(RGFX_STATUS_REFUSED, 0)
+-                }
+-                Some((
+-                    super::ObjHandle::Buffer(buffer),
+-                    Some(
+-                        super::escape::NoCopy::Pages
+-                        | super::escape::NoCopy::ReadOnlyPages
+-                        | super::escape::NoCopy::HostMemory,
+-                    ),
+-                )) => answer(RGFX_STATUS_OK, buffer.gpu_address()),
+-                _ => answer(RGFX_STATUS_NOT_FOUND, 0),
+-            },
+-        )
++        Some(match entry.map(|e| &e.handle) {
++            Some(super::ObjHandle::Refused(refused)) => {
++                refused.used(m.obj_id);
++                answer(RGFX_STATUS_REFUSED, 0)
++            }
++            Some(super::ObjHandle::Buffer(buffer)) => answer(RGFX_STATUS_OK, buffer.gpu_address()),
++            _ => answer(RGFX_STATUS_NOT_FOUND, 0),
++        })
+     }
+ 
+     /// Whether a `TEXTURE_FROM_BUFFER` or `LINEAR_TEXTURE_FROM_BUFFER` `message` is answered by a
+diff --git a/guest/bundle/src/RgfxBuffer.mm b/guest/bundle/src/RgfxBuffer.mm
+index d4dabf75f5a46fd986951f5403bd553713825fc9..403104cc2e347fa7c3feded94717b75953e00466 100644
+--- a/guest/bundle/src/RgfxBuffer.mm
++++ b/guest/bundle/src/RgfxBuffer.mm
+@@ -275,6 +275,7 @@ @implementation RgfxBuffer {
+ 	// (RGFX_FEATURE_IMPORT_ADDRESSES_LATER): `_gpuAddress` is 0 until its first read asks the
+ 	// host (RgfxSerializer::pagesBufferAddress), and holds the answer from then on.
+ 	BOOL _asksAddress;
++	uint64_t _hostGpuAddress;
+ 	// Held while the buffer's escape note is posted (rgfxNoteEscape:), so a thread whose act
+ 	// comes while another's posts it returns only once it has gone. No post path takes it.
+ 	os_unfair_lock _escapeLock;
+@@ -836,6 +837,15 @@ - (uint64_t)gpuAddress
+ 		at = _serializer->pagesBufferAddress(_objId);
+ 		if (at != 0)
+ 			__atomic_store_n(&_gpuAddress, at, __ATOMIC_RELAXED);
++	} else if (at >= RGFX_CONTEXT_VA_BASE && _serializer != nullptr) {
++		uint64_t host = __atomic_load_n(&_hostGpuAddress, __ATOMIC_RELAXED);
++		if (host == 0) {
++			host = _serializer->pagesBufferAddress(_objId);
++			if (host != 0)
++				__atomic_store_n(&_hostGpuAddress, host, __ATOMIC_RELAXED);
++		}
++		if (host != 0)
++			return host;
+ 	}
+ 	return at;
+ }
