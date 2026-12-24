@@ -600,27 +600,32 @@ int reopen_last_slot(int path, int flags) {
   return result;
 }
 
-// open(), telling whether it made the file, which a look beforehand cannot: another process may
-// make or remove it in between. created stays the caller's guess where only the host could tell.
+// open(), telling an FSEvents watcher whether it made the file, which a look beforehand cannot:
+// another process may make or remove it in between. created is the caller's guess, tried first and
+// kept where nobody watches or only the host could tell.
 int open_telling(const char* name, int flags, mode_t mode, bool& created) {
-  if (!(flags & O_CREAT) || (flags & O_PATH) || !strncmp(name, "/dev/", 5)) return open(name, flags, mode);
-  for (int i = 0; i < 16; ++i) {
-    int fd = open(name, flags | O_EXCL, mode);
-    if (fd >= 0) {
-      created = true;
-      return fd;
+  if (!(flags & O_CREAT) || (flags & (O_PATH | O_DIRECTORY)) || !fsevents::wanted(fsevents::kCreateFile) ||
+      !strncmp(name, "/dev/", 5))
+    return open(name, flags, mode);
+  bool make = created || (flags & O_EXCL);
+  for (int i = 0; i < 32; ++i, make = !make) {
+    if (make) {
+      const int fd = open(name, flags | O_EXCL, mode);
+      if (fd >= 0) created = true;
+      if (fd >= 0 || errno != EEXIST || (flags & O_EXCL)) return fd;
+      continue;
     }
-    if (errno != EEXIST || (flags & O_EXCL)) return -1;
-    fd = open(name, flags & ~O_CREAT);
+    const int fd = open(name, flags & ~O_CREAT);
     if (fd < 0) {
-      if (errno == ENOENT) continue;  // removed meanwhile, or a link to nothing
+      if (errno == ENOENT) continue;  // none, removed meanwhile, or a link to nothing
       return -1;
     }
     created = false;
+    // O_CREAT refuses a directory, as writing does anyway.
     struct stat st;
-    if (fstat(fd, &st) || !S_ISDIR(st.st_mode)) return fd;
+    if (needs_write(flags) || fstat(fd, &st) || !S_ISDIR(st.st_mode)) return fd;
     close(fd);
-    errno = EISDIR;  // as with O_CREAT
+    errno = EISDIR;
     return -1;
   }
   return open(name, flags, mode);  // a link to nothing, which O_EXCL does not follow

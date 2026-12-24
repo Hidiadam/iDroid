@@ -152,7 +152,7 @@ static pid_t by_child(void (*fn)(void)) {
   fflush(stdout);
   pid_t pid = fork();
   MUST(pid >= 0);
-  if (!pid) { fn(); fflush(stdout); _exit(failures != 0); }
+  if (!pid) { failures = 0; fn(); fflush(stdout); _exit(failures != 0); }
   int status;
   MUST(waitpid(pid, &status, 0) == pid);
   CHECK(status == 0, "the child failed: %#x", status);
@@ -424,7 +424,7 @@ static double now_us(void) {
 static volatile sig_atomic_t stop;
 static void on_signal(int sig) { stop = sig; }
 
-enum { BENCH_FILES = 2000, BENCH_CALLS = 6 };
+enum { BENCH_FILES = 2000, BENCH_CALLS = 7 };
 // Times each call into best, in microseconds for all the files: 0, or a line that failed.
 static int bench_rounds(const char *where, char (*a)[PATH_MAX], char (*b)[PATH_MAX], double *best) {
   for (int round = 0; round < 7; ++round) {
@@ -436,24 +436,29 @@ static int bench_rounds(const char *where, char (*a)[PATH_MAX], char (*b)[PATH_M
       if (fd < 0 || close(fd) || stop) return __LINE__;
     }
     t[1] = now_us();
-    for (int i = 0; i < BENCH_FILES; ++i) if (rename(a[i], b[i]) || stop) return __LINE__;
+    for (int i = 0; i < BENCH_FILES; ++i) {
+      int fd = open(a[i], O_CREAT | O_WRONLY, 0600);
+      if (fd < 0 || close(fd) || stop) return __LINE__;
+    }
     t[2] = now_us();
-    for (int i = 0; i < BENCH_FILES; ++i) if (unlink(b[i]) || stop) return __LINE__;
+    for (int i = 0; i < BENCH_FILES; ++i) if (rename(a[i], b[i]) || stop) return __LINE__;
     t[3] = now_us();
-    for (int i = 0; i < BENCH_FILES; ++i) if (mkdir(a[i], 0700) || stop) return __LINE__;
+    for (int i = 0; i < BENCH_FILES; ++i) if (unlink(b[i]) || stop) return __LINE__;
     t[4] = now_us();
-    for (int i = 0; i < BENCH_FILES; ++i) if (rmdir(a[i]) || stop) return __LINE__;
+    for (int i = 0; i < BENCH_FILES; ++i) if (mkdir(a[i], 0700) || stop) return __LINE__;
     t[5] = now_us();
-    for (int i = 0; i < BENCH_FILES; ++i) if (stat(where, &st) || stop) return __LINE__;
+    for (int i = 0; i < BENCH_FILES; ++i) if (rmdir(a[i]) || stop) return __LINE__;
     t[6] = now_us();
+    for (int i = 0; i < BENCH_FILES; ++i) if (stat(where, &st) || stop) return __LINE__;
+    t[7] = now_us();
     for (int k = 0; k < BENCH_CALLS; ++k) if (t[k + 1] - t[k] < best[k]) best[k] = t[k + 1] - t[k];
   }
   return 0;
 }
 static int bench(const char *where) {
   static char a[BENCH_FILES][PATH_MAX], b[BENCH_FILES][PATH_MAX];
-  static const char *names[BENCH_CALLS] = {"create", "rename", "unlink", "mkdir", "rmdir", "stat"};
-  double best[BENCH_CALLS] = {1e18, 1e18, 1e18, 1e18, 1e18, 1e18};
+  static const char *names[BENCH_CALLS] = {"create", "reopen", "rename", "unlink", "mkdir", "rmdir", "stat"};
+  double best[BENCH_CALLS] = {1e18, 1e18, 1e18, 1e18, 1e18, 1e18, 1e18};
   char own[PATH_MAX];
   int n = snprintf(own, sizeof own, "%s/fsevents-bench.XXXXXX", where);
   if (n < 0 || n > PATH_MAX - 16) { puts("FAIL: the path is too long"); return 1; }
@@ -570,6 +575,13 @@ int main(int argc, char **argv) {
   }
   device = open("/dev/fsevents", O_RDONLY);
   MUST(device >= 0);
+  // Told by the system, not by the SDK this was built with.
+  idle = access("/System/Library/CoreServices/Finder.app", F_OK) != 0;
+  // First, as any clone, even one that then fails, has this process and its children know watchers.
+  by_child(receive_message);
+  by_child(receive_port);
+  check_spawned_device();
+  puts("spawned and sent: ok");
   int8_t list[TYPES] = {0};
   CHECK(make_watcher(list, 0, 0) < 0 && errno == EINVAL, "a clone of no types");
   CHECK(make_watcher(list, 4097, 0) < 0 && errno == EINVAL, "a clone of too many");
@@ -583,12 +595,6 @@ int main(int argc, char **argv) {
   int device2 = dup(device);
   close(device);
   device = device2;  // a duplicate is the device too
-  // Told by the system, not by the SDK this was built with.
-  idle = access("/System/Library/CoreServices/Finder.app", F_OK) != 0;
-  check_spawned_device();
-  by_child(receive_message);  // before this process has a watcher
-  by_child(receive_port);
-  puts("spawned and sent: ok");
   if (idle) return check_idle();
 
   int all = watch_all(0), plain = watch_all(0);

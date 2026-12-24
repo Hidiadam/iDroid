@@ -60,6 +60,7 @@ class GpuHostPidfdTest(unittest.TestCase):
 #include <vector>
 #include "kernel/lock.h"
 #include "kernel/fileport.h"
+#include "kernel/fsevents.h"
 #include "kernel/pidfd.h"
 #include "kernel/darwin.h"
 #include "kernel/gen/trap_names.inc"
@@ -208,10 +209,23 @@ int main() {
   if (!check(!(fcntl(high, F_GETFD) & FD_CLOEXEC), "ordinary spawn INHERIT still clears CLOEXEC")) return 1;
   action(1, high, 0);
   if (!check(fcntl(high, F_GETFD) == -1 && errno == EBADF, "ordinary spawn CLOSE still closes")) return 1;
+  // /dev/fsevents is known by its number alone (fsevents.h), which the actions must not leave behind.
+  for (bool setexec : {false, true}) {
+    int device = open("/dev/null", O_RDONLY), twin = fcntl(normal, F_DUPFD_CLOEXEC, 100);
+    assert(device >= 0 && twin >= 0 && fsevents::note(device));
+    action(2, device, twin, setexec);
+    if (!check(fsevents::is_device(twin), "spawn DUP2 of the FSEvents device is the device")) return 1;
+    action(2, normal, twin, setexec);
+    if (!check(!fsevents::is_device(twin), "spawn DUP2 over the FSEvents device replaces it")) return 1;
+    action(1, device, 0, setexec);
+    if (!check(!fsevents::is_device(device), "spawn CLOSE of the FSEvents device forgets it")) return 1;
+    ::close(twin);
+  }
   pid_t child = fork(); assert(child >= 0);
   if (!child) {
+    assert(fsevents::note(normal));
     proc::file_actions(0, false, 0x4000);
-    bool good = gpu::has_host() && rejected(trap::close_guest_slot(fd));
+    bool good = !fsevents::is_device(normal) && gpu::has_host() && rejected(trap::close_guest_slot(fd));
     action(3, fd, 0, true);
     _exit(good && gpu::has_host() && (fcntl(fd, F_GETFD) & FD_CLOEXEC) ? 0 : 1);
   }
