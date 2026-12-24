@@ -73,7 +73,8 @@ Shared* g_shared = nullptr;
 int g_ringer = -1;  // every process's, from before the first fork
 sockaddr_un g_ringer_name;
 socklen_t g_ringer_len;
-// Set where a watcher is made and kept by a fork, so other processes' reads look no further.
+// Set where a watcher is made or received and kept by a fork, so other processes' reads look no
+// further.
 std::atomic<bool> g_have_watcher{false};
 
 // A doorbell's address: a NUL (the abstract namespace), this, and its number. The number is
@@ -371,6 +372,12 @@ uint64_t watcher(int fd) {
   if (!name) return 0;
   shm::Hold hold(g_shared->lock);
   return find(name) ? name : 0;
+}
+
+void fd_received(int fd) {
+  const int saved = errno;
+  if (name_of(fd)) g_have_watcher.store(true, std::memory_order_relaxed);
+  errno = saved;
 }
 
 long take(uint64_t name, uint8_t* out, size_t cap) {

@@ -9,18 +9,23 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
+#include <mach/mach.h>
 #include <poll.h>
 #include <pthread.h>
 #include <signal.h>
+#include <spawn.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/clonefile.h>
 #include <sys/event.h>
+#include <sys/fileport.h>
 #include <sys/ioctl.h>
 #include <sys/mount.h>
+#include <sys/socket.h>
 #include <sys/stat.h>
+#include <sys/uio.h>
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
@@ -232,6 +237,185 @@ static void *churn(void *failed) {
   return NULL;
 }
 
+// The device's number in a spawned program, once an action closed or replaced it there, is not the
+// device's any more, whatever is opened at it.
+extern char **environ;
+static const char *self;
+static int spawned(posix_spawn_file_actions_t *actions, short flags, const char *mode, int fd) {
+  char number[16];
+  snprintf(number, sizeof number, "%d", fd);
+  char *args[] = {(char *)self, (char *)mode, number, NULL};
+  posix_spawnattr_t attr;
+  pid_t pid;
+  int status = -1;
+  MUST(!posix_spawnattr_init(&attr) && !posix_spawnattr_setflags(&attr, flags));
+  int e = posix_spawn(&pid, self, actions, &attr, args, environ);
+  CHECK(!e, "spawn: %s", strerror(e));
+  if (!e) MUST(waitpid(pid, &status, 0) == pid);
+  posix_spawnattr_destroy(&attr);
+  posix_spawn_file_actions_destroy(actions);
+  return status;
+}
+static int spawned_device(int fd) {  // in that program: 0 where fd makes no watcher, 3 where it does
+  for (int i = 0; i < 1024 && fcntl(fd, F_GETFD) < 0; ++i)
+    if (open("/dev/null", O_RDONLY) < 0) return 4;
+  int8_t list[TYPES] = {0};
+  device = fd;
+  return fcntl(fd, F_GETFD) < 0 ? 5 : make_watcher(list, TYPES, 0) < 0 ? 0 : 3;
+}
+static void check_spawned_device(void) {
+  posix_spawn_file_actions_t a;
+  int null = open("/dev/null", O_RDONLY), status;
+  MUST(null >= 0);
+  MUST(!posix_spawn_file_actions_init(&a) && !posix_spawn_file_actions_addclose(&a, device));
+  CHECK(!(status = spawned(&a, 0, "device", device)), "the device closed by an action: %#x", status);
+  MUST(!posix_spawn_file_actions_init(&a) && !posix_spawn_file_actions_addopen(&a, device, "/dev/null", O_RDONLY, 0));
+  CHECK(!(status = spawned(&a, 0, "device", device)), "the device replaced by an open: %#x", status);
+  MUST(!posix_spawn_file_actions_init(&a) && !posix_spawn_file_actions_adddup2(&a, null, device));
+  CHECK(!(status = spawned(&a, 0, "device", device)), "the device replaced by a duplicate: %#x", status);
+  MUST(!posix_spawn_file_actions_init(&a));
+  CHECK(!(status = spawned(&a, POSIX_SPAWN_CLOEXEC_DEFAULT, "device", device)), "the device closed by default: %#x", status);
+  MUST(!posix_spawn_file_actions_init(&a) && !posix_spawn_file_actions_adddup2(&a, device, 40));
+  CHECK((status = spawned(&a, 0, "device", 40)) == 3 << 8, "a duplicate an action made is the device: %#x", status);
+  close(null);
+}
+
+// A watcher sent to a process that had none, in a message or as a fileport.
+static int idle;
+static void receive_watcher(int by_port) {
+  int pair[2], status, fd = -1;
+  mach_port_t task = mach_task_self(), port, old = MACH_PORT_NULL;
+  struct { mach_msg_header_t h; mach_msg_body_t b; mach_msg_port_descriptor_t p; mach_msg_trailer_t t; } m;
+  union { struct cmsghdr h; char room[CMSG_SPACE(sizeof(int))]; } control;
+  char byte = 0;
+  struct iovec part = {&byte, 1};
+  struct msghdr msg = {.msg_iov = &part, .msg_iovlen = 1, .msg_control = &control, .msg_controllen = sizeof control};
+  alarm(30);
+  MUST(!socketpair(AF_UNIX, SOCK_STREAM, 0, pair));
+  MUST(!mach_port_allocate(task, MACH_PORT_RIGHT_RECEIVE, &port));
+  MUST(!mach_port_insert_right(task, port, port, MACH_MSG_TYPE_MAKE_SEND));
+  MUST(!task_get_special_port(task, TASK_BOOTSTRAP_PORT, &old) && !task_set_special_port(task, TASK_BOOTSTRAP_PORT, port));
+  pid_t pid = fork();
+  MUST(pid >= 0);
+  if (!pid) {
+    int sent = watch_all(0);
+    MUST(sent >= 0);
+    if (by_port) {
+      fileport_t name;
+      mach_port_t to;
+      MUST(!fileport_makeport(sent, &name) && !task_get_special_port(mach_task_self(), TASK_BOOTSTRAP_PORT, &to));
+      memset(&m, 0, sizeof m);
+      m.h.msgh_bits = MACH_MSGH_BITS_COMPLEX | MACH_MSGH_BITS(MACH_MSG_TYPE_COPY_SEND, 0);
+      m.h.msgh_size = offsetof(__typeof__(m), t);
+      m.h.msgh_remote_port = to;
+      m.b.msgh_descriptor_count = 1;
+      m.p.name = name;
+      m.p.disposition = MACH_MSG_TYPE_COPY_SEND;
+      m.p.type = MACH_MSG_PORT_DESCRIPTOR;
+      MUST(!mach_msg(&m.h, MACH_SEND_MSG, m.h.msgh_size, 0, 0, MACH_MSG_TIMEOUT_NONE, 0));
+    } else {
+      control.h = (struct cmsghdr){.cmsg_len = CMSG_LEN(sizeof sent), .cmsg_level = SOL_SOCKET, .cmsg_type = SCM_RIGHTS};
+      memcpy(CMSG_DATA(&control.h), &sent, sizeof sent);
+      MUST(sendmsg(pair[1], &msg, 0) == 1);
+    }
+    MUST(read(pair[1], &byte, 1) == 1);  // received
+    make("t");
+    MUST(!unlink(in("t")));
+    _exit(0);
+  }
+  task_set_special_port(task, TASK_BOOTSTRAP_PORT, old);
+  if (by_port) {
+    MUST(!mach_msg(&m.h, MACH_RCV_MSG, 0, sizeof m, port, 10000, 0));
+    fd = fileport_makefd(m.p.name);
+  } else {
+    MUST(recvmsg(pair[0], &msg, 0) == 1 && msg.msg_controllen >= CMSG_LEN(sizeof fd));
+    memcpy(&fd, CMSG_DATA(&control.h), sizeof fd);
+  }
+  MUST(fd >= 0);
+  char bytes[4096];
+  MUST(!fcntl(fd, F_SETFL, O_NONBLOCK));  // for a kernel that knows no watcher here
+  CHECK(read(fd, bytes, 2047) < 0 && errno == EINVAL, "a watcher that was sent, by %s, is one", by_port ? "port" : "message");
+  MUST(!fcntl(fd, F_SETFL, 0));
+  MUST(write(pair[0], "x", 1) == 1 && waitpid(pid, &status, 0) == pid && !status);
+  if (!idle) {
+    collect(fd);
+    CHECK(nevents == 2, "%d events of 2 from a watcher that was sent", nevents);
+  }
+}
+static void receive_message(void) { receive_watcher(0); }
+static void receive_port(void) { receive_watcher(1); }
+
+static void one(void) { make("y"); }
+static void *read_one(void *fd) {
+  static char bytes[4096];
+  return (void *)(intptr_t)read(*(int *)fd, bytes, sizeof bytes);
+}
+static void check_reads(void) {
+  // The number a read waits on is replaced, and a duplicate of it left.
+  int fd = watch_all(0), copy = dup(fd), number = fd, null = open("/dev/null", O_RDONLY);
+  MUST(fd >= 0 && copy >= 0 && null >= 0);
+  pthread_t reader;
+  void *got;
+  MUST(!pthread_create(&reader, NULL, read_one, &number));
+  usleep(300000);
+  MUST(dup2(null, fd) == fd);
+  by_child(one);
+  MUST(!pthread_join(reader, &got));
+  CHECK((intptr_t)got > 10, "a read whose number was replaced: %ld", (long)(intptr_t)got);
+  CHECK(!readable(copy, 300), "a duplicate with nothing to read is readable");
+  MUST(!unlink(in("y")));
+  collect(copy);
+  CHECK(nevents == 1, "%d events of 1 through the duplicate", nevents);
+  close(null);
+  close(fd);
+
+  // Into several parts, of which none has the room a read needs.
+  static uint8_t bytes[2048];
+  struct iovec parts[] = {{bytes, 0}, {bytes, 1000}, {bytes + 1000, 0}, {bytes + 1000, 1048}};
+  by_child(burst);
+  CHECK(readv(copy, parts, 3) < 0 && errno == EINVAL, "parts with too little room");
+  CHECK(readv(copy, parts, 0) < 0 && errno == EINVAL, "no parts");
+  ssize_t n = readv(copy, parts, 4);
+  CHECK(n > 1000 && n <= 2048, "a read into parts: %zd", n);
+  int whole = 0;
+  for (size_t at = 0; n > 0 && at < (size_t)n; ++whole) {
+    struct event e;
+    size_t size = parse(bytes + at, n - at, &e);
+    if (!size) { CHECK(0, "a malformed record at %zu of %zd", at, n); break; }
+    at += size;
+  }
+  CHECK(whole > 4, "%d records in parts", whole);
+  close(copy);
+}
+
+static void spawned_file(void) {
+  for (int i = 0; i < 2; ++i) {  // the second finds it there
+    posix_spawn_file_actions_t a;
+    MUST(!posix_spawn_file_actions_init(&a));
+    MUST(!posix_spawn_file_actions_addopen(&a, 40, in("made"), O_CREAT | (i ? O_RDONLY : O_WRONLY), 0640));
+    CHECK(!spawned(&a, 0, "nothing", 0), "a program with a file made for it");
+  }
+  close(open(in("read"), O_CREAT | O_RDONLY, 0640));
+  close(open(in("read"), O_CREAT | O_RDONLY, 0640));
+  CHECK(open(dir, O_CREAT | O_WRONLY, 0640) < 0 && errno == EISDIR, "a directory opened to be made");
+  MUST(!symlink("aim", in("link")));
+  int fd = open(in("link"), O_CREAT | O_WRONLY, 0640);
+  CHECK(fd >= 0 && !access(in("aim"), F_OK), "a file made through a link");
+  close(fd);
+}
+static void check_spawned_file(int fd) {
+  by_child(spawned_file);
+  collect(fd);
+  int made = 0, read = 0;
+  for (int i = 0; i < nevents; ++i) {
+    made += events[i].type == CREATE_FILE && is(&events[i].f[0], "made");
+    read += events[i].type == CREATE_FILE && is(&events[i].f[0], "read");
+  }
+  CHECK(made == 1 && read == 1, "%d and %d events of a file made once", made, read);
+  MUST(!unlink(in("made")) && !unlink(in("read")) && !unlink(in("link")) && !unlink(in("aim")));
+  collect(fd);
+}
+
 static double now_us(void) {
   struct timespec t;
   clock_gettime(CLOCK_MONOTONIC, &t);
@@ -353,12 +537,15 @@ int main(int argc, char **argv) {
     if (argc != 3 && !watched) { puts("usage: fsevents bench DIR [watched]"); return 1; }
     return bench_main(argv[2], watched);
   }
+  if (argc == 3 && !strcmp(argv[1], "device")) return spawned_device(atoi(argv[2]));
+  if (argc == 3 && !strcmp(argv[1], "nothing")) return 0;
   if (argc == 3 && !strcmp(argv[1], "exec")) {  // this program again, with a watcher kept
     int fd = atoi(argv[2]);
     uint64_t id = 0;
     return !readable(fd, 2000) || ioctl(fd, GET_CURRENT_ID, &id) || !id;
   }
   alarm(120);
+  self = argv[0];
   if (geteuid()) { puts("FAIL: needs root"); return 1; }
   char base[PATH_MAX];  // without links, as an event names it: /tmp is one, elsewhere on iOS than on a Mac
   MUST(realpath(argc > 1 ? argv[1] : "/tmp", base));
@@ -397,7 +584,12 @@ int main(int argc, char **argv) {
   close(device);
   device = device2;  // a duplicate is the device too
   // Told by the system, not by the SDK this was built with.
-  if (access("/System/Library/CoreServices/Finder.app", F_OK)) return check_idle();
+  idle = access("/System/Library/CoreServices/Finder.app", F_OK) != 0;
+  check_spawned_device();
+  by_child(receive_message);  // before this process has a watcher
+  by_child(receive_port);
+  puts("spawned and sent: ok");
+  if (idle) return check_idle();
 
   int all = watch_all(0), plain = watch_all(0);
   memset(list, 0, sizeof list);
@@ -438,6 +630,13 @@ int main(int argc, char **argv) {
   collect(all);
   CHECK(nevents == 2, "%d events of 2", nevents);
   puts("filter: ok");
+
+  check_spawned_file(all);
+  check_reads();
+  collect(plain);
+  collect(only);
+  collect(all);
+  puts("files and reads: ok");
 
   // One watcher under several numbers, in several processes.
   int copy = dup(all);

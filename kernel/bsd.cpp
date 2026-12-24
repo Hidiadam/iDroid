@@ -498,8 +498,8 @@ struct VolumePin {
   VolumePin& operator=(const VolumePin&) = delete;
 };
 
-// A read's own descriptor of an FSEvents watcher while it waits, a pending open as above. The
-// guest may close or replace its own meanwhile, whose number is then another file's.
+// A read's own descriptor of an FSEvents watcher, a pending open as above. The guest may close or
+// replace its own while the read waits, whose number is then another file's.
 struct WatcherPin {
   int fd = -1;  // -1: err
   int err = 0;
@@ -600,6 +600,32 @@ int reopen_last_slot(int path, int flags) {
   return result;
 }
 
+// open(), telling whether it made the file, which a look beforehand cannot: another process may
+// make or remove it in between. created stays the caller's guess where only the host could tell.
+int open_telling(const char* name, int flags, mode_t mode, bool& created) {
+  if (!(flags & O_CREAT) || (flags & O_PATH) || !strncmp(name, "/dev/", 5)) return open(name, flags, mode);
+  for (int i = 0; i < 16; ++i) {
+    int fd = open(name, flags | O_EXCL, mode);
+    if (fd >= 0) {
+      created = true;
+      return fd;
+    }
+    if (errno != EEXIST || (flags & O_EXCL)) return -1;
+    fd = open(name, flags & ~O_CREAT);
+    if (fd < 0) {
+      if (errno == ENOENT) continue;  // removed meanwhile, or a link to nothing
+      return -1;
+    }
+    created = false;
+    struct stat st;
+    if (fstat(fd, &st) || !S_ISDIR(st.st_mode)) return fd;
+    close(fd);
+    errno = EISDIR;  // as with O_CREAT
+    return -1;
+  }
+  return open(name, flags, mode);  // a link to nothing, which O_EXCL does not follow
+}
+
 // For an ordinary destructive open, pin the inode before checking the
 // virtual mode. Closing O_PATH cannot release POSIX record locks. Keep
 // the private slot protected, but do not hold the guard over a FIFO open.
@@ -626,7 +652,7 @@ int checked_write_open(const char* name, int flags, mode_t mode, bool& created) 
       may_block_fifo = stat(name, &st) == 0 && S_ISFIFO(st.st_mode);
     }
     threads::BlockingGuard bg(may_block_fifo);
-    return open(name, flags, mode);
+    return open_telling(name, flags, mode, created);
   }
   int pinned;
   int reopen = flags & ~(O_CREAT | O_EXCL | O_NOFOLLOW);
@@ -3285,21 +3311,42 @@ __attribute__((noinline)) static Sys fsevents_ioctl(int fd, uint32_t req, uint64
   return e ? Sys::fail(e) : Sys::ok();
 }
 
-__attribute__((noinline)) static Sys read_watcher(uint64_t watcher, int fd, uint64_t addr, size_t len) {
+// put(at, from, n) stores n bytes of the read at at, counted from addr.
+template <typename Put>
+__attribute__((noinline)) static Sys read_watcher(uint64_t watcher, int fd, uint64_t addr, size_t len, Put&& put) {
+  // From here to the last look at the doorbell, which a duplicate of the guest's shares.
+  const WatcherPin pin(watcher, fd);
+  if (pin.fd < 0) return Sys::fail(d::err(pin.err));
   int e;
   // The doorbell is left for settle, so two readers waiting both look.
-  auto wait = [watcher](int f) {
-    const WatcherPin pin(watcher, f);
-    if (pin.fd < 0) return pin.err;
+  auto wait = [](int f) {
     char bell;
-    return recv(pin.fd, &bell, sizeof bell, MSG_PEEK) < 0 ? errno : 0;
+    return recv(f, &bell, sizeof bell, MSG_PEEK) < 0 ? errno : 0;
   };
-  auto settle = [](uint64_t w, int f, bool lost) {
-    Hold slot(fd_slot(f));
-    fsevents::settle(w, f, lost);
-  };
-  const long n = fsevents::read_events(watcher, fd, addr, len, &e, wait, copy_out, settle);
+  const long n = fsevents::read_events(watcher, pin.fd, addr, len, &e, wait, put, fsevents::settle);
   return n < 0 ? Sys::fail(e) : Sys::ok(static_cast<uint64_t>(n));
+}
+
+// parts are count of them, checked by copy_guest_iovecs.
+__attribute__((noinline)) static Sys readv_watcher(uint64_t watcher, int fd, const iovec* parts, int count) {
+  size_t room = 0;
+  for (int i = 0; i < count; ++i) room += parts[i].iov_len;
+  return read_watcher(watcher, fd, 0, room, [&](uint64_t at, const void* from, size_t n) {
+    auto* bytes = static_cast<const uint8_t*>(from);
+    for (int i = 0; i < count && n; ++i) {
+      const iovec& part = parts[i];
+      if (at >= part.iov_len) {
+        at -= part.iov_len;
+        continue;
+      }
+      const size_t fits = std::min(n, part.iov_len - static_cast<size_t>(at));
+      if (!copy_out(reinterpret_cast<uint64_t>(part.iov_base) + at, bytes, fits)) return false;
+      bytes += fits;
+      n -= fits;
+      at = 0;
+    }
+    return true;
+  });
 }
 
 Sys bsd(Ctx& c, int n, const uint64_t* a) {
@@ -3312,7 +3359,7 @@ Sys bsd(Ctx& c, int n, const uint64_t* a) {
       if (a[2] && !vm::range_in_guest(a[1], a[2])) return Sys::fail(d::EFAULT_);
       const int fd = static_cast<int>(a[0]);
       threads::BlockingGuard bg(threads::fd_may_block(fd));
-      if (const uint64_t watcher = fsevents::watcher(fd)) return read_watcher(watcher, fd, a[1], a[2]);
+      if (const uint64_t watcher = fsevents::watcher(fd)) return read_watcher(watcher, fd, a[1], a[2], copy_out);
       ssize_t r = read(fd, gp<void>(a[1]), a[2]);
       if (r < 0 && errno == EFAULT && memobj::prepare_write(a[1], a[2]))
         r = read(fd, gp<void>(a[1]), a[2]);
@@ -3401,9 +3448,7 @@ Sys bsd(Ctx& c, int n, const uint64_t* a) {
       iovec iovs[1024];
       if (int e = copy_guest_iovecs(a[1], cnt, iovs, 1024)) return Sys::fail(e);
       threads::BlockingGuard bg(threads::fd_may_block(fd));
-      if (const uint64_t watcher = fsevents::watcher(fd))
-        // Into the first part alone: a short read, which any read of events may be.
-        return read_watcher(watcher, fd, reinterpret_cast<uint64_t>(iovs[0].iov_base), iovs[0].iov_len);
+      if (const uint64_t watcher = fsevents::watcher(fd)) return readv_watcher(watcher, fd, iovs, cnt);
       ssize_t r = readv(fd, iovs, cnt);
       if (r < 0 && errno == EFAULT) {
         bool hit = false;

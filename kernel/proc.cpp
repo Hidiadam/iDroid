@@ -7,6 +7,7 @@
 #include "bluetooth_audio.h"
 #include "bsd_aio.h"
 #include "fileport.h"
+#include "fsevents.h"
 #include "gpu.h"
 #include "home_cores.h"
 #include "hostlink.h"
@@ -3025,6 +3026,7 @@ trap::Sys posix_spawn(trap::Ctx& c, const uint64_t* a) {
               if (trap::replace_guest_slot(nfd, fd, 0) >= 0) {
                 if (setexec) kevent::fd_gone(fd);
                 trap::net_fd_closed(fd);
+                fsevents::forget(fd);
               }
               close(nfd);
             }
@@ -3032,7 +3034,10 @@ trap::Sys posix_spawn(trap::Ctx& c, const uint64_t* a) {
         }
         break;
       }
-      case 1: trap::close_guest_slot(fd); break;                                      // CLOSE
+      case 1:  // CLOSE
+        fsevents::forget(fd);
+        trap::close_guest_slot(fd);
+        break;
       case 2: {  // DUP2
         int nfd;
         memcpy(&nfd, act + 8, 4);
@@ -3042,6 +3047,7 @@ trap::Sys posix_spawn(trap::Ctx& c, const uint64_t* a) {
           if (setexec) kevent::fd_duplicated(fd, nfd);
           trap::net_fd_closed(nfd);
           trap::necp_duplicated(fd, nfd);
+          fsevents::fd_duplicated(fd, nfd);
         }
         break;
       }
@@ -3067,6 +3073,7 @@ trap::Sys posix_spawn(trap::Ctx& c, const uint64_t* a) {
       if (!keep[fd] && fd != kLogFd) {
         if (setexec) kevent::fd_gone(fd);
         trap::net_fd_closed(fd);
+        fsevents::forget(fd);
         trap::close_guest_slot(fd);
       }
   }
