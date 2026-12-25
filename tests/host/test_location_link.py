@@ -32,6 +32,7 @@ STUBS = {
             return -1;
         }
         public Context getApplicationContext() { return this; }
+        public java.util.concurrent.Executor getMainExecutor() { return Runnable::run; }
         public <T> T getSystemService(Class<T> type) {
             return type.isInstance(lm) ? type.cast(lm) : null;
         }
@@ -77,9 +78,29 @@ STUBS = {
         public void onProviderEnabled(String provider);
         public void onProviderDisabled(String provider);
     """,
+    "android.location.LocationRequest": """
+        public static final int QUALITY_HIGH_ACCURACY = 100;
+        public static final int QUALITY_BALANCED_POWER_ACCURACY = 102;
+        public final long intervalMillis;
+        public final int quality;
+        LocationRequest(long intervalMillis, int quality) {
+            this.intervalMillis = intervalMillis;
+            this.quality = quality;
+        }
+        public int getQuality() { return quality; }
+        public static final class Builder {
+            private final long intervalMillis;
+            private int quality = QUALITY_BALANCED_POWER_ACCURACY;
+            public Builder(long intervalMillis) { this.intervalMillis = intervalMillis; }
+            public Builder setMinUpdateIntervalMillis(long ms) { return this; }
+            public Builder setQuality(int q) { this.quality = q; return this; }
+            public LocationRequest build() { return new LocationRequest(intervalMillis, quality); }
+        }
+    """,
     "android.location.LocationManager": """
         public static final String GPS_PROVIDER = "gps", FUSED_PROVIDER = "fused", NETWORK_PROVIDER = "network";
         public final java.util.List<String> registered = new java.util.ArrayList<>();
+        public final java.util.List<Integer> qualities = new java.util.ArrayList<>();
         public final java.util.Set<String> failSecurity = new java.util.HashSet<>();
         public final java.util.Map<String, Location> lastKnown = new java.util.HashMap<>();
         public LocationListener activeListener;
@@ -90,6 +111,13 @@ STUBS = {
         public void requestLocationUpdates(String p, long minTime, float minDist, LocationListener l, android.os.Looper looper) {
             if (failSecurity.contains(p)) throw new SecurityException("denied: " + p);
             registered.add(p);
+            qualities.add(LocationRequest.QUALITY_BALANCED_POWER_ACCURACY);
+            activeListener = l;
+        }
+        public void requestLocationUpdates(String p, LocationRequest req, java.util.concurrent.Executor ex, LocationListener l) {
+            if (failSecurity.contains(p)) throw new SecurityException("denied: " + p);
+            registered.add(p);
+            qualities.add(req.getQuality());
             activeListener = l;
         }
         public Location getLastKnownLocation(String p) { return lastKnown.get(p); }
@@ -97,6 +125,7 @@ STUBS = {
             if (activeListener == l) {
                 activeListener = null;
                 registered.clear();
+                qualities.clear();
             }
         }
     """,
@@ -132,6 +161,7 @@ DRIVER = """package dev.idroid.panel;
 import android.content.Context;
 import android.location.Location;
 import android.location.LocationManager;
+import android.location.LocationRequest;
 import java.util.Arrays;
 
 public class LocationFilterTest {
@@ -168,14 +198,20 @@ public class LocationFilterTest {
         BatteryLink.posted.clear();
         Object link1 = new Object();
         LocationLink.attach(app, link1);
-        LocationLink.setDemanded(app, link1, false);
+        LocationLink.setDemand(app, link1, LocationLink.DEMAND_OFF);
         LocationLink.start(app);
         check(app.lm.activeListener == null && app.lm.registered.isEmpty(),
                 "idle guest with no location demand must not register providers: " + app.lm.registered);
 
-        LocationLink.setDemanded(app, link1, true);
+        LocationLink.setDemand(app, link1, LocationLink.DEMAND_BALANCED);
         check(app.lm.registered.equals(Arrays.asList(LocationManager.FUSED_PROVIDER)),
                 "normal mode must use FUSED only when demanded: " + app.lm.registered);
+        check(app.lm.qualities.equals(Arrays.asList(LocationRequest.QUALITY_BALANCED_POWER_ACCURACY)),
+                "balanced demand must request QUALITY_BALANCED_POWER_ACCURACY: " + app.lm.qualities);
+
+        LocationLink.setDemand(app, link1, LocationLink.DEMAND_HIGH);
+        check(app.lm.qualities.equals(Arrays.asList(LocationRequest.QUALITY_HIGH_ACCURACY)),
+                "high demand with fine permission must request QUALITY_HIGH_ACCURACY: " + app.lm.qualities);
 
         // Fresh high-precision fix is accepted and establishes the hold window.
         app.lm.activeListener.onLocationChanged(new Location(t0, true, 8f));
@@ -225,16 +261,18 @@ public class LocationFilterTest {
         // attaches must neither reclaim ownership nor clear the replacement's demand.
         Object link2 = new Object();
         LocationLink.attach(app, link2);
-        LocationLink.setDemanded(app, link2, true);
-        LocationLink.setDemanded(app, link1, true);
-        LocationLink.setDemanded(app, link1, false);
+        LocationLink.setDemand(app, link2, LocationLink.DEMAND_BALANCED);
+        LocationLink.setDemand(app, link1, LocationLink.DEMAND_HIGH);
+        LocationLink.setDemand(app, link1, LocationLink.DEMAND_OFF);
         check(app.lm.registered.equals(Arrays.asList(LocationManager.FUSED_PROVIDER)),
                 "retired owner positive update and cleanup must not affect replacement owner's demand");
-        LocationLink.setDemanded(app, link2, false);
+        check(app.lm.qualities.equals(Arrays.asList(LocationRequest.QUALITY_BALANCED_POWER_ACCURACY)),
+                "stepping down to balanced must downgrade quality and ignore retired owner");
+        LocationLink.setDemand(app, link2, LocationLink.DEMAND_OFF);
         check(app.lm.activeListener == null && app.lm.registered.isEmpty(),
                 "clearing demand by current owner must remove updates");
         LocationLink.stop(app);
-        LocationLink.setDemanded(app, link2, true);
+        LocationLink.setDemand(app, link2, LocationLink.DEMAND_HIGH);
         check(app.lm.activeListener == null && app.lm.registered.isEmpty(),
                 "demand while stopped must not register background listeners");
 
@@ -285,6 +323,8 @@ public class LocationFilterTest {
         LocationLink.start(app);
         check(app.lm.registered.equals(Arrays.asList(LocationManager.NETWORK_PROVIDER)),
                 "coarse-only fallback must keep NETWORK when FUSED and GPS fail: " + app.lm.registered);
+        check(app.lm.qualities.equals(Arrays.asList(LocationRequest.QUALITY_BALANCED_POWER_ACCURACY)),
+                "coarse-only permission must stay BALANCED even on high demand: " + app.lm.qualities);
         check(BatteryLink.posted.size() == 1,
                 "cached NETWORK fix must be posted when a later provider throws");
         LocationLink.stop(app);
@@ -305,7 +345,7 @@ public class LocationFilterTest {
         check(app.lm.registered.equals(Arrays.asList(LocationManager.NETWORK_PROVIDER)),
                 "CarPlay coarse-only fallback must register NETWORK when FUSED fails: " + app.lm.registered);
         LocationLink.stop(app);
-        LocationLink.setDemanded(app, link2, false);
+        LocationLink.setDemand(app, link2, LocationLink.DEMAND_OFF);
         System.out.println("LocationFilterTest: ok");
     }
 }
