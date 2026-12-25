@@ -826,6 +826,57 @@ func TestMacIconIndexUpgrade(t *testing.T) {
 	}
 }
 
+// A mac-5 root gets the vibrant text's opacity patch, and nothing else is done to it
+// again: neither the data repairs nor the removal of the icon indexes.
+func TestMacVibrantTextUpgrade(t *testing.T) {
+	old := activePatches
+	defer func() { activePatches = old }()
+	root, index, _ := macIconRetryFixture(t)
+	stamp := filepath.Join(root, "System/Library/Caches/idroid/cache-patches.version")
+	if err := os.WriteFile(stamp, []byte("mac-5\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	const addr, at = 0x18DEB6E6C, 0x1000 + 0x18DEB6E6C&0xfff
+	const nop = 0xD503201F // stands in for the firmware's two instructions
+	i := slices.IndexFunc(macCodePatches, func(p codePatch) bool { return p.addr == addr })
+	if i < 0 {
+		t.Fatal("no patch of the vibrant text")
+	}
+	sum := macCodePatches[i].sum
+	defer func() { macCodePatches[i].sum = sum }()
+	digest := sha256.Sum256(le.AppendUint32(le.AppendUint32(nil, nop), nop))
+	macCodePatches[i].sum = hex.EncodeToString(digest[:])
+	cache := filepath.Join(root, "System/Library/dyld/dyld_shared_cache_arm64e")
+	b, err := os.ReadFile(cache)
+	if err != nil {
+		t.Fatal(err)
+	}
+	le.PutUint64(b[0x100:], addr&^0xfff)
+	le.PutUint32(b[at:], nop)
+	le.PutUint32(b[at+4:], nop)
+	if err := os.WriteFile(cache, b, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	if err := refreshMacCachePatches(root); err != nil {
+		t.Fatal(err)
+	}
+	if b, err = os.ReadFile(cache); err != nil {
+		t.Fatal(err)
+	}
+	if a, c := le.Uint32(b[at:]), le.Uint32(b[at+4:]); a != 0xF9416E68 || c != 0xFD401101 {
+		t.Fatalf("patched words = %#08x %#08x", a, c)
+	}
+	if got, err := os.ReadFile(stamp); err != nil || string(got) != macCachePatchVersion {
+		t.Fatalf("stamp = %q (%v), want %q", got, err, macCachePatchVersion)
+	}
+	if _, err := os.Stat(index); err != nil {
+		t.Errorf("the icon index was removed: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(root, "Users")); !os.IsNotExist(err) {
+		t.Errorf("the data repairs ran again: %v", err)
+	}
+}
+
 func TestMacCodePatchesAppliedAndNotRestored(t *testing.T) {
 	old := activePatches
 	defer func() {

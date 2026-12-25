@@ -930,6 +930,13 @@ var macCodePatches = []codePatch{
 	// Metal path. IconServices then caches just the coloured enclosure.
 	// Choose the scale before CoreUI computes both the transform and the bounds.
 	{addr: macNativeGlyphAddr, sum: "e10ae31aa3d6786c60df39869a99d9d07b89b7a79a6041fd6940598a83edd1a0", words: []uint32{0x5280001A}},
+
+	// QuartzCore's vibrant text (CA::OGL::render_vibrant_color_matrix) loses its layer's
+	// opacity in a window drawn into a kept copy: copying the backdrop sets the current
+	// color to 1, and the function reads it only after that, so the sidebar labels of an
+	// unfocused Finder window stay bright. Read the color from the graphics state, as the
+	// caller (emit_filter) does: ldr x8, [x19, #0x2d8]; ldr d1, [x8, #0x20].
+	{addr: 0x18DEB6E6C, sum: "8827bb009e0a8b6285424166efa0775023ce98505b067fdfddf8131cb9ad65ca", words: []uint32{0xF9416E68, 0xFD401101}},
 }
 
 // The patches of the caches that have their own, by the UUID in the main file's header;
@@ -1668,8 +1675,9 @@ func imageAddresses(main string, names []string) ([]uint64, error) {
 }
 
 // mac-1: libmalloc fallback; mac-2: .resolve/33, umask perms, 8-bit FB, LaunchAgents prune;
-// mac-3: HW cursor (CAUseSWCursor=false); mac-4: admin group darwin; mac-5: native-size CoreUI symbols.
-const macCachePatchVersion = "mac-5\n"
+// mac-3: HW cursor (CAUseSWCursor=false); mac-4: admin group darwin; mac-5: native-size CoreUI symbols;
+// mac-6: opacity of vibrant text.
+const macCachePatchVersion = "mac-6\n"
 
 // The index still points at the old, empty symbols after upgrading CoreUI.
 // Drop only the generated indexes before login. IconServices reuses the shared
@@ -1860,9 +1868,9 @@ func refreshMacCachePatches(root string) error {
 	if err := patchCache(dir); err != nil {
 		return err
 	}
-	// mac-4 already has the data repairs. The icon-only upgrade need not
+	// mac-4 already has the data repairs. The code-only upgrades after it need not
 	// rewrite preferences or rebuild the launchd directories a second time.
-	if string(previous) != "mac-4\n" {
+	if string(previous) != "mac-4\n" && string(previous) != "mac-5\n" {
 		if err := repairMacOSData(root); err != nil {
 			return err
 		}
