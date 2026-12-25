@@ -198,15 +198,21 @@ final class BatteryLink {
                 }
                 seenPoke = pokeGen;
                 // The battery's first where it is among them (the map's order). The others,
-                // where the phone is and its SIM cards, go to an iOS only (iPhone, iPad): never
-                // to a watch or a Mac this process connects to later, whose systems have no use
-                // for them.
+                // Location fixes go to iOS, iPadOS, and macOS (never watchOS). Cellular SIM cards
+                // go to iOS/iPadOS only.
                 s = socket;
                 if (s == null) device = Device.current(app);
-                boolean ios = device.ios() && Device.current(app).ios();
+                Device current = Device.current(app);
+                boolean ios = device.ios() && current.ios();
+                boolean locationOk = ios || (device == Device.MAC && current == Device.MAC);
                 for (java.util.Map.Entry<Integer, byte[]> e : last.entrySet()) {
                     if (!fresh.contains(e.getKey())) continue;
-                    if (e.getKey() != MAGIC && !ios) continue;
+                    int key = e.getKey();
+                    if (key == LocationLink.MAGIC) {
+                        if (!locationOk) continue;
+                    } else if (key != MAGIC && !ios) {
+                        continue;
+                    }
                     byte[] record = e.getValue();
                     if (e.getKey() == MAGIC && device == Device.WATCH && !watchOnCharger(app)) {
                         // Keep the cached Android reading intact for the next device.

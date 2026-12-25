@@ -1305,6 +1305,8 @@ public final class SettingsActivity extends Activity {
                 indexSetting(R.string.settings_privilege,
                         "privilege shizuku root adb 权限 提权", Page.HARDWARE,
                         R.drawable.ic_ui_home_hardware, blue);
+            }
+            if (ios || current == Device.MAC) {
                 indexSetting(R.string.location_access,
                         "location gps permission 位置 定位 权限", Page.HARDWARE,
                         R.drawable.ic_ui_home_hardware, blue);
@@ -1959,7 +1961,7 @@ public final class SettingsActivity extends Activity {
                     R.string.settings_privilege_help, v -> choosePrivilegeMode());
         }
         g = group(null);
-        if (current.ios())
+        if (current.ios() || current == Device.MAC)
             locationDetail = row(g, getString(R.string.location_access), getString(locationSummary()),
                     v -> appPermissions());
         cellularGranted = CellularLink.granted(this);
