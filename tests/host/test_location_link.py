@@ -167,6 +167,7 @@ public class LocationFilterTest {
         CarPlay.active = null;
         BatteryLink.posted.clear();
         Object link1 = new Object();
+        LocationLink.attach(app, link1);
         LocationLink.setDemanded(app, link1, false);
         LocationLink.start(app);
         check(app.lm.activeListener == null && app.lm.registered.isEmpty(),
@@ -220,12 +221,15 @@ public class LocationFilterTest {
         LocationLink.start(app);
         check(app.lm.registered.equals(Arrays.asList(LocationManager.FUSED_PROVIDER)),
                 "re-entering foreground while demanded must re-register");
-        // A retired PanelLink's cleanup arriving after a replacement link takes ownership must not clear demand.
+        // A retired PanelLink delivering a late positive update and cleanup after a replacement
+        // attaches must neither reclaim ownership nor clear the replacement's demand.
         Object link2 = new Object();
+        LocationLink.attach(app, link2);
         LocationLink.setDemanded(app, link2, true);
+        LocationLink.setDemanded(app, link1, true);
         LocationLink.setDemanded(app, link1, false);
         check(app.lm.registered.equals(Arrays.asList(LocationManager.FUSED_PROVIDER)),
-                "retired owner cleanup must not clear replacement owner's demand");
+                "retired owner positive update and cleanup must not affect replacement owner's demand");
         LocationLink.setDemanded(app, link2, false);
         check(app.lm.activeListener == null && app.lm.registered.isEmpty(),
                 "clearing demand by current owner must remove updates");

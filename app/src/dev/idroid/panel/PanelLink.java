@@ -466,6 +466,7 @@ final class PanelLink {
                 sensors.seedHostOrientation();
                 keyboard.connected();
                 gamepad.connected(this);
+                LocationLink.attach(context, this);
                 listener.onConnection(this, connection);
                 notified = true;
                 DataInputStream in = new DataInputStream(s.getInputStream());

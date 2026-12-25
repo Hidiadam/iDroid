@@ -115,23 +115,28 @@ final class LocationLink {
     }
 
     /**
+     * Binds location demand ownership to the newly connected PanelLink so neither late positive
+     * messages nor cleanup from a retired reader can interfere with the replacement connection.
+     */
+    static synchronized void attach(Context c, Object owner) {
+        if (c != null && activeApp == null) activeApp = c.getApplicationContext();
+        if (demandOwner == owner) return;
+        demandOwner = owner;
+        if (demanded) {
+            demanded = false;
+            reconcileLocked(true);
+        }
+    }
+
+    /**
      * Called when the guest reports whether any app is actively requesting location.
-     * Ownership tracks the active PanelLink so a retired reader's cleanup cannot clear a
-     * replacement connection's demand.
+     * Ignores both positive and negative updates from retired PanelLink readers.
      */
     static synchronized void setDemanded(Context c, Object owner, boolean want) {
         if (c != null && activeApp == null) activeApp = c.getApplicationContext();
-        if (want) {
-            demandOwner = owner;
-            if (demanded) return;
-            demanded = true;
-            reconcileLocked(true);
-            return;
-        }
-        if (demandOwner != null && owner != demandOwner) return;
-        demandOwner = null;
-        if (!demanded) return;
-        demanded = false;
+        if (owner != demandOwner) return;
+        if (demanded == want) return;
+        demanded = want;
         reconcileLocked(true);
     }
 

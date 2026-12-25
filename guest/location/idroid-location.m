@@ -127,6 +127,7 @@ static CLLocation* location_of(const struct Value* v) {
 static CLSimulationManager* simulation;
 static struct HostFixState host;
 static BOOL receiver;
+static BOOL need_fresh_fix;
 static NSTimer* resume_timer;
 static NSTimer* idle_timer;
 static int published_demand = -1;
@@ -234,11 +235,12 @@ static void send_fix(const struct Value* v, BOOL resuming) {
     enable_once();
     schedule_demand_check();
   }
-  if (!action.simulate) {
+  if (!action.simulate || (need_fresh_fix && v->age_ms > kMaxFirstAgeMs)) {
     if (first && v->generation && v->age_ms > kMaxFirstAgeMs)
       NSLog(@"idroid-location: the host's fix is %lld s old: waiting for a newer one", (long long)(v->age_ms / 1000));
     return;
   }
+  need_fresh_fix = NO;
   if (first) {
     [simulation stopLocationSimulation];
     NSLog(@"idroid-location: the first fix (accuracy %.0f m): simulating it", v->fix.horizontal_accuracy);
@@ -264,6 +266,7 @@ static void update_receivers(NSArray<EAAccessory*>* accessories) {
   receiver = present;
   if (present) {
     BOOL simulating = host.sent && !resume_timer;
+    need_fresh_fix = YES;
     [resume_timer invalidate];
     resume_timer = nil;
     if (simulating) {
