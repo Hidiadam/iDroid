@@ -4267,9 +4267,17 @@ Sys bsd(Ctx& c, int n, const uint64_t* a) {
         } else {
           char op[64];
           if (int e = copy_in_str(args[2], op, sizeof op)) return Sys::fail(e);
+          // "file-test-existence" is a known path-filtered operation that resolves a path
+          // against the subject's policy, with /Applications restricted for containerized
+          // non-root iOS apps in the sandbox evaluator. Callers that invoke the raw
+          // __mac_syscall("Sandbox", 2, ...) directly, such as Microsoft Authenticator's
+          // +[AZFaceAnalyzerCreateOptions load] probing /Applications/Cydia.app/Cydia, expect
+          // a denied /Applications probe to surface as an error from the mac syscall rather
+          // than result=1; other denied operations and paths keep the result-word convention.
           const bool is_read = strncmp(op, "file-read", 9) == 0;
           const bool is_write = strncmp(op, "file-write", 10) == 0;
-          if (is_read || is_write) {
+          const bool is_test_existence = strcmp(op, "file-test-existence") == 0;
+          if (is_read || is_write || is_test_existence) {
             uint64_t extra[2] = {};
             if (copy_in(extra, a[2] + sizeof args, sizeof extra) &&
                 (extra[0] & 0xffu) == 1 /*SANDBOX_FILTER_PATH*/ && extra[1]) {
@@ -4278,11 +4286,25 @@ Sys bsd(Ctx& c, int n, const uint64_t* a) {
                 char hp[path::kMax], canon[path::kMax];
                 const char* target = gpth;
                 if (path::resolve(gpth, true, hp, canon) == 0 && canon[0] == '/') target = canon;
-                switch (sandbox::check_path_for_pid(target_pid, target, is_write)) {
+                // The sandbox evaluator normalizes its input before applying policy. For
+                // existence probes, use the same normalized path to select the syscall
+                // response so a failed resolution (e.g. /missing/../Applications/example)
+                // cannot disagree with the evaluator. Read/write probes keep their existing
+                // path handling.
+                char norm[sandbox::kMaxSubjectLen];
+                const char* decision_path = target;
+                if (is_test_existence && sandbox::normalize_guest_path(target, norm, sizeof norm))
+                  decision_path = norm;
+                const sandbox::CheckResult sb_check = sandbox::check_path_for_pid(
+                    target_pid, decision_path, is_write, is_test_existence && identity::ios());
+                switch (sb_check) {
                   case sandbox::CheckResult::kAllow:
                     result = 0;
                     break;
                   case sandbox::CheckResult::kDeny:
+                    if (is_test_existence && sandbox::is_app_sandbox_probe_path(decision_path)) {
+                      return Sys::fail(d::EPERM_);
+                    }
                     result = 1;
                     break;
                   case sandbox::CheckResult::kNoSuchProcess:

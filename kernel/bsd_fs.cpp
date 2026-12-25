@@ -32,6 +32,7 @@
 #include "darwin.h"
 #include "diskimage.h"
 #include "download.h"
+#include "kevent.h"
 #include "loader.h"
 #include "log.h"
 #include "memobj.h"
@@ -3092,6 +3093,7 @@ bool fs_call(Ctx& c, int n, const uint64_t* a, Sys* out) {
       const size_t bytes = static_cast<size_t>(nfds) * sizeof(struct pollfd);
       if (nfds > 0 && !copy_in(fds, a[0], bytes)) { *out = Sys::fail(d::EFAULT_); return true; }
       for (uint32_t i = 0; i < nfds; ++i) {
+        kevent::prepare_poll_fd(fds[i].fd);
         orig_events[i] = fds[i].events;
         fds[i].events = static_cast<short>((fds[i].events & 0x3f) | ((fds[i].events & 0xc0) ? POLLIN : 0));
       }
@@ -3169,7 +3171,10 @@ bool fs_call(Ctx& c, int n, const uint64_t* a, Sys* out) {
         short ev = 0;
         for (int k = 0; k < 3; ++k)
           if (sets[k] && (sets[k][fd / 8] >> (fd % 8) & 1)) ev |= kEv[k];
-        if (ev) push_fd(fd, ev);
+        if (ev) {
+          kevent::prepare_poll_fd(fd);
+          push_fd(fd, ev);
+        }
       }
       struct pollfd* fds = heap_fds.empty() ? stack_fds : heap_fds.data();
       int r;

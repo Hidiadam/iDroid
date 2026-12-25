@@ -9,6 +9,7 @@
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <sys/event.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
@@ -86,6 +87,41 @@ int main(int argc, char** argv) {
     must(waitpid(pid, &st, 0) == pid && WIFEXITED(st) && WEXITSTATUS(st) == 0, "waitpid", i);
   }
   printf("%-26s %10.2f ms\n", "fork+exit+wait x200", now_ms() - t);
+
+  {
+    int kq = kqueue();
+    must(kq >= 0, "kqueue user", 0);
+    struct kevent ch, ev;
+    EV_SET(&ch, 1, EVFILT_USER, EV_ADD | EV_CLEAR, 0, 0, NULL);
+    must(kevent(kq, &ch, 1, NULL, 0, NULL) == 0, "kevent user add", 0);
+    EV_SET(&ch, 1, EVFILT_USER, 0, NOTE_TRIGGER, 0, NULL);
+    t = now_ms();
+    for (int i = 0; i < 50000; ++i) {
+      must(kevent(kq, &ch, 1, &ev, 1, NULL) == 1, "kevent user", i);
+    }
+    printf("%-26s %10.2f ms\n", "kevent user x50000", now_ms() - t);
+    must(close(kq) == 0, "close kq user", 0);
+  }
+
+  {
+    int kq = kqueue();
+    int p[2];
+    must(kq >= 0 && pipe(p) == 0, "kqueue pipe setup", 0);
+    struct kevent ch, ev;
+    EV_SET(&ch, p[0], EVFILT_READ, EV_ADD | EV_DISPATCH, 0, 0, NULL);
+    must(kevent(kq, &ch, 1, NULL, 0, NULL) == 0, "kevent pipe add", 0);
+    EV_SET(&ch, p[0], EVFILT_READ, EV_ENABLE, 0, 0, NULL);
+    char b = 'x';
+    t = now_ms();
+    for (int i = 0; i < 20000; ++i) {
+      must(write(p[1], &b, 1) == 1, "kevent pipe write", i);
+      must(kevent(kq, i == 0 ? NULL : &ch, i == 0 ? 0 : 1, &ev, 1, NULL) == 1, "kevent pipe", i);
+      must(read(p[0], &b, 1) == 1, "kevent pipe read", i);
+    }
+    printf("%-26s %10.2f ms\n", "kevent pipe x20000", now_ms() - t);
+    must(close(p[0]) == 0 && close(p[1]) == 0 && close(kq) == 0, "close kq pipe", 0);
+  }
+
   printf("done\n");
   return 0;
 }

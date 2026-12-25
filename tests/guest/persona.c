@@ -37,6 +37,28 @@ int64_t sandbox_extension_consume(const char* extension_token);
 int sandbox_extension_release(int64_t extension_handle);
 extern int __mac_syscall(const char* policy, int call, void* arg);
 
+// The raw Sandbox call 2 argument block used by libSystem's sandbox_check and by callers
+// that invoke the syscall directly: {result*, pid, operation, filter, pad, filter_arg, flags}.
+struct sb_check_args {
+  uint64_t* result;
+  int64_t pid;
+  const char* operation;
+  uint32_t filter;
+  uint32_t pad;
+  const char* path;
+  uint64_t flags;
+};
+static int raw_sandbox_check(const char* op, const char* path, uint64_t* result) {
+  struct sb_check_args a = {};
+  a.result = result;
+  a.pid = getpid();
+  a.operation = op;
+  a.filter = 1;  // SANDBOX_FILTER_PATH
+  a.path = path;
+  errno = 0;
+  return __mac_syscall("Sandbox", 2, &a);
+}
+
 static mach_voucher_t persona_voucher(uint32_t persona) {
   struct {
     mach_voucher_attr_recipe_data_t r;
@@ -59,6 +81,13 @@ int main(int argc, char** argv) {
     uint64_t first = 1, second = 1, answers[2] = {(uint64_t)&first, (uint64_t)&second};
     if (__mac_syscall("Sandbox", 0x43, answers) != 0 || first != 0 || second != 0) return 17;
     if (argc < 6) return 0;
+
+    // Root inside a container is not subject to the app sandbox: the same /Applications
+    // probe that is denied below for the non-root app must succeed here.
+    uint64_t root_capped_result = 0xdeadbeefULL;
+    if (raw_sandbox_check("file-test-existence", "/Applications/Cydia.app/Cydia",
+                          &root_capped_result) != 0 ||
+        errno != 0 || root_capped_result != 0) return 25;
 
     // Drop to non-root mobile UID to verify cross-app container isolation and HMAC extensions.
     if (seteuid(501) != 0) return 2;
@@ -108,6 +137,52 @@ int main(int argc, char** argv) {
     errno = 0;
     if (sandbox_extension_release(h) != -1 || errno != ENOENT) return 15;
     if (sandbox_check(getpid(), "file-read-data", 1, other_file) != 1) return 16;
+
+    // file-test-existence is a known path-filtered operation: allowed paths answer
+    // result=0. A denied /Applications probe surfaces as an error from the mac syscall
+    // and leaves the caller's result word untouched (Microsoft Authenticator probes
+    // /Applications/Cydia.app/Cydia this way on startup); other denied paths keep the
+    // result-word convention (result=1, no error) as measured on XNU.
+    uint64_t sb_result = 0xdeadbeefULL;
+    if (raw_sandbox_check("file-test-existence", "/etc/passwd", &sb_result) != 0 ||
+        errno != 0 || sb_result != 0) return 17;
+    sb_result = 0xdeadbeefULL;
+    if (raw_sandbox_check("file-test-existence", argv[2], &sb_result) != 0 || errno != 0 ||
+        sb_result != 0) return 18;
+    sb_result = 0xdeadbeefULL;
+    if (raw_sandbox_check("file-test-existence", "/Applications/Cydia.app/Cydia", &sb_result) != -1 ||
+        errno != EPERM || sb_result != 0xdeadbeefULL) return 19;
+    // A failed path::resolve leaves the original spelling, while the evaluator normalizes:
+    // the syscall response must use the same normalized path as policy evaluation.
+    sb_result = 0xdeadbeefULL;
+    if (raw_sandbox_check("file-test-existence", "/missing/../Applications/example", &sb_result) != -1 ||
+        errno != EPERM || sb_result != 0xdeadbeefULL) return 26;
+    sb_result = 0xdeadbeefULL;
+    if (raw_sandbox_check("file-test-existence", "/Applications/../etc/passwd", &sb_result) != 0 ||
+        errno != 0 || sb_result != 0) return 27;
+    sb_result = 0xdeadbeefULL;
+    if (raw_sandbox_check("file-test-existence", "/./Applications/Cydia.app/Cydia", &sb_result) != -1 ||
+        errno != EPERM || sb_result != 0xdeadbeefULL) return 28;
+    const char* denied_paths[] = {"/private/var/Keychains", other_file};
+    for (size_t i = 0; i < sizeof denied_paths / sizeof denied_paths[0]; ++i) {
+      sb_result = 0xdeadbeefULL;
+      if (raw_sandbox_check("file-test-existence", denied_paths[i], &sb_result) != 0 ||
+          errno != 0 || sb_result != 1) return 20 + (int)i;
+    }
+    // The /Applications denial is specific to file-test-existence probes. Other file
+    // operations under /Applications keep their result-word semantics (an iOS app sandbox
+    // also checks paths like /Applications/Xcode.app/... with file-read-data, and denying
+    // them sends callers down the wrong branch).
+    const char* apps_read_paths[] = {"/Applications/Cydia.app/Cydia",
+                                     "/Applications/Xcode.app/Contents/MacOS/Xcode"};
+    for (size_t i = 0; i < sizeof apps_read_paths / sizeof apps_read_paths[0]; ++i) {
+      sb_result = 0xdeadbeefULL;
+      if (raw_sandbox_check("file-read-data", apps_read_paths[i], &sb_result) != 0 ||
+          errno != 0 || sb_result != 0) return 22 + (int)i;
+    }
+    errno = 0;
+    if (sandbox_check(getpid(), "file-test-existence", 1, "/Applications/Cydia.app/Cydia") != -1 ||
+        errno != EPERM) return 24;
     return 0;
   }
   int bad = 0;
@@ -499,6 +574,25 @@ int main(int argc, char** argv) {
   printf("sandbox_check: sandboxed %d, launchd %d, denied %d; profile applied %d (%s): sandboxed %d, denied %d\n",
          self_boxed, init_boxed, denied, applied, err ? err : "", now_boxed, now_denied);
   bad += self_boxed != 0 || init_boxed != 0 || denied != 0 || applied != 0 || now_boxed != 1 || now_denied != 0;
+
+  // An uncontainerized root caller is not subject to the app sandbox policy: the same
+  // /Applications probe that is denied for a containerized non-root app must succeed here.
+  uint64_t sb_result = 0xdeadbeefULL;
+  int sb_root = raw_sandbox_check("file-test-existence", "/etc/passwd", &sb_result);
+  int sb_root_errno = errno;
+  int sb_wrapper = sandbox_check(getpid(), "file-test-existence", 1, "/etc/passwd");
+  printf("raw file-test-existence (root, /etc/passwd): ret %d errno %d result %#llx; wrapper %d\n",
+         sb_root, sb_root_errno, (unsigned long long)sb_result, sb_wrapper);
+  bad += sb_root != 0 || sb_root_errno != 0 || sb_result != 0 || sb_wrapper != 0;
+
+  sb_result = 0xdeadbeefULL;
+  int sb_apps = raw_sandbox_check("file-test-existence", "/Applications/Cydia.app/Cydia", &sb_result);
+  int sb_apps_errno = errno;
+  int sb_apps_wrapper =
+      sandbox_check(getpid(), "file-test-existence", 1, "/Applications/Cydia.app/Cydia");
+  printf("raw file-test-existence (root, /Applications): ret %d errno %d result %#llx; wrapper %d\n",
+         sb_apps, sb_apps_errno, (unsigned long long)sb_result, sb_apps_wrapper);
+  bad += sb_apps != 0 || sb_apps_errno != 0 || sb_result != 0 || sb_apps_wrapper != 0;
 
   printf(bad ? "FAILED\n" : "done\n");
   return 0;

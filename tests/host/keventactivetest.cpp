@@ -1088,6 +1088,261 @@ void test_udata_and_user_data() {
   close(kq_fd);
 }
 
+void test_machport_linear_data_buffer_advance() {
+  ipc::mock_reset();
+  auto kr = kqueue_create();
+  check(!kr.err && kr.v0 > 0, "linear-buf: kqueue_create");
+  int kq_fd = static_cast<int>(kr.v0);
+
+  // Two 24-byte messages with default 8-byte trailer = 32 bytes each (64 bytes total).
+  alignas(8) uint8_t data[64]{};
+  ipc::mock_set_msgs(41, 1);
+  ipc::mock_set_msgs(42, 1);
+  Kev adds[2]{};
+  adds[0].ident = 41;
+  adds[0].filter = EVFILT_MACHPORT;
+  adds[0].flags = EV_ADD | EV_ENABLE | EV_DISPATCH;
+  adds[0].fflags = MACH_RCV_MSG;
+  adds[1].ident = 42;
+  adds[1].filter = EVFILT_MACHPORT;
+  adds[1].flags = EV_ADD | EV_ENABLE | EV_DISPATCH;
+  adds[1].fflags = MACH_RCV_MSG;
+
+  Kev out[2]{};
+  uint64_t avail = sizeof data;
+  uint64_t args[8] = {
+      static_cast<uint64_t>(kq_fd),
+      reinterpret_cast<uint64_t>(adds),
+      2,
+      reinterpret_cast<uint64_t>(out),
+      2,
+      reinterpret_cast<uint64_t>(data),
+      reinterpret_cast<uint64_t>(&avail),
+      KEVENT_FLAG_IMMEDIATE,
+  };
+  trap::Ctx ctx{};
+  auto r = kevent(ctx, 374, args);
+  const uint64_t base = reinterpret_cast<uint64_t>(data);
+  check(!r.err && r.v0 == 2, "linear-buf: delivers 2 messages");
+  check(out[0].fflags == 0 && out[1].fflags == 0, "linear-buf: no receive errors");
+  check(out[0].ext[0] == base && out[1].ext[0] == base + 32,
+        "linear-buf: advances data_bottom between messages");
+  check(avail == 0, "linear-buf: reports 0 bytes remaining");
+
+  fd_closed(kq_fd);
+  close(kq_fd);
+}
+
+void test_kevent_id_and_workloop_collect_pin() {
+  ipc::mock_reset();
+  static constexpr uint64_t id1 = 0x7f00021;
+  static constexpr uint64_t id2 = 0x7f00022;
+  static int slot1 = -1;
+  static int slot2 = -1;
+  ipc::mock_set_msgs(92, 0);
+
+  // kevent_id (syscall 375) must pin the workloop while apply() drops g_lock for ipc::peek().
+  slot1 = -1;
+  {
+    KevHold h;
+    slot1 = find_workloop(id1, true);
+    check(slot1 >= 0, "wl-pin: allocate workloop for kevent_id");
+    if (slot1 >= 0) {
+      Kev add{};
+      add.ident = 92;
+      add.filter = EVFILT_MACHPORT;
+      add.flags = EV_ADD | EV_DISABLE;
+      check(!apply(slot1, add), "wl-pin: register disabled machport");
+    }
+  }
+  ipc::on_identity = [] {
+    KevHold nested;
+    int old = find(slot1, 92, EVFILT_MACHPORT, 0, false);
+    if (old >= 0) drop(old);
+    reclaim_workloops();
+    check(find_workloop(id1, false) == slot1,
+          "wl-pin: kevent_id keeps workloop pinned across lock drop");
+  };
+  Kev en{};
+  en.ident = 92;
+  en.filter = EVFILT_MACHPORT;
+  en.flags = EV_ENABLE;
+  uint64_t args[8] = {id1, reinterpret_cast<uint64_t>(&en), 1, 0, 0, 0, 0, 0};
+  trap::Ctx ctx{};
+  auto r = kevent(ctx, 375, args);
+  check(!r.err && !ipc::on_identity, "wl-pin: kevent_id completed");
+  {
+    KevHold h;
+    check(slot1 >= 0 && g_kqs[slot1].active_refs == 0,
+          "wl-pin: kevent_id releases active_refs pin");
+    reclaim_workloops();
+    check(find_workloop(id1, false) < 0, "wl-pin: unpinned workloop can be reclaimed");
+  }
+
+  // workloop_collect() must also pin the workloop across apply() lock drops.
+  slot2 = -1;
+  {
+    KevHold h;
+    slot2 = find_workloop(id2, true);
+    check(slot2 >= 0, "wl-pin: allocate workloop for workloop_collect");
+    if (slot2 >= 0) {
+      Kev add{};
+      add.ident = 92;
+      add.filter = EVFILT_MACHPORT;
+      add.flags = EV_ADD | EV_DISABLE;
+      check(!apply(slot2, add), "wl-pin: register disabled machport for collect");
+    }
+  }
+  ipc::on_identity = [] {
+    KevHold nested;
+    int old = find(slot2, 92, EVFILT_MACHPORT, 0, false);
+    if (old >= 0) drop(old);
+    reclaim_workloops();
+    check(find_workloop(id2, false) == slot2,
+          "wl-pin: workloop_collect keeps workloop pinned across lock drop");
+  };
+  struct {
+    uint64_t id_slot;
+    Kev evs[16];
+  } batch{};
+  uint64_t left = 0;
+  int n = workloop_collect(id2, reinterpret_cast<uint64_t>(&en), 1,
+                           reinterpret_cast<uint64_t>(batch.evs), 0, 0, &left, false, 0x333);
+  check(n == 0 && !ipc::on_identity, "wl-pin: workloop_collect completed");
+  {
+    KevHold h;
+    check(slot2 >= 0 && g_kqs[slot2].active_refs == 0,
+          "wl-pin: workloop_collect releases active_refs pin");
+    reclaim_workloops();
+    check(find_workloop(id2, false) < 0, "wl-pin: workloop_collect workloop reclaimed after exit");
+  }
+}
+
+void test_timer_overflow_saturation() {
+  check(ns_to_abs(static_cast<uint64_t>(INT64_MAX)) > ns_to_abs(1000000000ull),
+        "timer-overflow: ns_to_abs(INT64_MAX) does not wrap");
+  check(abs_to_ns(UINT64_MAX) == UINT64_MAX, "timer-overflow: abs_to_ns saturates");
+
+  auto kr = kqueue_create();
+  check(!kr.err && kr.v0 > 0, "timer-overflow: kqueue_create");
+  int kq_fd = static_cast<int>(kr.v0);
+  int kq = kq_slot_of(kq_fd);
+
+  // Large NOTE_NSECONDS and NOTE_SECONDS timers must saturate instead of wrapping and firing now.
+  constexpr int64_t kWrapNearZeroSeconds =
+      static_cast<int64_t>((UINT64_MAX / 1000000000ull) + 1);
+  Event64 timers[3]{
+      {501, EVFILT_TIMER, EV_ADD | EV_ONESHOT, 0x4 /*NOTE_NSECONDS*/, INT64_MAX, 0, {}},
+      {502, EVFILT_TIMER, EV_ADD | EV_ONESHOT, 0x1 /*NOTE_SECONDS*/, INT64_MAX, 0, {}},
+      {503, EVFILT_TIMER, EV_ADD | EV_ONESHOT, 0x1 /*NOTE_SECONDS*/, kWrapNearZeroSeconds, 0, {}},
+  };
+  check(kevent64_call(kq_fd, timers, 3, nullptr, 0, 0) == 0,
+        "timer-overflow: register large timers");
+  {
+    KevHold h;
+    const uint64_t now = commpage::absolute_time();
+    int i1 = find(kq, 501, EVFILT_TIMER, 0, false);
+    int i2 = find(kq, 502, EVFILT_TIMER, 0, false);
+    int i3 = find(kq, 503, EVFILT_TIMER, 0, false);
+    check(i1 >= 0 && g_knotes[i1].deadline > now + ns_to_abs(1000000000ull),
+          "timer-overflow: NOTE_NSECONDS INT64_MAX stays far in the future");
+    check(i2 >= 0 && g_knotes[i2].deadline >= ns_to_abs(UINT64_MAX) &&
+              g_knotes[i2].deadline >= now + ns_to_abs(1000000000ull),
+          "timer-overflow: NOTE_SECONDS INT64_MAX saturates without wrapping");
+    check(i3 >= 0 && g_knotes[i3].deadline >= ns_to_abs(UINT64_MAX) &&
+              g_knotes[i3].deadline >= now + ns_to_abs(1000000000ull),
+          "timer-overflow: NOTE_SECONDS wrap-near-zero saturates without wrapping");
+  }
+
+  fd_closed(kq_fd);
+  close(kq_fd);
+}
+
+void test_lazy_eventfd_and_persistent_epoll() {
+  trap::Sys r = kqueue_create();
+  check(!r.err, "lazy-efd: kqueue_create");
+  int kq_fd = static_cast<int>(r.v0);
+  int kq = kq_from_fd(kq_fd);
+  check(kq >= 0 && is_kqueue(kq_fd), "lazy-efd: kq registered");
+
+  // Unwatched kqueue skips eventfd_write/read on active transitions.
+  Event64 add_u{401, EVFILT_USER, EV_ADD | EV_CLEAR, NOTE_TRIGGER, 0, 0, {}};
+  Event64 ev{};
+  check(kevent64_call(kq_fd, &add_u, 1, nullptr, 0, 0) == 0, "lazy-efd: trigger without collect");
+  {
+    KevHold h;
+    check(!g_kqs[kq].fd_watched && !g_kqs[kq].fd_signaled, "lazy-efd: unwatched skips eventfd_write");
+  }
+  // prepare_poll_fd materializes readiness immediately for an already-active kqueue.
+  prepare_poll_fd(kq_fd);
+  struct pollfd pfd{kq_fd, POLLIN, 0};
+  check(poll(&pfd, 1, 0) == 1 && (pfd.revents & POLLIN), "lazy-efd: poll sees active after prepare_poll_fd");
+  check(kevent64_call(kq_fd, nullptr, 0, &ev, 1, 0) == 1 && ev.ident == 401, "lazy-efd: drain active");
+  pfd.revents = 0;
+  check(poll(&pfd, 1, 0) == 0, "lazy-efd: poll clear after drain");
+
+  // Re-trigger keeps eventfd synchronized across dup aliases too.
+  int dup_fd = dup(kq_fd);
+  check(dup_fd >= 0, "lazy-efd: dup kq_fd");
+  fd_duplicated(kq_fd, dup_fd);
+  check(is_kqueue(dup_fd), "lazy-efd: dup is_kqueue");
+  Event64 trig_u{401, EVFILT_USER, 0, NOTE_TRIGGER, 0, 0, {}};
+  check(kevent64_call(kq_fd, &trig_u, 1, nullptr, 0, 0) == 0, "lazy-efd: re-trigger");
+  struct pollfd dup_pfd{dup_fd, POLLIN, 0};
+  check(poll(&dup_pfd, 1, 0) == 1 && (dup_pfd.revents & POLLIN), "lazy-efd: dup alias readable");
+  check(kevent64_call(kq_fd, nullptr, 0, &ev, 1, 0) == 1, "lazy-efd: drain after dup");
+  fd_closed(dup_fd);
+  close(dup_fd);
+
+  // Nested kqueue: adding inner kq_fd to outer kqueue materializes inner readiness.
+  trap::Sys r_inner = kqueue_create();
+  trap::Sys r_outer = kqueue_create();
+  check(!r_inner.err && !r_outer.err, "lazy-efd: nested kqueues");
+  int inner_fd = static_cast<int>(r_inner.v0);
+  int outer_fd = static_cast<int>(r_outer.v0);
+  Event64 inner_add{402, EVFILT_USER, EV_ADD | EV_CLEAR, NOTE_TRIGGER, 0, 0, {}};
+  check(kevent64_call(inner_fd, &inner_add, 1, nullptr, 0, 0) == 0, "lazy-efd: inner trigger");
+  Event64 watch_inner{static_cast<uint64_t>(inner_fd), EVFILT_READ, EV_ADD | EV_CLEAR, 0, 0, 0, {}};
+  check(kevent64_call(outer_fd, &watch_inner, 1, &ev, 1, 1000) == 1 &&
+            ev.ident == static_cast<uint64_t>(inner_fd),
+        "lazy-efd: outer kqueue wakes on nested inner kqueue");
+  fd_closed(outer_fd);
+  close(outer_fd);
+  fd_closed(inner_fd);
+  close(inner_fd);
+
+  // Persistent EPOLLONESHOT: repeated EV_DISPATCH pipe cycles keep fd registered until delete/close.
+  int p[2];
+  check(pipe(p) == 0, "persist-epoll: pipe");
+  Event64 pipe_add{static_cast<uint64_t>(p[0]), EVFILT_READ, EV_ADD | EV_DISPATCH, 0, 0, 0x55, {}};
+  check(kevent64_call(kq_fd, &pipe_add, 1, nullptr, 0, 0) == 0, "persist-epoll: add pipe");
+  for (int iter = 0; iter < 5; ++iter) {
+    char c = 'a';
+    check(write(p[1], &c, 1) == 1, "persist-epoll: write");
+    Event64 en{static_cast<uint64_t>(p[0]), EVFILT_READ, EV_ENABLE, 0, 0, 0x55, {}};
+    const Event64* ch = iter == 0 ? nullptr : &en;
+    check(kevent64_call(kq_fd, ch, iter == 0 ? 0 : 1, &ev, 1, 1000) == 1 &&
+              ev.ident == static_cast<uint64_t>(p[0]),
+          "persist-epoll: collect pipe");
+    check(read(p[0], &c, 1) == 1, "persist-epoll: read");
+    KevHold h;
+    check(fd_in_epoll(p[0]) && fd_disarmed_epoll(p[0]),
+          "persist-epoll: fd stays registered and marked disarmed");
+  }
+  Event64 pipe_del{static_cast<uint64_t>(p[0]), EVFILT_READ, EV_DELETE, 0, 0, 0, {}};
+  check(kevent64_call(kq_fd, &pipe_del, 1, nullptr, 0, 0) == 0, "persist-epoll: delete pipe");
+  {
+    KevHold h;
+    check(!fd_in_epoll(p[0]) && !fd_disarmed_epoll(p[0]),
+          "persist-epoll: EV_DELETE clears epoll registration");
+  }
+  fd_closed(p[0]);
+  close(p[0]);
+  close(p[1]);
+  fd_closed(kq_fd);
+  close(kq_fd);
+}
+
 }  // namespace
 }  // namespace kevent
 }  // namespace idroid
@@ -1101,6 +1356,10 @@ int main() {
   idroid::kevent::test_readd_pins_workloop();
   idroid::kevent::test_reset_after_fork();
   idroid::kevent::test_udata_and_user_data();
+  idroid::kevent::test_machport_linear_data_buffer_advance();
+  idroid::kevent::test_kevent_id_and_workloop_collect_pin();
+  idroid::kevent::test_timer_overflow_saturation();
+  idroid::kevent::test_lazy_eventfd_and_persistent_epoll();
   if (idroid::kevent::g_failures) return 1;
   puts("keventactivetest: all ok");
   return 0;

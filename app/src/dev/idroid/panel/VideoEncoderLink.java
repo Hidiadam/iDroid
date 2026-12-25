@@ -49,10 +49,14 @@ final class VideoEncoderLink {
     private final int minBits, maxBits;
 
     static void serve(LocalSocket socket, boolean screen) throws IOException {
-        serve(socket, screen ? MODE_SCREEN_HEVC : MODE_CAMERA_AVC);
+        serve(socket, screen ? MODE_SCREEN_HEVC : MODE_CAMERA_AVC, 30);
     }
 
     static void serve(LocalSocket socket, int mode) throws IOException {
+        serve(socket, mode, 30);
+    }
+
+    static void serve(LocalSocket socket, int mode, int cameraRate) throws IOException {
         if (Build.VERSION.SDK_INT < 29) return;
         boolean screen = (mode == MODE_SCREEN_HEVC);
         boolean carplay = (mode == MODE_CARPLAY_AVC);
@@ -70,8 +74,11 @@ final class VideoEncoderLink {
         catch (EOFException e) { return; }  // a session that had no frame
         int h = in.readInt();
         if (w <= 0 || h <= 0 || w > 4096 || h > 4096 || ((w | h) & 1) != 0) return;
-        int rate = screen ? in.readInt() : (carplay ? CARPLAY_FPS : 30);
-        int bits = screen ? in.readInt() : (carplay ? AvcProtocol.carPlayBitrate(w, h) : w * h * 9);
+        int defaultRate = (cameraRate > 30 && cameraRate <= 240) ? cameraRate : 30;
+        int rate = screen ? in.readInt() : (carplay ? CARPLAY_FPS : defaultRate);
+        int bits = screen ? in.readInt()
+                : (carplay ? AvcProtocol.carPlayBitrate(w, h)
+                           : (int) Math.min(Integer.MAX_VALUE, (long) w * h * (rate > 30 ? 14L : 9L)));
         if (rate <= 0 || rate > 240 || bits <= 0) return;
         String mime = screen ? MediaFormat.MIMETYPE_VIDEO_HEVC : MediaFormat.MIMETYPE_VIDEO_AVC;
         MediaCodecInfo[] infos;
@@ -224,7 +231,7 @@ final class VideoEncoderLink {
                     + " @" + rate + "fps " + (targetBits / 1000) + "kbps "
                     + (cbr ? "CBR" : "default") + " BT709");
         } else {
-            Log.i(TAG, codec.getName() + " ready " + width + "x" + height);
+            Log.i(TAG, codec.getName() + " ready " + width + "x" + height + " @" + rate + "fps");
         }
         // Let the next input reach MediaCodec while the previous frame is encoding.
         Thread writer = new Thread(() -> drain(socket, out, startMs), "video-encoder");

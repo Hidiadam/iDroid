@@ -103,6 +103,12 @@ static void check_utimes_and_locks(void* bad, void* ro) {
   assert(bsd(BSD_utimes, (long)path, (long)tv, 0, 0, 0, 0) == 0);
   errno = 0;
   assert(bsd(BSD_utimes, (long)path, (long)bad, 0, 0, 0, 0) == -1 && errno == EFAULT);
+  // XNU's utimes() runs namei(path) before getutimes(times): a nonexistent path in a
+  // writable directory reports ENOENT without ever reading the user times pointer.
+  char missing[sizeof path + 8];
+  snprintf(missing, sizeof missing, "%s-missing", path);
+  errno = 0;
+  assert(bsd(BSD_utimes, (long)missing, (long)bad, 0, 0, 0, 0) == -1 && errno == ENOENT);
 
   assert(bsd(BSD_futimes, fd, (long)tv, 0, 0, 0, 0) == 0);
   errno = 0;

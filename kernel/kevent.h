@@ -14,6 +14,8 @@ constexpr int kMaxKqs = 4096;
 
 trap::Sys kqueue_create();
 bool is_kqueue(int fd);
+// Materialize eventfd readiness for a kqueue fd (or dup alias) before host poll/select.
+void prepare_poll_fd(int fd);
 bool is_internal_fd(int fd);
 // Register the process's NECP notification source on the existing epoll thread.
 bool watch_network(int fd);

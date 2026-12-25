@@ -2156,6 +2156,7 @@ int control_to_host(int sock, uint64_t addr, uint32_t len, std::vector<uint8_t>&
         memcpy(&fd, cdata + 4 * i, 4);
         if (is_open_receiver(fd)) return d::EBADF_;
         if (torch::is_writable_fd(fd)) return d::EPERM_;
+        kevent::prepare_poll_fd(fd);
         fds.push_back(fd);
       }
     } else if (local_dgram(sock)) {

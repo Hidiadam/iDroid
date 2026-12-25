@@ -209,6 +209,7 @@ void socket_waiting(int) {}
 void socket_ready(int) {}
 void socket_connecting(int) {}
 void fd_replaced(int) {}
+void prepare_poll_fd(int) {}
 }  // namespace kevent
 // bsd_net.cpp asks torch whether a socket fd is a writable /dev/idroid-torch descriptor, to
 // refuse SCM_RIGHTS of its opener-scoped write access (kernel/torch.cpp). This test is not of

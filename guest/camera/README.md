@@ -12,7 +12,10 @@ Android camera access.
 The bridge sends NV12 preview and still buffers over a local socket. If Camera2
 rejects the paired streams, it uses preview frames for still capture. During a
 socket write, the bridge keeps just the most recent waiting preview. Still
-images are delivered in order.
+images are delivered in order. Frame-rate updates cross the stream control socket
+as `[3, minFps, maxFps]` so video capture can switch Camera2's
+`CONTROL_AE_TARGET_FPS_RANGE` up to 60 fps on capable devices while keeping
+default 30 fps behavior for photo and 30 fps video modes.
 
 The guest viewfinder skips closely spaced late frames at the preview sink,
 downstream of the recording branch. It converts NV12 to BGRA with vImage for
@@ -39,8 +42,9 @@ the session so the movie does not mix two encoders' parameter sets.
 The encoder accepts up to six outstanding frames so the first replies can
 arrive while the capture graph drains. During hardware setup and the next
 three continuous frames, the capture pool can grow from six to eighteen
-buffers on demand. This gives the synchronous codec probe another 400 ms
-at 30 fps before the provider starts dropping input. The guest supplies the
+buffers on demand at 30 fps (or thirty-two buffers at 60 fps). This gives the
+synchronous codec probe ~400–500 ms headroom before the provider starts dropping
+input. The guest supplies the
 sample timestamps and drains the queue before completing the recording.
 The bridge pairs replies with frames in submission order. A failed transfer
 or invalid reply ends the session and reports the error for the remaining
