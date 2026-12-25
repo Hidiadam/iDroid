@@ -31,6 +31,7 @@ final class PanelLink {
     private static final int WHEEL = 0x52434449;  // 'IDCR'
     static final int NO_PICTURES = 0x504E4449;  // 'IDNP'
     static final int SENSOR_RATE = 0x52534449;  // 'IDSR'
+    private static final int LOCATION_SENSOR = 8;
     private static final int DEVICE_MOTION = 0x4D444449;   // 'IDDM'
     private static final int COMPASS_MOTION = 0x4D434449;  // 'IDCM'
     private static final int CURSOR_OPT_IN = 0x55434449;  // 'IDCU'
@@ -498,7 +499,8 @@ final class PanelLink {
                     } else if (magic == GAMEPAD_MOTOR) {
                         gamepad.vibrate(this, c, a, b);
                     } else if (magic == SENSOR_RATE) {
-                        sensors.rate(a, b);
+                        if (a == LOCATION_SENSOR) LocationLink.setDemanded(context, b != 0);
+                        else sensors.rate(a, b);
                     } else if (magic == FRAME && a > 0 && b > 0 && a <= 8192 && b <= 8192) {
                         readFrame(in, a, b);
                     } else if (magic == CURSOR_IMAGE && a > 0 && b > 0 && a <= 1024 && b <= 1024) {
@@ -536,6 +538,7 @@ final class PanelLink {
             } finally {
                 releaseFrameBuffer();
                 sensors.off();
+                LocationLink.setDemanded(context, false);
                 synchronized (this) {
                     socket = null;
                     output = null;

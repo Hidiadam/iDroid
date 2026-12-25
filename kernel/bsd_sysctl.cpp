@@ -21,6 +21,7 @@
 #include "commpage.h"
 #include "cpu_topo.h"
 #include "darwin.h"
+#include "hostlink.h"
 #include "identity.h"
 #include "iokit.h"
 #include "panel_clients.h"
@@ -380,6 +381,7 @@ struct Dyn { char name[96]; uint8_t val[256]; uint32_t len; bool set; };
 constexpr int kDynBase = 0x2000;  // OIDs {kDynBase + index} for these
 constexpr char kIfCountName[] = "net.link.generic.system.ifcount";
 constexpr int kIfCountOid[] = {4, 18, 0, 1, 1};  // Darwin net/if_mib.h
+constexpr int kLocationDemandOid = 0x1ff7;  // net.idroid.location.demand (bypassing g_dyn)
 constexpr int kLocationWaitOid = 0x1ff9;  // net.idroid.location.wait (futex wait, bypassing g_dyn)
 constexpr int kLocationOid = 0x1ffd;      // net.idroid.location (bypassing g_dyn)
 constexpr int kResolve4Oid = 0x1fff;  // net.idroid.resolve4 (bypassing g_dyn)
@@ -455,6 +457,7 @@ Sys cellular_value(const uint64_t* a) {
 
 constexpr char kLocationName[] = "net.idroid.location";
 constexpr char kLocationWaitName[] = "net.idroid.location.wait";
+constexpr char kLocationDemandName[] = "net.idroid.location.demand";
 
 pthread_mutex_t g_location_reader_mu = PTHREAD_MUTEX_INITIALIZER;
 char g_location_reader_checked[sizeof g_exe_path];
@@ -535,6 +538,41 @@ Sys location_value(const uint64_t* a, bool blocking_wait, ThreadHost* th) {
   }
   if (!copy_out(a[2], &v, sizeof v)) return Sys::fail(d::EFAULT_);
   uint64_t sz = sizeof v;
+  return copy_out(a[3], &sz, sizeof sz) ? Sys::ok() : Sys::fail(d::EFAULT_);
+}
+
+// net.idroid.location.demand: whether any guest client currently wants location fixes (u32 0/1),
+// written by guest/location (entitled via sensors::kReaderEntitlement) and forwarded to the
+// host panel as 'IDSR' sensor kLocation so Android only subscribes to LocationManager on demand.
+Sys location_demand(const uint64_t* a) {
+  if (!location_reader()) return Sys::fail(d::EPERM_);
+  if (a[4]) {
+    if (a[5] != sizeof(uint32_t)) return Sys::fail(d::EINVAL_);
+    uint32_t want = 0;
+    if (!copy_in(&want, a[4], sizeof want)) return Sys::fail(d::EFAULT_);
+    uint32_t prev_us = 0;
+    const bool had_prev = hostlink::sensor_interval_of(hostlink::kLocation, &prev_us);
+    const uint32_t next_us = want ? 1000000u : 0u;
+    hostlink::sensor_interval(hostlink::kLocation, next_us);
+    if (!had_prev || (prev_us != 0) != (next_us != 0))
+      logf("ikernel: location: demand -> %u", want ? 1u : 0u);
+  }
+  if (!a[3]) return a[2] ? Sys::fail(d::EFAULT_) : Sys::ok();
+  uint32_t cur_us = 0;
+  uint32_t cur = hostlink::sensor_interval_of(hostlink::kLocation, &cur_us) && cur_us != 0 ? 1u : 0u;
+  if (!a[2]) {
+    uint64_t sz = sizeof cur;
+    return copy_out(a[3], &sz, sizeof sz) ? Sys::ok() : Sys::fail(d::EFAULT_);
+  }
+  uint64_t cap = 0;
+  if (!copy_in(&cap, a[3], sizeof cap)) return Sys::fail(d::EFAULT_);
+  if (cap < sizeof cur) {
+    uint64_t sz = sizeof cur;
+    if (!copy_out(a[3], &sz, sizeof sz)) return Sys::fail(d::EFAULT_);
+    return Sys::fail(d::ENOMEM_);
+  }
+  if (!copy_out(a[2], &cur, sizeof cur)) return Sys::fail(d::EFAULT_);
+  uint64_t sz = sizeof cur;
   return copy_out(a[3], &sz, sizeof sz) ? Sys::ok() : Sys::fail(d::EFAULT_);
 }
 Dyn g_dyn[64];
@@ -814,6 +852,10 @@ Sys sysctl(Ctx& c, const uint64_t* a) {
       int oid = kLocationWaitOid;
       return reply_oid(&oid, sizeof oid);
     }
+    if (nl == sizeof(kLocationDemandName) - 1 && !memcmp(nm, kLocationDemandName, nl)) {
+      int oid = kLocationDemandOid;
+      return reply_oid(&oid, sizeof oid);
+    }
     const Entry* e = by_name(nm, nl);
     ILOG(kTrap, "  name2oid %.*s", static_cast<int>(nl), nm);
     if (!e && nl < sizeof g_dyn[0].name) {
@@ -852,6 +894,7 @@ Sys sysctl(Ctx& c, const uint64_t* a) {
   if (n == 1 && name[0] == kCellularOid) return cellular_value(a);
   if (n == 1 && name[0] == kLocationOid) return location_value(a, false, c.th);
   if (n == 1 && name[0] == kLocationWaitOid) return location_value(a, true, c.th);
+  if (n == 1 && name[0] == kLocationDemandOid) return location_demand(a);
   if (n == 1 && name[0] >= kDynBase && name[0] < kDynBase + g_ndyn) {
     Dyn& dv = g_dyn[name[0] - kDynBase];
     if (a[4]) {
@@ -909,6 +952,8 @@ Sys sysctlbyname(Ctx& c, const uint64_t* a) {
     return location_value(a, false, c.th);
   if (a[1] == sizeof(kLocationWaitName) - 1 && !memcmp(nm, kLocationWaitName, a[1]))
     return location_value(a, true, c.th);
+  if (a[1] == sizeof(kLocationDemandName) - 1 && !memcmp(nm, kLocationDemandName, a[1]))
+    return location_demand(a);
   const Entry* e = by_name(nm, a[1]);
   if (!e) {
     Dyn* dv = dyn_find(nm, a[1]);

@@ -25,7 +25,7 @@
 //     whatever the last frame was; the rate, in Hz, is how often iOS draws at most, which
 //     is what the client's screen should refresh at: 0 from a server that does not say);
 //   a motion sensor's rate: u32 'IDSR', u32 sensor (1 accelerometer, 2 gyro, 3 magnetometer,
-//     4 device motion, 5 orientation, 6 ambient light, 7 compass device motion), u32 microseconds
+//     4 device motion, 5 orientation, 6 ambient light, 7 compass device motion, 8 location), u32 microseconds
 //     between the samples iOS wants of it, 0: none (sensor off), u32 0. Sent when it changes and,
 //     for the sensors that are on, to a client that connects.
 //   a hardware cursor image: u32 'IDCB', u32 width, u32 height, u32 sequence, then
@@ -156,8 +156,9 @@ enum Sensor : int {
   kOrientation = 5,
   kAmbientLight = 6,
   kCompassMotion = 7,
+  kLocation = 8,
 };
-inline constexpr int kSensors = 7;
+inline constexpr int kSensors = 8;
 
 inline constexpr unsigned kKeyboards = 8;
 inline constexpr unsigned kMice = 8;

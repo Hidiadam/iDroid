@@ -41,6 +41,8 @@ final class LocationLink {
 
     private static Context activeApp;
     private static LocationListener listener;
+    private static boolean foreground;
+    private static boolean demanded;
     private static boolean carPlayNavActive;
     private static long lastPreciseFixNs;
 
@@ -104,9 +106,44 @@ final class LocationLink {
                 || c.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
     }
 
-    /** Fixes from now on, where the permission is granted. */
+    /** Fixes from now on, where the permission is granted and the guest asks for location. */
     static synchronized void start(Context c) {
-        startInternal(c, carPlayNavigationActive(c), true);
+        activeApp = c.getApplicationContext();
+        foreground = true;
+        reconcileLocked(true);
+    }
+
+    /** Called when the guest reports whether any app is actively requesting location. */
+    static synchronized void setDemanded(Context c, boolean want) {
+        if (c != null && activeApp == null) activeApp = c.getApplicationContext();
+        if (demanded == want) return;
+        demanded = want;
+        reconcileLocked(true);
+    }
+
+    private static void reconcileLocked(boolean resetFilter) {
+        if (activeApp == null) return;
+        boolean carPlayNav = carPlayNavigationActive(activeApp);
+        boolean want = foreground && (demanded || carPlayNav) && granted(activeApp);
+        if (!want) {
+            removeUpdatesLocked(activeApp, true);
+            return;
+        }
+        if (listener == null) {
+            startInternal(activeApp, carPlayNav, resetFilter);
+        } else if (carPlayNav != carPlayNavActive) {
+            removeUpdatesLocked(activeApp, false);
+            startInternal(activeApp, carPlayNav, false);
+        }
+    }
+
+    private static void removeUpdatesLocked(Context app, boolean resetFilter) {
+        if (listener == null) return;
+        LocationManager lm = app.getSystemService(LocationManager.class);
+        if (lm != null) lm.removeUpdates(listener);
+        listener = null;
+        carPlayNavActive = false;
+        if (resetFilter) lastPreciseFixNs = 0;
     }
 
     private static void startInternal(Context c, boolean carPlayNav, boolean resetFilter) {
@@ -195,34 +232,18 @@ final class LocationLink {
 
     /** Reconciles providers immediately when CarPlay publishes or clears its route. */
     static synchronized void onCarPlayRouteChanged() {
-        if (listener == null || activeApp == null) return;
-        reconcileProvidersLocked(activeApp);
+        reconcileLocked(false);
     }
 
     private static synchronized void syncProviders(Context app, LocationListener current) {
         if (listener != current) return;
-        reconcileProvidersLocked(app);
-    }
-
-    private static void reconcileProvidersLocked(Context app) {
-        boolean wantCarPlayNav = carPlayNavigationActive(app);
-        if (wantCarPlayNav == carPlayNavActive) return;
-        LocationManager lm = app.getSystemService(LocationManager.class);
-        if (lm != null) lm.removeUpdates(listener);
-        activeApp = null;
-        listener = null;
-        carPlayNavActive = false;
-        startInternal(app, wantCarPlayNav, false);
+        reconcileLocked(false);
     }
 
     static synchronized void stop(Context c) {
-        if (listener == null) return;
-        LocationManager lm = c.getApplicationContext().getSystemService(LocationManager.class);
-        if (lm != null) lm.removeUpdates(listener);
-        activeApp = null;
-        listener = null;
-        carPlayNavActive = false;
-        lastPreciseFixNs = 0;
+        foreground = false;
+        Context app = activeApp != null ? activeApp : (c != null ? c.getApplicationContext() : null);
+        if (app != null) removeUpdatesLocked(app, true);
     }
 
     private static void send(Context app, Location loc) {
