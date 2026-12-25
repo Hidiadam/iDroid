@@ -166,12 +166,13 @@ public class LocationFilterTest {
         android.os.SystemClock.elapsedNs = t0;
         CarPlay.active = null;
         BatteryLink.posted.clear();
-        LocationLink.setDemanded(app, false);
+        Object link1 = new Object();
+        LocationLink.setDemanded(app, link1, false);
         LocationLink.start(app);
         check(app.lm.activeListener == null && app.lm.registered.isEmpty(),
                 "idle guest with no location demand must not register providers: " + app.lm.registered);
 
-        LocationLink.setDemanded(app, true);
+        LocationLink.setDemanded(app, link1, true);
         check(app.lm.registered.equals(Arrays.asList(LocationManager.FUSED_PROVIDER)),
                 "normal mode must use FUSED only when demanded: " + app.lm.registered);
 
@@ -219,11 +220,17 @@ public class LocationFilterTest {
         LocationLink.start(app);
         check(app.lm.registered.equals(Arrays.asList(LocationManager.FUSED_PROVIDER)),
                 "re-entering foreground while demanded must re-register");
-        LocationLink.setDemanded(app, false);
+        // A retired PanelLink's cleanup arriving after a replacement link takes ownership must not clear demand.
+        Object link2 = new Object();
+        LocationLink.setDemanded(app, link2, true);
+        LocationLink.setDemanded(app, link1, false);
+        check(app.lm.registered.equals(Arrays.asList(LocationManager.FUSED_PROVIDER)),
+                "retired owner cleanup must not clear replacement owner's demand");
+        LocationLink.setDemanded(app, link2, false);
         check(app.lm.activeListener == null && app.lm.registered.isEmpty(),
-                "clearing demand must remove updates");
+                "clearing demand by current owner must remove updates");
         LocationLink.stop(app);
-        LocationLink.setDemanded(app, true);
+        LocationLink.setDemanded(app, link2, true);
         check(app.lm.activeListener == null && app.lm.registered.isEmpty(),
                 "demand while stopped must not register background listeners");
 
@@ -294,7 +301,7 @@ public class LocationFilterTest {
         check(app.lm.registered.equals(Arrays.asList(LocationManager.NETWORK_PROVIDER)),
                 "CarPlay coarse-only fallback must register NETWORK when FUSED fails: " + app.lm.registered);
         LocationLink.stop(app);
-        LocationLink.setDemanded(app, false);
+        LocationLink.setDemanded(app, link2, false);
         System.out.println("LocationFilterTest: ok");
     }
 }

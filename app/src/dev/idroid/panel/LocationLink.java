@@ -43,6 +43,7 @@ final class LocationLink {
     private static LocationListener listener;
     private static boolean foreground;
     private static boolean demanded;
+    private static Object demandOwner;
     private static boolean carPlayNavActive;
     private static long lastPreciseFixNs;
 
@@ -113,11 +114,24 @@ final class LocationLink {
         reconcileLocked(true);
     }
 
-    /** Called when the guest reports whether any app is actively requesting location. */
-    static synchronized void setDemanded(Context c, boolean want) {
+    /**
+     * Called when the guest reports whether any app is actively requesting location.
+     * Ownership tracks the active PanelLink so a retired reader's cleanup cannot clear a
+     * replacement connection's demand.
+     */
+    static synchronized void setDemanded(Context c, Object owner, boolean want) {
         if (c != null && activeApp == null) activeApp = c.getApplicationContext();
-        if (demanded == want) return;
-        demanded = want;
+        if (want) {
+            demandOwner = owner;
+            if (demanded) return;
+            demanded = true;
+            reconcileLocked(true);
+            return;
+        }
+        if (demandOwner != null && owner != demandOwner) return;
+        demandOwner = null;
+        if (!demanded) return;
+        demanded = false;
         reconcileLocked(true);
     }
 

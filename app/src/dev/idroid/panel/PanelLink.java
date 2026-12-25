@@ -499,7 +499,7 @@ final class PanelLink {
                     } else if (magic == GAMEPAD_MOTOR) {
                         gamepad.vibrate(this, c, a, b);
                     } else if (magic == SENSOR_RATE) {
-                        if (a == LOCATION_SENSOR) LocationLink.setDemanded(context, b != 0);
+                        if (a == LOCATION_SENSOR) LocationLink.setDemanded(context, this, b != 0);
                         else sensors.rate(a, b);
                     } else if (magic == FRAME && a > 0 && b > 0 && a <= 8192 && b <= 8192) {
                         readFrame(in, a, b);
@@ -538,7 +538,7 @@ final class PanelLink {
             } finally {
                 releaseFrameBuffer();
                 sensors.off();
-                LocationLink.setDemanded(context, false);
+                LocationLink.setDemanded(context, this, false);
                 synchronized (this) {
                     socket = null;
                     output = null;
