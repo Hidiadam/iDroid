@@ -1888,6 +1888,12 @@ func refreshMacCachePatches(root string) error {
 				return nil // keep the old stamp so the retry state can be written next boot
 			}
 		}
+	case "mac-5\n":
+		// The indexes were invalidated by mac-5. Only retry a removal that failed then,
+		// as a boot without an upgrade does.
+		if _, err := refreshMacIconIndexes(root, false); err != nil {
+			fmt.Fprintf(os.Stderr, "fwprep: cannot retry macOS icon indexes: %v\n", err)
+		}
 	}
 	if err := os.MkdirAll(filepath.Dir(stamp), 0o755); err != nil {
 		return err
