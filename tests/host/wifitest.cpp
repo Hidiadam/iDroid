@@ -798,6 +798,16 @@ void test_scans_and_commands() {
         "second AP matches GuestAP2 despite mid-iteration IDWS update");
   check(a80211_get(11, scan.data(), static_cast<uint32_t>(scan.size())).err == darwin::EIO_,
         "SCAN_RESULT returns EIO after last AP");
+  check(recv_kev(fd_80211, &msg, 200) && msg.event_code == 10,
+        "deferred mid-iteration batch emits SCAN_DONE after active table drains");
+  std::fill(scan.begin(), scan.end(), 0);
+  check(!a80211_get(11, scan.data(), static_cast<uint32_t>(scan.size())).err &&
+            scan[0x60] == 7 && memcmp(scan.data() + 0x61, "LaterAP", 7) == 0,
+        "deferred mid-iteration batch enumerated without another SCAN_REQ");
+  check(a80211_get(11, scan.data(), static_cast<uint32_t>(scan.size())).err == darwin::EIO_,
+        "deferred mid-iteration batch drains cleanly to EIO");
+  check(!recv_kev(fd_80211, &msg, 60),
+        "no extra SCAN_DONE when draining real table with no newer batch");
 
   // 4. Next SCAN_REQ adopts the single-AP batch (ap3); IDWS updates arriving before the first
   //    SCAN_RESULT and between the last result and EIO must keep the snapshot pinned.
@@ -817,6 +827,8 @@ void test_scans_and_commands() {
   check(!recv_kev(fd_80211, &msg, 60), "no duplicate SCAN_DONE when IDWS arrives before EIO");
   check(a80211_get(11, scan.data(), static_cast<uint32_t>(scan.size())).err == darwin::EIO_,
         "single-AP SCAN_RESULT still terminates with EIO despite IDWS before EIO");
+  check(recv_kev(fd_80211, &msg, 200) && msg.event_code == 10,
+        "deferred pre-EIO batch emits SCAN_DONE after single-AP table drains");
 
   // 5. Following EIO, the next SCAN_REQ snapshots the newest cached batch (ap2).
   check(!a80211_set(10, nullptr, 0).err, "post-EIO SCAN_REQ succeeds");
@@ -826,8 +838,15 @@ void test_scans_and_commands() {
   check(!a80211_get(11, scan.data(), static_cast<uint32_t>(scan.size())).err &&
             scan[0x60] == 8 && memcmp(scan.data() + 0x61, "GuestAP2", 8) == 0,
         "post-EIO SCAN_REQ enumerates latest GuestAP2 batch");
+  // Non-empty update superseded by an empty batch before EIO must not emit SCAN_DONE.
+  check(send_framed_scans(pair[1], 5, {ap1}), "send non-empty IDWS during drain");
+  std::this_thread::sleep_for(std::chrono::milliseconds(20));
+  check(send_framed_scans(pair[1], 6, {}), "supersede deferred batch with empty IDWS");
+  std::this_thread::sleep_for(std::chrono::milliseconds(20));
   check(a80211_get(11, scan.data(), static_cast<uint32_t>(scan.size())).err == darwin::EIO_,
         "post-EIO SCAN_RESULT drains cleanly to EIO");
+  check(!recv_kev(fd_80211, &msg, 60),
+        "empty batch superseding deferred batch suppresses SCAN_DONE");
 
   close(pair[1]);
   session.join();

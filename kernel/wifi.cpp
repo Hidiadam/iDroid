@@ -192,6 +192,7 @@ struct Shared {
   ScanEntry latest_scans[kMaxScanResults]{};
   bool has_active_scans = false;
   bool scan_enumerating = false;
+  bool deferred_scan_pending = false;
   uint32_t active_scan_count = 0;
   uint32_t scan_index = 0;
   uint32_t scan_channel_count = 0;
@@ -715,6 +716,7 @@ void snapshot_scans_locked() {
   g_shared->has_active_scans = g_shared->has_latest_scans;
   g_shared->active_scan_count = g_shared->latest_scan_count;
   g_shared->scan_index = 0;
+  g_shared->deferred_scan_pending = false;
   std::copy_n(g_shared->latest_scans, g_shared->active_scan_count, g_shared->active_scans);
 }
 
@@ -917,10 +919,11 @@ Sys handle_get_a80211(uint64_t arg, A80211Req& req) {
           uint32_t idx = g_shared->scan_index++;
           have_entry = assoc && matches && idx == 0;
         }
-        // The first Android batch may have arrived while the guest was
-        // reading only the associated network. End that fallback with EIO
-        // before offering the real table as a separate enumeration.
-        if (!have_entry && g_shared->scan_enumerating && !use_scan_table &&
+        // A newer Android scan batch may have arrived while the guest was draining
+        // the associated-network fallback or an earlier scan table. End the active
+        // enumeration with EIO before offering the newer table separately.
+        if (!have_entry && g_shared->scan_enumerating &&
+            (!use_scan_table || g_shared->deferred_scan_pending) &&
             g_shared->has_latest_scans && !g_shared->guest_off) {
           snapshot_scans_locked();
           push_80211_event_locked(kEvtScanDone);
@@ -1408,6 +1411,8 @@ void report_scans(uint32_t scan_seq, const ScanEntry* entries, size_t count) {
         push_80211_event_locked(kEvtScanDone);
         wake_evt = true;
       }
+    } else {
+      g_shared->deferred_scan_pending = (n > 0);
     }
   }
   if (wake_evt) shm::futex_wake_all(&g_shared->event_seq);
