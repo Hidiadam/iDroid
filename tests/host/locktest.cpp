@@ -684,18 +684,19 @@ int main() {
       constexpr int64_t kSec = 1000000000LL;
       // Healthy foreground: 12 GB RAM, 30% avail, 15% swap used -> no swap shedding.
       const auto calm = proc::swap_pressure_policy(11274928, 3400000, 12582908, 10900000, 0, false);
-      if (calm.keep_suspended_apps != -1 || calm.shed_idle_daemons || calm.swap_budget != 0 ||
-          calm.elevated_pressure) {
+      if (calm.keep_suspended_apps != -1 || calm.keep_suspended_helpers != -1 ||
+          calm.shed_idle_daemons || calm.swap_budget != 0 || calm.elevated_pressure) {
         printf("swap_pressure_policy(calm): FAILED\n");
         failures++;
       }
-      // Pudding foreground high swap: 12 GB RAM, 19% avail, 60% swap used -> shed stale suspended
-      // apps (keep 3 most recent, >=60s), shed clean idle daemons, tighten early_appex_limit to 8,
-      // and report elevated pressure.
+      // Pudding foreground high swap: 12 GB RAM (ram_gb=11), 19% avail, 60% swap used -> keep 8
+      // most-recent user apps (>=180s), at most 1 helper .app, shed clean idle daemons, tighten
+      // early_appex_limit to 8, and report elevated pressure.
       const auto fg_swap = proc::swap_pressure_policy(11274928, 2136556, 12582908, 5754272, 0, false, 235);
-      if (fg_swap.keep_suspended_apps != 3 || fg_swap.min_suspended_ns != 60 * kSec ||
-          !fg_swap.shed_idle_daemons || fg_swap.early_appex_limit != 8 ||
-          fg_swap.swap_budget != 4 || !fg_swap.elevated_pressure) {
+      if (fg_swap.keep_suspended_apps != 8 || fg_swap.keep_suspended_helpers != 1 ||
+          fg_swap.min_suspended_ns != 180 * kSec || !fg_swap.shed_idle_daemons ||
+          fg_swap.early_appex_limit != 8 || fg_swap.swap_budget != 4 ||
+          !fg_swap.elevated_pressure) {
         printf("swap_pressure_policy(pudding fg high swap): FAILED\n");
         failures++;
       }
@@ -706,14 +707,50 @@ int main() {
         printf("swap_pressure_policy(clean boot): FAILED\n");
         failures++;
       }
-      // Backgrounded >=30s with moderate swap (30% used, 28% avail > 25% sysctl threshold,
-      // 150 procs, <=8 early extensions so orig_budget == 0): keep 2 suspended apps (>=30s),
-      // shed clean idle daemons, and raise elevated_pressure so vm.memory_pressure reports 1.
+      // Backgrounded >=30s with moderate swap (30% used, 28% avail >= 18%, 12 GB RAM, 150 procs):
+      // keep 6 suspended user apps (>=60s), 0 helpers, shed clean idle daemons, raise pressure.
       const auto bg = proc::swap_pressure_policy(11274928, 3156980, 12582908, 9200000, 35 * kSec, false, 150);
-      if (bg.keep_suspended_apps != 2 || bg.min_suspended_ns != 30 * kSec ||
-          !bg.shed_idle_daemons || bg.early_appex_limit != 8 || bg.swap_budget != 4 ||
-          !bg.elevated_pressure) {
+      if (bg.keep_suspended_apps != 6 || bg.keep_suspended_helpers != 0 ||
+          bg.min_suspended_ns != 60 * kSec || !bg.shed_idle_daemons ||
+          bg.early_appex_limit != 8 || bg.swap_budget != 4 || !bg.elevated_pressure) {
         printf("swap_pressure_policy(background 35s): FAILED\n");
+        failures++;
+      }
+      // Backgrounded >=30s with tighter RAM (15% avail < 18%, 12 GB RAM): drop to 4 user apps.
+      const auto bg_tight = proc::swap_pressure_policy(11274928, 1700000, 12582908, 9200000, 35 * kSec, false, 150);
+      if (bg_tight.keep_suspended_apps != 4 || bg_tight.keep_suspended_helpers != 0 ||
+          bg_tight.min_suspended_ns != 60 * kSec) {
+        printf("swap_pressure_policy(background tight): FAILED\n");
+        failures++;
+      }
+      // Low memory (< ondemand_pct = 12% on 12 GB): drop to 4 user apps (>=45s), 0 helpers.
+      const auto low12 = proc::swap_pressure_policy(11274928, 1100000, 12582908, 9200000, 0, false, 120);
+      if (low12.keep_suspended_apps != 4 || low12.keep_suspended_helpers != 0 ||
+          low12.min_suspended_ns != 45 * kSec) {
+        printf("swap_pressure_policy(low 12GB): FAILED\n");
+        failures++;
+      }
+      // Severe memory (< severe_pct = 6% on 12 GB): emergency floor keeps 1 app (>=15s), 0 helpers.
+      const auto sev12 = proc::swap_pressure_policy(11274928, 500000, 12582908, 9200000, 0, false, 120);
+      if (sev12.keep_suspended_apps != 1 || sev12.keep_suspended_helpers != 0 ||
+          sev12.min_suspended_ns != 15 * kSec) {
+        printf("swap_pressure_policy(severe 12GB): FAILED\n");
+        failures++;
+      }
+      // Scaling across RAM tiers: 6 GB (5.7M kB, ram_gb=5) vs 8 GB (7.8M kB, ram_gb=7) vs 16 GB (15.5M kB, ram_gb=15).
+      const auto fg6 = proc::swap_pressure_policy(5700000, 1500000, 6000000, 3000000, 0, false, 120);
+      const auto bg6 = proc::swap_pressure_policy(5700000, 1500000, 6000000, 4000000, 35 * kSec, false, 120);
+      const auto fg8 = proc::swap_pressure_policy(7800000, 2000000, 8000000, 4000000, 0, false, 120);
+      const auto bg8 = proc::swap_pressure_policy(7800000, 2000000, 8000000, 5500000, 35 * kSec, false, 120);
+      const auto fg16 = proc::swap_pressure_policy(15500000, 4000000, 16000000, 8000000, 0, false, 120);
+      const auto bg16 = proc::swap_pressure_policy(15500000, 4000000, 16000000, 11000000, 35 * kSec, false, 120);
+      if (fg6.keep_suspended_apps != 4 || bg6.keep_suspended_apps != 3 ||
+          fg8.keep_suspended_apps != 5 || bg8.keep_suspended_apps != 4 ||
+          fg16.keep_suspended_apps != 11 || bg16.keep_suspended_apps != 8) {
+        printf("swap_pressure_policy(ram scaling): FAILED (6G=%d/%d 8G=%d/%d 16G=%d/%d)\n",
+               fg6.keep_suspended_apps, bg6.keep_suspended_apps,
+               fg8.keep_suspended_apps, bg8.keep_suspended_apps,
+               fg16.keep_suspended_apps, bg16.keep_suspended_apps);
         failures++;
       }
       if (!proc::is_protected_daemon("/usr/libexec/idroid-location") ||
@@ -984,19 +1021,29 @@ int main() {
           failures++;
         }
       }
-      // macOS never sheds suspended apps.
+      // macOS never sheds suspended apps or helpers.
       const auto mac_p = proc::swap_pressure_policy(11274928, 2136556, 12582908, 5754272, 60 * kSec, true);
-      if (mac_p.keep_suspended_apps != -1) {
+      if (mac_p.keep_suspended_apps != -1 || mac_p.keep_suspended_helpers != -1) {
         printf("swap_pressure_policy(mac): FAILED\n");
         failures++;
       }
-      // is_sheddable_suspended_app: only pid_suspend'd user/system .app past min_suspended_ns,
-      // never active apps, never extensions, never CoreServices / PosterBoard / InputUI / Spotlight.
+      // is_sheddable_suspended_app: only pid_suspend'd user-facing .app past min_suspended_ns,
+      // never active apps, never extensions, never /System/Library/*, never UI hosts, and never
+      // non-user helper .apps (which go to is_sheddable_suspended_helper_app instead).
       const int64_t t0 = 1000 * kSec;
       const char* news = "/Applications/News.app/News";
+      const char* prefs = "/Applications/Preferences.app/Preferences";
       const char* sileo = "/private/var/containers/Bundle/Application/UUID/Sileo.app/Sileo";
+      const char* container_service = "/private/var/containers/Bundle/Application/UUID/CloudViewService.app/CloudViewService";
+      const char* widget_renderer = "/Applications/WidgetRenderer_Default.app/WidgetRenderer_Default";
+      const char* sticker_picker = "/Applications/StickerPickerService.app/StickerPickerService";
+      const char* safari_vs = "/Applications/SafariViewService.app/SafariViewService";
+      const char* pay_angel = "/Applications/ServicesPaymentAngel.app/ServicesPaymentAngel";
+      const char* ids_app = "/System/Library/PrivateFrameworks/IDS.framework/identityservicesd.app/identityservicesd";
       if (!proc::is_sheddable_suspended_app(news, true, t0 - 65 * kSec, t0, 60 * kSec) ||
-          !proc::is_sheddable_suspended_app(sileo, true, t0 - 60 * kSec, t0, 60 * kSec)) {
+          !proc::is_sheddable_suspended_app(prefs, true, t0 - 65 * kSec, t0, 60 * kSec) ||
+          !proc::is_sheddable_suspended_app(sileo, true, t0 - 60 * kSec, t0, 60 * kSec) ||
+          !proc::is_sheddable_suspended_app(container_service, true, t0 - 60 * kSec, t0, 60 * kSec)) {
         printf("is_sheddable_suspended_app(eligible): FAILED\n");
         failures++;
       }
@@ -1004,12 +1051,32 @@ int main() {
           proc::is_sheddable_suspended_app(news, true, t0 - 59 * kSec, t0, 60 * kSec) ||
           proc::is_sheddable_suspended_app(news, true, 0, t0, 60 * kSec) ||
           proc::is_sheddable_suspended_app("/System/Library/CoreServices/SpringBoard.app/SpringBoard", true, t0 - 120 * kSec, t0, 60 * kSec) ||
+          proc::is_sheddable_suspended_app(ids_app, true, t0 - 120 * kSec, t0, 60 * kSec) ||
           proc::is_sheddable_suspended_app("/Applications/PosterBoard.app/PosterBoard", true, t0 - 120 * kSec, t0, 60 * kSec) ||
           proc::is_sheddable_suspended_app("/Applications/InputUI.app/InputUI", true, t0 - 120 * kSec, t0, 60 * kSec) ||
           proc::is_sheddable_suspended_app("/Applications/Spotlight.app/Spotlight", true, t0 - 120 * kSec, t0, 60 * kSec) ||
+          proc::is_sheddable_suspended_app(widget_renderer, true, t0 - 120 * kSec, t0, 60 * kSec) ||
+          proc::is_sheddable_suspended_app(sticker_picker, true, t0 - 120 * kSec, t0, 60 * kSec) ||
+          proc::is_sheddable_suspended_app(safari_vs, true, t0 - 120 * kSec, t0, 60 * kSec) ||
+          proc::is_sheddable_suspended_app(pay_angel, true, t0 - 120 * kSec, t0, 60 * kSec) ||
           proc::is_sheddable_suspended_app(widget, true, t0 - 120 * kSec, t0, 60 * kSec) ||
           proc::is_sheddable_suspended_app(daemon, true, t0 - 120 * kSec, t0, 60 * kSec)) {
         printf("is_sheddable_suspended_app(protected/ineligible): FAILED\n");
+        failures++;
+      }
+      // Helper .apps match is_sheddable_suspended_helper_app exclusively.
+      if (!proc::is_sheddable_suspended_helper_app(widget_renderer, true, t0 - 120 * kSec, t0, 60 * kSec) ||
+          !proc::is_sheddable_suspended_helper_app(sticker_picker, true, t0 - 120 * kSec, t0, 60 * kSec) ||
+          !proc::is_sheddable_suspended_helper_app(safari_vs, true, t0 - 120 * kSec, t0, 60 * kSec) ||
+          !proc::is_sheddable_suspended_helper_app(pay_angel, true, t0 - 120 * kSec, t0, 60 * kSec) ||
+          proc::is_sheddable_suspended_helper_app(widget_renderer, false, t0 - 120 * kSec, t0, 60 * kSec) ||
+          proc::is_sheddable_suspended_helper_app(widget_renderer, true, t0 - 59 * kSec, t0, 60 * kSec) ||
+          proc::is_sheddable_suspended_helper_app(prefs, true, t0 - 120 * kSec, t0, 60 * kSec) ||
+          proc::is_sheddable_suspended_helper_app(sileo, true, t0 - 120 * kSec, t0, 60 * kSec) ||
+          proc::is_sheddable_suspended_helper_app(container_service, true, t0 - 120 * kSec, t0, 60 * kSec) ||
+          proc::is_sheddable_suspended_helper_app(ids_app, true, t0 - 120 * kSec, t0, 60 * kSec) ||
+          proc::is_sheddable_suspended_helper_app("/Applications/PosterBoard.app/PosterBoard", true, t0 - 120 * kSec, t0, 60 * kSec)) {
+        printf("is_sheddable_suspended_helper_app: FAILED\n");
         failures++;
       }
     }

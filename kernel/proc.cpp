@@ -2109,17 +2109,31 @@ SwapPressurePolicy swap_pressure_policy(long total_kb, long avail_kb, long swap_
   const bool hidden_long = hidden_for_ns >= 30 * kSec;
 
   if (!is_mac) {
+    // Scale suspended user-app LRU retention with host RAM capacity (rounded GiB: ~5-6 on 6 GB,
+    // ~7-8 on 8 GB, ~11 on 12 GB, ~15 on 16 GB phones) so higher-RAM devices keep recent apps
+    // warm for instant switching and SpringBoard scene-snapshot transitions, while keeping
+    // helper .apps bounded separately and dropping smoothly under tighter RAM pressure.
+    const int ram_gb = static_cast<int>((total_kb + 512L * 1024) / (1024L * 1024));
     if (pct < levels.severe_pct) {
       p.keep_suspended_apps = 1;
+      p.keep_suspended_helpers = 0;
       p.min_suspended_ns = 15 * kSec;
       p.swap_budget = 4;
-    } else if (hidden_long && (swap_used_pct >= 25 || pct < 30)) {
-      p.keep_suspended_apps = 2;
-      p.min_suspended_ns = 30 * kSec;
+    } else if (pct < levels.ondemand_pct) {
+      p.keep_suspended_apps = std::clamp((ram_gb + 1) / 3, 2, 6);
+      p.keep_suspended_helpers = 0;
+      p.min_suspended_ns = 45 * kSec;
       p.swap_budget = 4;
-    } else if ((swap_used_pct >= 40 && pct < 35) || pct < levels.ondemand_pct) {
-      p.keep_suspended_apps = 3;
+    } else if (hidden_long && (swap_used_pct >= 25 || pct < 30)) {
+      p.keep_suspended_apps = pct < 18 ? std::clamp((ram_gb + 1) / 3, 2, 6)
+                                       : std::clamp((ram_gb + 1) / 2, 3, 9);
+      p.keep_suspended_helpers = 0;
       p.min_suspended_ns = 60 * kSec;
+      p.swap_budget = 4;
+    } else if (swap_used_pct >= 40 && pct < 35) {
+      p.keep_suspended_apps = std::clamp((ram_gb * 3 + 2) / 4, 4, 12);
+      p.keep_suspended_helpers = 1;
+      p.min_suspended_ns = 180 * kSec;
       p.swap_budget = 4;
     }
   }
@@ -2293,8 +2307,48 @@ void IdleExitHistory::reaped(const char* path, int64_t now_ns) {
   *dst = {h, now_ns, false};
 }
 
-bool is_sheddable_suspended_app(const char* path, bool held, int64_t held_since_ns,
-                                int64_t now_ns, int64_t min_suspended_ns) {
+namespace {
+
+bool is_protected_suspended_app_base(std::string_view base) {
+  static constexpr std::string_view kProtectedApps[] = {
+      "PosterBoard", "InputUI", "Spotlight", "SpringBoard", "Carousel",
+  };
+  for (std::string_view k : kProtectedApps)
+    if (base == k) return true;
+  return false;
+}
+
+bool is_helper_app_path(std::string_view gp, std::string_view base) {
+  if (!gp.starts_with("/Applications/")) return false;
+  if (base.starts_with("WidgetRenderer_")) return true;
+  if (base.ends_with("ViewService") || base.ends_with("UIService") ||
+      base.ends_with("UISceneService") || base.ends_with("UIServiceApp") ||
+      base.ends_with("Angel") || base.ends_with("RemoteAlert") ||
+      base.ends_with("RemoteAlerts") || base.ends_with("ExtensionContainer") ||
+      base.ends_with("WidgetContainer") || base.ends_with("ExtensionsWrapper")) {
+    return true;
+  }
+  static constexpr std::string_view kHelperApps[] = {
+      "StickerPickerService",
+      "SystemVoiceAssistant",
+      "MailCompositionService",
+      "ScreenshotServicesService",
+      "AuthorizationPromptService",
+      "DDActionsService",
+      "HomeControlService",
+      "PeopleMessageService",
+      "DiagnosticsService",
+      "GameCenterWidgets",
+      "AutoFillSuggestions",
+      "AccountAuthenticationDialog",
+  };
+  for (std::string_view k : kHelperApps)
+    if (base == k) return true;
+  return false;
+}
+
+bool classify_sheddable_suspended_app(const char* path, bool held, int64_t held_since_ns,
+                                      int64_t now_ns, int64_t min_suspended_ns, bool want_helper) {
   if (!held || held_since_ns <= 0 || now_ns < held_since_ns ||
       (now_ns - held_since_ns) < min_suspended_ns || !path || !*path) {
     return false;
@@ -2302,17 +2356,27 @@ bool is_sheddable_suspended_app(const char* path, bool held, int64_t held_since_
   const std::string_view gp(path);
   if (gp.find(".app/") == std::string_view::npos || gp.find(".appex/") != std::string_view::npos)
     return false;
-  if (gp.starts_with("/System/Library/CoreServices/")) return false;
+  if (gp.starts_with("/System/Library/")) return false;
   if (is_protected_daemon(path)) return false;
   // Never shed persistent iOS system UI hosts even if temporarily suspended.
   const size_t slash = gp.rfind('/');
   const std::string_view base = slash == std::string_view::npos ? gp : gp.substr(slash + 1);
-  static constexpr std::string_view kProtectedApps[] = {
-      "PosterBoard", "InputUI", "Spotlight", "SpringBoard", "Carousel",
-  };
-  for (std::string_view k : kProtectedApps)
-    if (base == k) return false;
-  return true;
+  if (is_protected_suspended_app_base(base)) return false;
+  return is_helper_app_path(gp, base) == want_helper;
+}
+
+}  // namespace
+
+bool is_sheddable_suspended_app(const char* path, bool held, int64_t held_since_ns,
+                                int64_t now_ns, int64_t min_suspended_ns) {
+  return classify_sheddable_suspended_app(path, held, held_since_ns, now_ns, min_suspended_ns,
+                                          /*want_helper=*/false);
+}
+
+bool is_sheddable_suspended_helper_app(const char* path, bool held, int64_t held_since_ns,
+                                       int64_t now_ns, int64_t min_suspended_ns) {
+  return classify_sheddable_suspended_app(path, held, held_since_ns, now_ns, min_suspended_ns,
+                                          /*want_helper=*/true);
 }
 
 void set_panel_visible(bool visible) {
@@ -2412,14 +2476,17 @@ bool shed_picked(int32_t pid, pid_t host, int tier, long pct, const ShedLevels& 
 }
 
 bool shed_picked_suspended_app(int32_t pid, pid_t host, int64_t expected_held_since_ns,
-                               int64_t now, int64_t min_suspended_ns) {
+                               int64_t now, int64_t min_suspended_ns, bool helper) {
   shm::Hold h(g->lock);
   Proc* p = by_pid(pid);
   if (!p || p->exited || p->host_pid != host) return false;
   const bool held = __atomic_load_n(&p->hold.held, __ATOMIC_ACQUIRE) != 0;
   if (!held || p->held_since_ns != expected_held_since_ns) return false;
-  if (!is_sheddable_suspended_app(p->path, held, p->held_since_ns, now, min_suspended_ns))
-    return false;
+  const bool eligible =
+      helper ? is_sheddable_suspended_helper_app(p->path, held, p->held_since_ns, now,
+                                                 min_suspended_ns)
+             : is_sheddable_suspended_app(p->path, held, p->held_since_ns, now, min_suspended_ns);
+  if (!eligible) return false;
   const int32_t before = p->killed_by;
   p->killed_by = kKilledByJetsam;
   if (::kill(host, SIGKILL) == 0) return true;
@@ -2530,17 +2597,31 @@ void shed_under_pressure() {
   };
   static thread_local Victim victims[kMaxProcs];
   static thread_local Victim susp_apps[kMaxProcs];
+  static thread_local Victim susp_helpers[kMaxProcs];
   static thread_local Victim idle_cands[kMaxProcs];
   int n = 0;
   int nsusp = 0;
+  int nhelpers = 0;
   int nidle = 0;
   {
     shm::Hold h(g->lock);
     for (auto& p : g->procs) {
       if (!p.used || p.exited || p.host_pid <= 0 || p.pid == 1) continue;
       const bool held = __atomic_load_n(&p.hold.held, __ATOMIC_ACQUIRE) != 0;
+      const int64_t sample_now = std::max(now, p.held_since_ns);
+      if (sp.keep_suspended_helpers >= 0 &&
+          is_sheddable_suspended_helper_app(p.path, held, p.held_since_ns, sample_now, 0)) {
+        susp_helpers[nhelpers].pid = p.pid;
+        susp_helpers[nhelpers].host = p.host_pid;
+        susp_helpers[nhelpers].tier = 0;
+        susp_helpers[nhelpers].from_swap_policy = true;
+        susp_helpers[nhelpers].stamp_ns = p.held_since_ns;
+        snprintf(susp_helpers[nhelpers].path, sizeof susp_helpers[nhelpers].path, "%s", p.path);
+        ++nhelpers;
+        continue;
+      }
       if (sp.keep_suspended_apps >= 0 &&
-          is_sheddable_suspended_app(p.path, held, p.held_since_ns, now, sp.min_suspended_ns)) {
+          is_sheddable_suspended_app(p.path, held, p.held_since_ns, sample_now, 0)) {
         susp_apps[nsusp].pid = p.pid;
         susp_apps[nsusp].host = p.host_pid;
         susp_apps[nsusp].tier = 0;
@@ -2611,29 +2692,37 @@ void shed_under_pressure() {
     return false;
   };
 
-  // 1. Shed excess stale suspended background apps (LRU: oldest suspended first), always
-  // sparing the `keep_suspended_apps` most recently suspended apps for instant app switching.
-  if (sp.keep_suspended_apps >= 0 && nsusp > sp.keep_suspended_apps) {
-    std::sort(susp_apps, susp_apps + nsusp, [](const Victim& a, const Victim& b) {
+  // 1a. Shed excess stale suspended helper .apps (WidgetRenderer_*, *ViewService, *UIService,
+  // StickerPickerService, *Angel, etc.) independently so they never consume user-app LRU slots.
+  auto shed_suspended_lru = [&](Victim* list, int count, int keep, bool helper) {
+    if (keep < 0 || count <= keep) return;
+    std::sort(list, list + count, [](const Victim& a, const Victim& b) {
       return a.stamp_ns < b.stamp_ns;
     });
-    const int excess = nsusp - sp.keep_suspended_apps;
+    const int excess = count - keep;
     for (int i = 0; i < excess && swap_killed < sp.swap_budget; ++i) {
-      if (!history.may_shed(susp_apps[i].path, now, severe)) continue;
-      if (!shed_picked_suspended_app(susp_apps[i].pid, susp_apps[i].host,
-                                     susp_apps[i].stamp_ns, now, sp.min_suspended_ns)) {
+      if (now < list[i].stamp_ns || (now - list[i].stamp_ns) < sp.min_suspended_ns) {
+        break;  // sorted oldest-first: remaining candidates are even younger
+      }
+      if (!history.may_shed(list[i].path, now, severe)) continue;
+      if (!shed_picked_suspended_app(list[i].pid, list[i].host, list[i].stamp_ns, now,
+                                     sp.min_suspended_ns, helper)) {
         continue;
       }
       ++swap_killed;
-      record_killed(susp_apps[i].pid);
-      history.shed(susp_apps[i].path, now);
-      logf("ikernel: jetsam: pid %d (%s, host %d) shed suspended app at memory level %d "
+      record_killed(list[i].pid);
+      history.shed(list[i].path, now);
+      logf("ikernel: jetsam: pid %d (%s, host %d) shed suspended %sapp at memory level %d "
            "(available %ld of %ld kB, swap %ld of %ld kB)",
-           susp_apps[i].pid, susp_apps[i].path, susp_apps[i].host, memorystatus_level(), avail_kb,
-           total_kb, swap_total_kb > swap_free_kb ? swap_total_kb - swap_free_kb : 0L,
+           list[i].pid, list[i].path, list[i].host, helper ? "helper " : "", memorystatus_level(),
+           avail_kb, total_kb, swap_total_kb > swap_free_kb ? swap_total_kb - swap_free_kb : 0L,
            swap_total_kb);
     }
-  }
+  };
+  shed_suspended_lru(susp_helpers, nhelpers, sp.keep_suspended_helpers, /*helper=*/true);
+  // 1b. Shed excess stale suspended user apps (LRU: oldest suspended first), always sparing the
+  // `keep_suspended_apps` most recently suspended user apps for instant warm resume with snapshots.
+  shed_suspended_lru(susp_apps, nsusp, sp.keep_suspended_apps, /*helper=*/false);
 
   // 2. Shed extensions and idle daemons by tier.
   int swap_tier0_killed = 0;
