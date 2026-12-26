@@ -835,6 +835,59 @@ public class BluetoothCarPlaySessionTest {
         // Now close the session: secondSrv must still be tracked and closed cleanly!
         raceSession.close();
         check(secondSrv.closed, "close() must still close successor listener after old thread unwinds");
+
+        // 12. When both the retiring socket and a staged replacement are connected and bonded on
+        // API 36, keySize() must report the staged replacement's observed key size (matching
+        // active), not the retiring socket's stale size; unbonded pending falls back to socket.
+        SystemClock.nowMs = 800_000L;
+        Build.VERSION.SDK_INT = 36;
+        GatedInputStream dualKeyIn = new GatedInputStream(null);
+        BluetoothSocket liveOld = new BluetoothSocket(car);
+        liveOld.in = dualKeyIn;
+        BluetoothCarPlay.Session dualKeySession = new BluetoothCarPlay.Session(act, liveOld, 16);
+        dualKeySession.open(new BluetoothRfcomm.GuestPort() {
+            @Override public void send(byte[] d) {}
+            @Override public void disconnected() {}
+        });
+        check(dualKeyIn.readEntered.await(2, TimeUnit.SECONDS), "liveOld reader entered read()");
+        BluetoothSocket pendingZero = new BluetoothSocket(car);
+        pendingZero.in = new ByteArrayInputStream(new byte[]{0x01});
+        check(dualKeySession.tryReattach(pendingZero, 0), "staged replacement with unknown keySize=0");
+        check(dualKeySession.keySize() == 0,
+                "keySize() must report pendingSocket keySize=0 while retiring socket is still bonded");
+        BluetoothSocket pendingEight = new BluetoothSocket(car);
+        pendingEight.in = new ByteArrayInputStream(new byte[]{0x02});
+        check(dualKeySession.tryReattach(pendingEight, 8), "newer replacement supersedes with keySize=8");
+        check(dualKeySession.keySize() == 8,
+                "keySize() must report newer pendingSocket keySize=8 while retiring socket is still bonded");
+        pendingEight.connected = false;
+        check(dualKeySession.keySize() == 16,
+                "keySize() falls back to retiring socket's observedSize when pendingSocket is no longer bonded");
+        dualKeySession.close();
+
+        // Reverse case: retiring socket had unknown keySize=0 and staged replacement reports 16.
+        GatedInputStream zeroOldIn = new GatedInputStream(null);
+        BluetoothSocket liveZero = new BluetoothSocket(car);
+        liveZero.in = zeroOldIn;
+        BluetoothCarPlay.Session reverseKeySession = new BluetoothCarPlay.Session(act, liveZero, 0);
+        reverseKeySession.open(new BluetoothRfcomm.GuestPort() {
+            @Override public void send(byte[] d) {}
+            @Override public void disconnected() {}
+        });
+        check(zeroOldIn.readEntered.await(2, TimeUnit.SECONDS), "liveZero reader entered read()");
+        BluetoothSocket pendingSixteen = new BluetoothSocket(car);
+        pendingSixteen.in = new ByteArrayInputStream(new byte[]{0x03});
+        check(reverseKeySession.tryReattach(pendingSixteen, 16), "staged replacement with keySize=16");
+        check(reverseKeySession.keySize() == 16,
+                "keySize() must report pendingSocket keySize=16 when retiring socket had unknown keySize=0");
+        // On API 37+, live EncryptionStatus remains authoritative over observed broadcast sizes.
+        Build.VERSION.SDK_INT = 37;
+        car.encStatus.keySize = 12;
+        check(reverseKeySession.keySize() == 12, "API 37+ EncryptionStatus overrides observed sizes");
+        Build.VERSION.SDK_INT = 36;
+        car.encStatus.keySize = 16;
+        reverseKeySession.close();
+
         System.out.println("BluetoothCarPlaySessionTest: ok");
     }
 }

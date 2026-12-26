@@ -481,6 +481,7 @@ final class BluetoothCarPlay extends BroadcastReceiver {
             synchronized (stateLock) {
                 if (closed) return -1;
                 long now = SystemClock.elapsedRealtime();
+                boolean usePending;
                 if (reattachUntil > 0) {
                     if (peer == null || peer.getBondState() != BluetoothDevice.BOND_BONDED) return -1;
                     if (Build.VERSION.SDK_INT >= 37 && peer.getBondStatus(BluetoothDevice.TRANSPORT_BREDR) == null)
@@ -497,12 +498,13 @@ final class BluetoothCarPlay extends BroadcastReceiver {
                     // a replacement socket arrives.
                     return observedSize >= 7 && observedSize <= 16 ? observedSize : 0;
                 } else {
-                    BluetoothSocket active = pendingSocket != null && bonded(pendingSocket) ? pendingSocket : socket;
-                    if (active == null || (reader == null && active == socket && now >= openBy) || !bonded(active))
+                    usePending = pendingSocket != null && bonded(pendingSocket);
+                    BluetoothSocket active = usePending ? pendingSocket : socket;
+                    if (active == null || (reader == null && active == socket && now >= openBy)
+                            || (!usePending && !bonded(active)))
                         return -1;
                 }
-                int size = (pendingSocket != null && bonded(pendingSocket) && (socket == null || !bonded(socket)))
-                        ? pendingObservedSize : observedSize;
+                int size = usePending ? pendingObservedSize : observedSize;
                 if (Build.VERSION.SDK_INT >= 37) {
                     EncryptionStatus status = peer.getEncryptionStatus(BluetoothDevice.TRANSPORT_BREDR);
                     if (status == null || status.getAlgorithm() == BluetoothDevice.ENCRYPTION_ALGORITHM_NONE
