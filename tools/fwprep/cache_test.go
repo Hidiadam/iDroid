@@ -1549,3 +1549,81 @@ func TestCloneCachePreservesSource(t *testing.T) {
 		t.Fatalf("copied cache: %q, %v", b, err)
 	}
 }
+
+func TestMacHFPDelay(t *testing.T) {
+	// Synthetic dispatch_time call, error logger and retry edge.
+	const base = 0x10000
+	text := make([]byte, 512)
+	put := func(i int, w uint32) { le.PutUint32(text[i:], w) }
+	put(0, 0xd2800000) // mov x0, #0
+	put(4, 0x52800001|(1_000_000_000&65535)<<5)
+	put(8, 0x72a00001|(1_000_000_000>>16)<<5)
+	put(12, 0x94000000)
+	put(64, branch(64, 128)|0x80000000)
+	put(68, branch(68, 0))
+	page, add := adrpAdd(base+148, 3, base+256)
+	put(148, page)
+	put(152, add)
+	copy(text[256:], "Error getting controller info to determine HFP support")
+	p, ok := macHFPDelay(text, base)
+	if !ok || p.addr != base+4 {
+		t.Fatal("missing retry delay")
+	}
+	delay := uint64(p.words[0]>>5&65535)<<16 | uint64(p.words[1]>>5&65535)<<32
+	if delay != 60_000_000_000&^65535 {
+		t.Fatalf("delay %d ns", delay)
+	}
+	// Exercise selection and patching through the main cache's image table.
+	oldPatches, oldAudio := activePatches, macBluetoothAudio
+	defer func() { activePatches, macBluetoothAudio = oldPatches, oldAudio }()
+	dir := t.TempDir()
+	path := filepath.Join(dir, "dyld_shared_cache_arm64e")
+	cache := make([]byte, 4096+len(text))
+	copy(cache, "dyld_v1  arm64e")
+	id, err := hex.DecodeString(macCacheUUID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	copy(cache[0x58:], id)
+	le.PutUint32(cache[0x10:], 0x200)
+	le.PutUint32(cache[0x14:], 1)
+	le.PutUint64(cache[0x200:], base)
+	le.PutUint64(cache[0x208:], uint64(len(text)))
+	le.PutUint64(cache[0x210:], 4096)
+	le.PutUint32(cache[0x21c:], 5)
+	le.PutUint32(cache[0x1c0:], 0x300)
+	le.PutUint32(cache[0x1c4:], 1)
+	le.PutUint64(cache[0x300:], base)
+	le.PutUint32(cache[0x318:], 0x400)
+	copy(cache[0x400:], "/System/Library/PrivateFrameworks/BluetoothAudio.framework/Versions/A/BluetoothAudio")
+	copy(cache[4096:], text)
+	if err := os.WriteFile(path, cache, 0644); err != nil {
+		t.Fatal(err)
+	}
+	for pass := 0; pass < 2; pass++ {
+		if err := patchCache(dir); err != nil {
+			t.Fatal(err)
+		}
+		got, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		le.PutUint32(cache[4100:], p.words[0])
+		le.PutUint32(cache[4104:], p.words[1])
+		if !bytes.Equal(got, cache) {
+			t.Fatalf("unexpected cache contents after pass %d", pass)
+		}
+	}
+	put(4, p.words[0])
+	put(8, p.words[1])
+	if q, ok := macHFPDelay(text, base); !ok || !slices.Equal(q.words, p.words) {
+		t.Fatal("not idempotent")
+	}
+	for _, i := range []int{0, 4, 8, 68, 152, 256} {
+		text[i] ^= 1
+		if _, ok := macHFPDelay(text, base); ok {
+			t.Fatalf("matched modified offset %d", i)
+		}
+		text[i] ^= 1
+	}
+}
