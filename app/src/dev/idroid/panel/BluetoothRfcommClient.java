@@ -8,8 +8,9 @@ import java.nio.ByteBuffer;
 import java.util.Arrays;
 
 /**
- * Head-unit side of Wireless iAP discovery. Bluetooth Core Vol 3 B, SDP
- * ServiceSearchAttribute transaction for the device UUID used by 24B156.
+ * Accessory side of a service lookup. Bluetooth Core Vol 3 B, SDP
+ * ServiceSearchAttribute transaction, by default for the Wireless iAP device
+ * UUID used by 24B156. Its channel is RFCOMM's, any other service has a PSM.
  * Request the two attributes needed to identify the service and its channel.
  */
 final class BluetoothRfcommClient {
@@ -17,18 +18,27 @@ final class BluetoothRfcommClient {
             (byte) 0xde,(byte) 0xca,(byte) 0xde,(byte) 0xaf,(byte) 0xde,(byte) 0xca,(byte) 0xca,(byte) 0xfe};
     private static final int CHUNK = 192, LIMIT = 4096;
     private final ByteArrayOutputStream list = new ByteArrayOutputStream();
+    private final byte[] service;
+    private final boolean serial;
     private int transaction;
     private byte[] continuation = new byte[0];
 
+    BluetoothRfcommClient() { this(DEVICE_UUID, true); }
+
+    BluetoothRfcommClient(byte[] service, boolean serial) {
+        this.service = service;
+        this.serial = serial;
+    }
+
     private static void require(boolean valid) throws IOException {
-        if (!valid) throw new IOException("Invalid Wireless iAP service response");
+        if (!valid) throw new IOException("Invalid service response");
     }
 
     byte[] query() throws IOException {
         require(transaction < 64);
         ByteBuffer b = ByteBuffer.allocate(35 + continuation.length);
         b.put((byte) 6).putShort((short) ++transaction).putShort((short) (b.capacity() - 5));
-        b.put(new byte[]{0x35,17,0x1c}).put(DEVICE_UUID).putShort((short) CHUNK);
+        b.put(new byte[]{0x35,17,0x1c}).put(service).putShort((short) CHUNK);
         b.put(new byte[]{0x35,6,9,0,1,9,0,4});
         b.put((byte) continuation.length).put(continuation);
         return b.array();
@@ -72,18 +82,25 @@ final class BluetoothRfcommClient {
                     require(!device && classes.remaining() == 17 && classes.get() == 0x1c);
                     byte[] uuid = new byte[16];
                     classes.get(uuid);
-                    require(Arrays.equals(uuid, DEVICE_UUID));
+                    require(Arrays.equals(uuid, service));
                     device = true;
                 } else if (id == 4) {
                     require(channel < 0);
                     ByteBuffer protocols = sequence(attributes);
                     ByteBuffer l2cap = sequence(protocols);
                     require(uuid16(l2cap) == 0x0100);
+                    if (!serial) {
+                        // A dynamic PSM: odd, with an even upper byte (Core Vol 3 A, 4.2).
+                        require(l2cap.remaining() == 3 && l2cap.get() == 9);
+                        channel = l2cap.getShort() & 65535;
+                        require(channel > 0x1000 && (channel & 0x101) == 1 && !protocols.hasRemaining());
+                        continue;
+                    }
                     if (l2cap.hasRemaining())
                         require(l2cap.remaining() == 3 && l2cap.get() == 9 && l2cap.getShort() == 3);
-                    ByteBuffer serial = sequence(protocols);
-                    require(uuid16(serial) == 3 && serial.remaining() == 2 && serial.get() == 8);
-                    channel = serial.get() & 255;
+                    ByteBuffer rfcomm = sequence(protocols);
+                    require(uuid16(rfcomm) == 3 && rfcomm.remaining() == 2 && rfcomm.get() == 8);
+                    channel = rfcomm.get() & 255;
                     require(channel >= 1 && channel <= 30 && !protocols.hasRemaining());
                 } else {
                     throw new IOException("Unexpected SDP attribute");

@@ -125,6 +125,7 @@ final class BluetoothOutput implements BluetoothSink.Output, Runnable {
             StructPollfd[] fds = headset == null ? new StructPollfd[]{p} : new StructPollfd[]{p, news};
             byte[] data = new byte[BluetoothSink.MTU + 5];
             long checkAt = 0;
+            long headsetAt = headset == null ? Long.MAX_VALUE : 0;
             long discoverAt = car == null || !CarPlay.enabled(context) ? Long.MAX_VALUE
                     : SystemClock.elapsedRealtime() + 1500;
             while (!stopped && generation == Kernel.generation()) {
@@ -152,6 +153,11 @@ final class BluetoothOutput implements BluetoothSink.Output, Runnable {
                     rfcommLive = car.hasAttachedSocket();
                 }
                 if (headset != null) headset.pump(sink);
+                if (headsetAt == 0 && sink.opened()) headsetAt = now + 300;
+                else if (headsetAt != 0 && now >= headsetAt) {
+                    headsetAt = Long.MAX_VALUE;
+                    sink.startHeadset();
+                }
                 // Poll at 10 ms only while RFCOMM is actively streaming iAP2; once the head unit
                 // hands off to Wi-Fi CarPlay and drops RFCOMM, drop back to 250 ms to avoid
                 // 100 Hz idle wakeups while the virtual ACL stays open.

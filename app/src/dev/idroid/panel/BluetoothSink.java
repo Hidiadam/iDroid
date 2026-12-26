@@ -21,14 +21,16 @@ final class BluetoothSink {
     /**
      * The control channel of the real headset that plays this audio. The
      * guest talks to the headset itself, which reports its own model and
-     * features. Report the result of open, messages and a disconnection
+     * features. Either end may open the channel: 24B156 connects to older
+     * models and publishes a service that newer models connect to.
+     * Report the result of open, messages and a disconnection
      * on the thread that calls receive, and never from inside a callback.
      */
     interface Headset {
         // The headset's Device ID: specification, vendor ID source, vendor,
         // product and version (Device ID Profile 1.3, 5).
         int[] identity();
-        void open(); // answered by headsetOpened
+        void open(); // answered by headsetOpened, also when the sink starts it
         void send(byte[] message) throws IOException;
         void close();
     }
@@ -46,6 +48,8 @@ final class BluetoothSink {
     private final boolean audio;
     private BluetoothRfcommClient client;
     private boolean reconnectCarPlay;
+    private int guestPsm; // the guest's own control service, while this end connects to it
+    private boolean headsetGone;
     private int serverChannel;
     private int identifier;
     private byte[] configuration;
@@ -89,6 +93,11 @@ final class BluetoothSink {
     // The real headset accepted or refused the channel the guest asked for.
     void headsetOpened(boolean accepted) throws IOException {
         Channel ch = channel(HEADSET);
+        if (guestPsm != 0) {
+            if (accepted) connectToGuest(ch, guestPsm);
+            else guestPsm = 0;
+            return;
+        }
         if (ch.opening == 0) return; // the guest gave up meanwhile
         int id = ch.opening, remote = ch.remote;
         ch.opening = 0;
@@ -112,9 +121,22 @@ final class BluetoothSink {
 
     void headsetClosed() throws IOException {
         Channel ch = channel(HEADSET);
+        if (guestPsm != 0) headsetGone = true; // the guest's answer is still to come
         if (ch.remote == 0 || ch.opening != 0 || ch.closing != 0) return;
         ch.closing = nextId();
         signal(6, ch.closing, bytes(ch.remote, ch.remote >> 8, ch.local, 0));
+    }
+
+    /** True while the guest's audio connection is set up. */
+    boolean opened() { return opened; }
+
+    // Called once, after the guest had the chance to open the channel. With
+    // its AACPServerConnection feature 24B156 leaves that to the headset.
+    void startHeadset() throws IOException {
+        Channel ch = channel(HEADSET);
+        if (client != null || ch.remote != 0 || ch.pending != 0) return;
+        client = new BluetoothRfcommClient(GUEST_CONTROL_UUID, false);
+        connectToGuest(channel(SDP_CLIENT), 1);
     }
 
     // Called once on the selected head unit's serial-only ACL. Give iOS
@@ -174,7 +196,7 @@ final class BluetoothSink {
 
     private void connectToGuest(Channel ch, int psm) throws IOException {
         ch.pending = nextId();
-        signal(2, ch.pending, bytes(psm,0,ch.local,0));
+        signal(2, ch.pending, bytes(psm,psm >> 8,ch.local,0));
     }
 
     private void configuration(Channel ch, int remote) throws IOException {
@@ -187,12 +209,15 @@ final class BluetoothSink {
     private void responseFromGuest(int id, byte[] p) throws IOException {
         require(p.length == 8);
         Channel ch = channel(le(p, 2));
-        require((ch.local == SDP_CLIENT || ch.local == RFCOMM) && ch.pending == id && ch.remote == 0);
+        require((ch.local == SDP_CLIENT || ch.local == RFCOMM || ch.local == HEADSET)
+                && ch.pending == id && ch.remote == 0);
         int result = le(p, 4);
         if (result == 1) return; // pending
+        if (ch.local == HEADSET) guestPsm = 0;
         if (result != 0) {
             ch.pending = 0;
             if (ch.local == RFCOMM) serverChannel = 0;
+            if (ch.local == HEADSET) headset.close();
             advanceCarPlayRestart();
             return;
         }
@@ -200,6 +225,7 @@ final class BluetoothSink {
         require(remote >= 0x40 && le(p, 6) == 0);
         for (Channel other : channels) require(remote != other.remote);
         configuration(ch, remote);
+        if (ch.local == HEADSET && headsetGone) headsetClosed();
     }
 
     private void discoveryResponse(Channel ch, byte[] data) throws IOException {
@@ -210,6 +236,14 @@ final class BluetoothSink {
         }
         ch.closing = nextId();
         signal(6, ch.closing, bytes(ch.remote, ch.remote >> 8, ch.local, 0));
+        if (headset != null) {
+            Channel control = channel(HEADSET);
+            if (found > 0 && control.remote == 0) {
+                guestPsm = found;
+                headset.open(); // the guest gets the channel only if the headset accepts it
+            }
+            return;
+        }
         Channel serial = channel(RFCOMM);
         if (!reconnectCarPlay && found > 0 && serial.remote == 0 && serial.pending == 0 && serial.closing == 0) {
             serverChannel = found;
@@ -299,7 +333,7 @@ final class BluetoothSink {
         if (psm != 1 && !(audio && psm == 0x19) && !serial && !toHeadset) result = 2; // PSM not supported
         else if (remote < 0x40) result = 6;
         else {
-            if (ch.remote != 0 || ch.pending != 0) result = 4;
+            if (ch.remote != 0 || ch.pending != 0 || (toHeadset && guestPsm != 0)) result = 4;
             for (Channel other : channels) if (other.remote == remote) result = 7;
         }
         if (result == 0 && toHeadset) {
@@ -433,6 +467,9 @@ final class BluetoothSink {
     // Control service of Apple and Beats headsets, on a fixed L2CAP channel.
     private static final byte[] CONTROL_UUID = bytes(
             0x74,0xec,0x21,0x72, 0x0b,0xad,0x4d,0x01, 0x8f,0x77,0x99,0x7b, 0x2b,0xe0,0x72,0x2a);
+    // The guest's end of the same service, for headsets that connect to it.
+    private static final byte[] GUEST_CONTROL_UUID = bytes(
+            0x1f,0xf3,0x19,0x36, 0x57,0x2e,0x4b,0x36, 0xa2,0xbf,0xb2,0x40, 0x9b,0x1a,0xa6,0xf4);
     private static final byte[][] CONTROL = {
             bytes(9,0,0, 10,0,1,0,4),
             append(bytes(9,0,1, 0x35,17,0x1c), CONTROL_UUID),

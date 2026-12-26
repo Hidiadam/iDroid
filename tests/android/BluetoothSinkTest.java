@@ -134,6 +134,87 @@ public final class BluetoothSinkTest implements BluetoothSink.Output {
         acceptHeadset(37);
     }
 
+    private static final byte[] GUEST_CONTROL_UUID = bytes(
+            0x1f,0xf3,0x19,0x36, 0x57,0x2e,0x4b,0x36, 0xa2,0xbf,0xb2,0x40, 0x9b,0x1a,0xa6,0xf4);
+
+    private static byte[] guestControl(int psm) {
+        return join(bytes(0x35,37, 0x35,35, 9,0,1,0x35,17,0x1c), GUEST_CONTROL_UUID,
+                bytes(9,0,4,0x35,8, 0x35,6,0x19,1,0,9,psm >> 8,psm));
+    }
+
+    private void findGuestControl(byte[] answer) throws IOException {
+        sink.startHeadset();
+        expect(1, 2,1,4,0, 1,0,68,0);
+        sink.startHeadset(); // only once
+        accept(1, 68, 128);
+        check(Arrays.equals(reply(384), join(bytes(6,0,1,0,30, 0x35,17,0x1c), GUEST_CONTROL_UUID,
+                bytes(0,192, 0x35,6,9,0,1,9,0,4, 0))));
+        sink.receive(packet(68, answer));
+        expect(1, 6,3,4,0, 128,1,68,0);
+        send(1, 7,3,4,0, 128,1,68,0);
+        check(replies.isEmpty());
+    }
+
+    private static void connectsToGuest() throws IOException {
+        Headset real = new Headset();
+        BluetoothSinkTest test = new BluetoothSinkTest(real);
+        test.findGuestControl(fragment(1, guestControl(0x100d), 0));
+        check(real.opens == 1);
+        test.send(1, 2,31,4,0, 1,0x10,69,1); // the guest's own attempt comes too late
+        test.expect(1, 3,31,8,0, 0,0,69,1,4,0,0,0);
+        test.sink.headsetOpened(true);
+        test.expect(1, 2,4,4,0, 0x0d,0x10,69,0);
+        check(!test.sink.headsetReady());
+        test.accept(4, 69, 129);
+        check(test.sink.headsetReady());
+        test.send(69, 1,2,3);
+        check(Arrays.equals(real.sent, bytes(1,2,3)));
+        test.sink.headsetMessage(bytes(4,5));
+        test.expect(385, 4,5);
+        test.sink.headsetClosed();
+        test.expect(1, 6,6,4,0, 129,1,69,0);
+        test.send(1, 7,6,4,0, 129,1,69,0);
+        test.acceptHeadset(33); // the guest can still open one itself
+
+        real = new Headset();
+        test = new BluetoothSinkTest(real);
+        test.findGuestControl(fragment(1, bytes(0x35,0), 0)); // no such service
+        check(real.opens == 0);
+        test.acceptHeadset(33);
+
+        real = new Headset();
+        test = new BluetoothSinkTest(real);
+        test.findGuestControl(fragment(1, guestControl(0x100d), 0));
+        test.sink.headsetOpened(false); // the headset refuses: the guest is not asked
+        check(test.replies.isEmpty());
+        test.acceptHeadset(33);
+
+        real = new Headset();
+        test = new BluetoothSinkTest(real);
+        test.findGuestControl(fragment(1, guestControl(0x100d), 0));
+        test.sink.headsetOpened(true);
+        test.expect(1, 2,4,4,0, 0x0d,0x10,69,0);
+        test.send(1, 3,4,8,0, 0,0,69,0,2,0,0,0); // the guest refuses
+        check(real.closes == 1 && test.replies.isEmpty());
+
+        real = new Headset();
+        test = new BluetoothSinkTest(real);
+        test.findGuestControl(fragment(1, guestControl(0x100d), 0));
+        test.sink.headsetOpened(true);
+        test.expect(1, 2,4,4,0, 0x0d,0x10,69,0);
+        test.sink.headsetClosed(); // the headset goes away before the guest answers
+        check(test.replies.isEmpty());
+        test.send(1, 3,4,8,0, 129,1,69,0,0,0,0,0);
+        check(test.reply(1)[0] == 4);
+        test.expect(1, 6,6,4,0, 129,1,69,0);
+
+        for (int psm : new int[]{0x19, 0x100c, 0x110d}) {
+            BluetoothRfcommClient invalid = new BluetoothRfcommClient(GUEST_CONTROL_UUID, false);
+            invalid.query();
+            refusesSdp(invalid, fragment(1, guestControl(psm), 0));
+        }
+    }
+
     private static void pace() {
         BluetoothPace pace = new BluetoothPace(48000);
         short[] pcm = new short[2 * 1920];
@@ -623,6 +704,7 @@ public final class BluetoothSinkTest implements BluetoothSink.Output {
         headset.headsetRecords();
         headset.headsetChannel(real);
         headset.stream();
+        connectsToGuest();
         pace();
         BluetoothSinkTest accessory = new BluetoothSinkTest(true);
         accessory.accessoryDiscovery();
