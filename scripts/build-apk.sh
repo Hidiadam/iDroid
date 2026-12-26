@@ -271,6 +271,11 @@ if [ -f build/guest-installer/idroid-mac-input ]; then
 else
   echo "build-apk.sh: no build/guest-installer/idroid-mac-input"
 fi
+if [ -f build/guest-location/idroid-location-mac ]; then
+  cp build/guest-location/idroid-location-mac "$O/assets/daemons-mac/idroid-location"
+else
+  echo "build-apk.sh: no build/guest-location/idroid-location-mac"
+fi
 (cd "$O" && zip -q -r base.apk assets/daemons-mac)
 if [ -d build/guest-installer/share ]; then
   mkdir -p "$O/assets/share"

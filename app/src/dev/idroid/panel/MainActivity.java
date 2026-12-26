@@ -1618,7 +1618,8 @@ public class MainActivity extends Activity {
         else registerReceiver(ringerMode, ringer);
         if (external != null) external.start();
         if (Device.current(this) == Device.PHONE) motionLink = MotionLink.start(this);
-        if (Device.current(this).ios()) LocationLink.start(this);  // while iDroid is in front (where the permission is granted)
+        Device cur = Device.current(this);
+        if (cur.ios() || cur == Device.MAC) LocationLink.start(this);  // while iDroid is in front (where the permission is granted)
         CellularLink.start(this);  // the same for the phone's SIM cards, where the user turned that on
         // What iOS puts in On My iPhone > Send to Android, in Download/iOS.
         if (Device.current(this).ios()) SendToAndroid.start(this);
@@ -1733,9 +1734,10 @@ public class MainActivity extends Activity {
         if (request == CameraLink.REQUEST && camera != null)
             camera.permissionResult(results.length != 0 && results[0] == android.content.pm.PackageManager.PERMISSION_GRANTED);
         else if (request == LocationLink.REQUEST) {
-            if (Device.current(this).ios())
+            Device cur = Device.current(this);
+            if (cur.ios() || cur == Device.MAC)
                 LocationLink.start(this);
-            else if (Device.current(this) == Device.MAC)
+            if (cur == Device.MAC)
                 WifiLink.refresh();
         } else if (request == BluetoothPower.PERMISSION)
             bluetooth.permissionResult(results.length > 0);
