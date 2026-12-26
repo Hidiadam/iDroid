@@ -36,6 +36,104 @@ public final class BluetoothSinkTest implements BluetoothSink.Output {
         }, audio) : new BluetoothSink(this);
     }
 
+    private static final byte[] CONTROL_UUID = bytes(
+            0x74,0xec,0x21,0x72, 0x0b,0xad,0x4d,0x01, 0x8f,0x77,0x99,0x7b, 0x2b,0xe0,0x72,0x2a);
+
+    private static final class Headset implements BluetoothSink.Headset {
+        int opens, closes;
+        byte[] sent;
+        @Override public int[] identity() { return new int[]{0x103, 1, 0x1234, 0x5678, 0x9abc}; } // made up
+        @Override public void open() { ++opens; }
+        @Override public void send(byte[] message) { sent = message; }
+        @Override public void close() { ++closes; }
+    }
+
+    private BluetoothSinkTest(Headset headset) { sink = new BluetoothSink(this, headset); }
+
+    private static byte[] join(byte[]... parts) {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        for (byte[] part : parts) out.write(part, 0, part.length);
+        return out.toByteArray();
+    }
+
+    private void headsetRecords() throws IOException {
+        open(64, 1);
+        send(64, 2,0,1,0,8, 0x35,3,0x19,0x12,0,0,20,0);
+        expect(321, 3,0,1,0,9, 0,1,0,1, 0,1,0,3, 0);
+        send(64, 4,0,2,0,14, 0,1,0,3,3,0, 0x35,5,10,0,0,255,255,0);
+        expect(321, 5,0,2,0,64, 0,61,0x35,59, 9,0,0,10,0,1,0,3, 9,0,1,0x35,3,0x19,0x12,0,
+                9,0,5,0x35,3,0x19,0x10,2, 9,2,0,9,1,3, 9,2,1,9,0x12,0x34, 9,2,2,9,0x56,0x78,
+                9,2,3,9,0x9a,0xbc, 9,2,4,0x28,1, 9,2,5,9,0,1, 0);
+        send(64, 4,0,3,0,15, 0,1,0,3,3,0, 0x35,6,9,2,1,9,2,2,0);
+        expect(321, 5,0,3,0,17, 0,14,0x35,12, 9,2,1,9,0x12,0x34, 9,2,2,9,0x56,0x78, 0);
+        sink.receive(packet(64, join(bytes(2,0,4,0,22, 0x35,17,0x1c), CONTROL_UUID, bytes(0,20,0))));
+        expect(321, 3,0,4,0,9, 0,1,0,1, 0,1,0,4, 0);
+        sink.receive(packet(64, join(bytes(6,0,5,0,27, 0x35,17,0x1c), CONTROL_UUID,
+                bytes(3,0, 0x35,3,9,0,4, 0))));
+        expect(321, 7,0,5,0,20, 0,17,0x35,15,0x35,13, 9,0,4,0x35,8, 0x35,6,0x19,1,0,9,0x10,1, 0);
+    }
+
+    private void acceptHeadset(int id) throws IOException {
+        send(1, 2,id,4,0, 1,0x10,69,1);
+        expect(1, 3,id,8,0, 69,0,69,1,1,0,0,0); // pending until the headset answers
+        check(!sink.headsetReady());
+        sink.headsetOpened(true);
+        expect(1, 3,id,8,0, 69,0,69,1,0,0,0,0);
+        byte[] cfg = reply(1);
+        check(Arrays.equals(cfg, bytes(4,cfg[1],8,0, 69,1,0,0,1,2,0xe8,3)));
+        send(1, 4,10,8,0, 69,0,0,0,1,2,0,2);
+        expect(1, 5,10,6,0, 69,1,0,0,0,0);
+        send(1, 5,cfg[1],6,0, 69,0,0,0,0,0);
+        check(sink.headsetReady() && replies.isEmpty());
+    }
+
+    private void headsetChannel(Headset headset) throws IOException {
+        send(1, 2,30,4,0, 1,0x10,69,1);
+        expect(1, 3,30,8,0, 69,0,69,1,1,0,0,0);
+        rejects(packet(69, bytes(1)));
+        rejects(packet(1, bytes(4,9,4,0, 69,0,0,0))); // not accepted yet
+        sink.headsetOpened(false);
+        expect(1, 3,30,8,0, 0,0,69,1,4,0,0,0);
+        send(1, 2,31,4,0, 1,0x10,69,1);
+        expect(1, 3,31,8,0, 69,0,69,1,1,0,0,0);
+        send(1, 6,32,4,0, 69,0,69,1); // the guest gives up first
+        expect(1, 7,32,4,0, 69,0,69,1);
+        check(headset.opens == 2 && headset.closes == 1);
+        sink.headsetOpened(true);
+        check(replies.isEmpty());
+
+        acceptHeadset(33);
+        byte[] message = new byte[512];
+        for (int i = 0; i < message.length; ++i) message[i] = (byte) (i / 3);
+        sink.receive(packet(69, message));
+        check(Arrays.equals(headset.sent, message));
+        sink.headsetMessage(message);
+        check(Arrays.equals(reply(325), message));
+        send(1, 2,34,4,0, 1,0x10,70,1); // one channel at a time
+        expect(1, 3,34,8,0, 0,0,70,1,4,0,0,0);
+
+        // The headset hangs up. Late guest messages do not end the audio link.
+        sink.headsetClosed();
+        byte[] end = reply(1);
+        check(Arrays.equals(end, bytes(6,end[1],4,0, 69,1,69,0)));
+        headset.sent = null;
+        send(69, 1,2,3);
+        sink.headsetClosed();
+        check(headset.sent == null && replies.isEmpty() && !sink.headsetReady());
+        send(1, 7,end[1],4,0, 69,1,69,0);
+
+        acceptHeadset(35);
+        int before = headset.closes;
+        sink.headsetMessage(new byte[513]); // more than the guest can receive
+        end = reply(1);
+        check(end[0] == 6 && headset.closes == before + 1);
+        send(1, 6,36,4,0, 69,0,69,1); // crossed disconnection
+        expect(1, 7,36,4,0, 69,0,69,1);
+        send(1, 7,end[1],4,0, 69,1,69,0);
+        check(replies.isEmpty() && pauses == 0);
+        acceptHeadset(37);
+    }
+
     @Override public void send(byte[] pdu) { replies.add(pdu); }
     @Override public void pause() { ++pauses; }
     @Override public void play(int hz, short[] pcm, int count) {
@@ -496,6 +594,11 @@ public final class BluetoothSinkTest implements BluetoothSink.Output {
         test.sink.startCarPlayClient();
         test.discovery();
         test.stream();
+        Headset real = new Headset();
+        BluetoothSinkTest headset = new BluetoothSinkTest(real);
+        headset.headsetRecords();
+        headset.headsetChannel(real);
+        headset.stream();
         BluetoothSinkTest accessory = new BluetoothSinkTest(true);
         accessory.accessoryDiscovery();
         accessory.accessoryStream();

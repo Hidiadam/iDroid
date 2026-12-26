@@ -619,6 +619,17 @@ its actual routes before each write. Android controls encoding and
 transmission to the physical headset. This covers media playback only.
 There is no call audio, microphone, AVRCP or LE Audio support.
 
+Apple and Beats headsets also have a control service on L2CAP PSM 0x1001.
+iOS renders Spatial Audio itself, but only offers it once the headset
+reports support there. For such a headset the panel reads its Device ID
+through Android, repeats it in the guest-facing SDP server and opens the
+same service on the real headset when `bluetoothd` asks for it. Messages
+pass through unchanged in both directions and are never logged, so model,
+features and the authenticity check are the headset's own. Android has no
+public API for this. If a hidden call fails or the headset refuses the
+channel, the guest keeps the plain audio sink. The rendered audio still
+takes the SBC path above.
+
 #### Wireless iAP2 over Bluetooth
 
 This transport is on by default on Android 16 or later, as part of

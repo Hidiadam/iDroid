@@ -442,12 +442,18 @@ struct ClassicPairing {
   }
 
   bool receive(int events, int panel) {
-    uint8_t frame[5 + 251] = {2,1,0x20};
-    ssize_t n = recv(panel, frame + 5, 251, MSG_TRUNC);
+    uint8_t data[sizeof pdu];
+    ssize_t n = recv(panel, data, sizeof data, MSG_TRUNC);
     if (n < 0 && (errno == EINTR || errno == EAGAIN)) return true;
-    if (n < 4 || n > 251 || frame[5] + 4 != n || frame[6]) return finish(events);
-    frame[3] = n;
-    return send_event(events, frame, 5 + n);
+    if (n < 4 || n > ssize_t(sizeof data) || (data[0] | data[1] << 8) + 4 != n) return finish(events);
+    // Longer replies of a real headset need the same fragments as the guest's.
+    for (ssize_t at = 0; at < n; at += 251) {
+      uint8_t frame[5 + 251] = {2,1,uint8_t(at ? 0x10 : 0x20)};
+      frame[3] = std::min<ssize_t>(251, n - at);
+      memcpy(frame + 5, data + at, frame[3]);
+      if (!send_event(events, frame, 5 + frame[3])) return false;
+    }
+    return true;
   }
 
   // S is a bonded, connected secure RFCOMM socket for the selected peer.

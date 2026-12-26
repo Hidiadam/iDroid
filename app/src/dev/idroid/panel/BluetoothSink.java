@@ -9,6 +9,7 @@ import java.util.Arrays;
  * One guest-facing A2DP sink with an optional iAP2 accessory. Basic
  * L2CAP and SDP (Core Vol 3 A/B), single-packet AVDTP and SBC (A2DP §4.3).
  * No HCI, service queries or compressed media are forwarded to the radio.
+ * An Apple headset's control messages pass through unchanged, see Headset.
  */
 final class BluetoothSink {
     interface Output {
@@ -17,12 +18,31 @@ final class BluetoothSink {
         void pause();
     }
 
+    /**
+     * The control channel of the real headset that plays this audio. The
+     * guest talks to the headset itself, which reports its own model and
+     * features. Report the result of open, messages and a disconnection
+     * on the thread that calls receive, and never from inside a callback.
+     */
+    interface Headset {
+        // The headset's Device ID: specification, vendor ID source, vendor,
+        // product and version (Device ID Profile 1.3, 5).
+        int[] identity();
+        void open(); // answered by headsetOpened
+        void send(byte[] message) throws IOException;
+        void close();
+    }
+
     static final int MTU = 1000;
-    private static final int SDP = 0x40, SIGNAL = 0x41, MEDIA = 0x42, RFCOMM = 0x43, SDP_CLIENT = 0x44;
+    static final int HEADSET_PSM = 0x1001;
+    private static final int SDP = 0x40, SIGNAL = 0x41, MEDIA = 0x42, RFCOMM = 0x43, SDP_CLIENT = 0x44,
+            HEADSET = 0x45;
     private static final int SEID = 1 << 2;
     private final Output output;
     private final Channel[] channels;
     private final BluetoothRfcomm rfcomm;
+    private final Headset headset;
+    private final byte[][] identity;
     private final boolean audio;
     private BluetoothRfcommClient client;
     private boolean reconnectCarPlay;
@@ -34,16 +54,24 @@ final class BluetoothSink {
     private BluetoothSbc decoder;
     private final short[] pcm = new short[15 * 256];
 
-    BluetoothSink(Output output) { this(output, null); }
+    BluetoothSink(Output output) { this(output, null, true, null); }
+
+    BluetoothSink(Output output, Headset headset) { this(output, null, true, headset); }
 
     BluetoothSink(Output output, BluetoothRfcomm.Factory accessory) {
         this(output, accessory, true);
     }
 
     BluetoothSink(Output output, BluetoothRfcomm.Factory accessory, boolean audio) {
+        this(output, accessory, audio, null);
+    }
+
+    private BluetoothSink(Output output, BluetoothRfcomm.Factory accessory, boolean audio, Headset headset) {
         this.output = output;
         this.audio = audio;
-        channels = new Channel[accessory == null ? 3 : audio ? 4 : 5];
+        this.headset = headset;
+        identity = headset == null ? null : identity(headset.identity());
+        channels = new Channel[headset != null ? 6 : accessory == null ? 3 : audio ? 4 : 5];
         for (int i = 0; i < channels.length; ++i) channels[i] = new Channel(SDP + i);
         rfcomm = accessory == null ? null : new BluetoothRfcomm(toGuest -> {
             // While retiring the old CarPlay channels for a replacement socket, never let
@@ -55,6 +83,38 @@ final class BluetoothSink {
 
     void close() {
         if (rfcomm != null) rfcomm.close();
+        if (headset != null) headset.close();
+    }
+
+    // The real headset accepted or refused the channel the guest asked for.
+    void headsetOpened(boolean accepted) throws IOException {
+        Channel ch = channel(HEADSET);
+        if (ch.opening == 0) return; // the guest gave up meanwhile
+        int id = ch.opening, remote = ch.remote;
+        ch.opening = 0;
+        if (!accepted) ch.remote = 0;
+        signal(3, id, bytes(accepted ? ch.local : 0, 0, remote, remote >> 8, accepted ? 0 : 4, 0, 0, 0));
+        if (accepted) configuration(ch, remote);
+    }
+
+    /** True once the guest can take a message from the headset. */
+    boolean headsetReady() throws IOException { return channel(HEADSET).ready(); }
+
+    void headsetMessage(byte[] message) throws IOException {
+        Channel ch = channel(HEADSET);
+        require(ch.ready());
+        // A message is never split. Without room for it, end just this channel.
+        if (message.length > Math.min(ch.mtu, MTU)) {
+            headset.close();
+            headsetClosed();
+        } else send(ch.remote, message);
+    }
+
+    void headsetClosed() throws IOException {
+        Channel ch = channel(HEADSET);
+        if (ch.remote == 0 || ch.opening != 0 || ch.closing != 0) return;
+        ch.closing = nextId();
+        signal(6, ch.closing, bytes(ch.remote, ch.remote >> 8, ch.local, 0));
     }
 
     // Called once on the selected head unit's serial-only ACL. Give iOS
@@ -159,13 +219,13 @@ final class BluetoothSink {
 
     private static final class Channel {
         final int local;
-        int remote, pending, mtu, closing;
+        int remote, pending, mtu, closing, opening;
         int retiredClosing, retiredRemote;
         boolean configured;
 
         Channel(int local) { this.local = local; }
 
-        boolean ready() { return remote != 0 && configured && pending == 0 && closing == 0; }
+        boolean ready() { return remote != 0 && configured && pending == 0 && closing == 0 && opening == 0; }
     }
 
     private static byte[] bytes(int... values) {
@@ -188,8 +248,8 @@ final class BluetoothSink {
     }
 
     private void send(int cid, byte[] body) throws IOException {
-        require(body.length <= 247);
-        output.send(append(bytes(body.length, 0, cid, cid >> 8), body));
+        require(body.length <= MTU);
+        output.send(append(bytes(body.length, body.length >> 8, cid, cid >> 8), body));
     }
 
     private void signal(int code, int id, byte[] params) throws IOException {
@@ -216,16 +276,17 @@ final class BluetoothSink {
             return;
         }
         Channel ch = channel(cid);
-        // Ignore already-in-flight frames on retiring CarPlay channels (such as the guest's
+        // Ignore already-in-flight frames on retiring channels (such as the guest's
         // RFCOMM UA or an outstanding SDP reply arriving before code 7) so local teardown
         // never aborts the virtual ACL or replacement session.
-        if ((cid == RFCOMM || cid == SDP_CLIENT) && ch.remote != 0 && ch.closing != 0) return;
+        if ((cid == RFCOMM || cid == SDP_CLIENT || cid == HEADSET) && ch.remote != 0 && ch.closing != 0) return;
         require(ch.ready());
         if (cid == MEDIA) media(pdu);
         else {
             byte[] data = Arrays.copyOfRange(pdu, 4, pdu.length);
             if (cid == RFCOMM) rfcomm.receive(data, ch.mtu);
             else if (cid == SDP_CLIENT) discoveryResponse(ch, data);
+            else if (cid == HEADSET) headset.send(data);
             else send(ch.remote, cid == SDP ? service(data, ch.mtu) : avdtp(data));
         }
     }
@@ -233,12 +294,21 @@ final class BluetoothSink {
     private void connect(int id, int psm, int remote) throws IOException {
         int result = 0;
         boolean serial = psm == 3 && rfcomm != null;
-        Channel ch = channel(psm == 1 ? SDP : serial ? RFCOMM : opened ? MEDIA : SIGNAL);
-        if (psm != 1 && !(audio && psm == 0x19) && !serial) result = 2; // PSM not supported
+        boolean toHeadset = psm == HEADSET_PSM && headset != null;
+        Channel ch = channel(psm == 1 ? SDP : serial ? RFCOMM : toHeadset ? HEADSET : opened ? MEDIA : SIGNAL);
+        if (psm != 1 && !(audio && psm == 0x19) && !serial && !toHeadset) result = 2; // PSM not supported
         else if (remote < 0x40) result = 6;
         else {
             if (ch.remote != 0 || ch.pending != 0) result = 4;
             for (Channel other : channels) if (other.remote == remote) result = 7;
+        }
+        if (result == 0 && toHeadset) {
+            // Accept only what the headset accepts. Reaching it takes a moment.
+            signal(3, id, bytes(ch.local, 0, remote, remote >> 8, 1, 0, 0, 0));
+            ch.remote = remote;
+            ch.opening = id;
+            headset.open();
+            return;
         }
         signal(3, id, bytes(result == 0 ? ch.local : 0, 0, remote, remote >> 8, result, 0, 0, 0));
         if (result != 0) return;
@@ -258,7 +328,7 @@ final class BluetoothSink {
         } else if ((client != null || reconnectCarPlay || hasClosingOrRetired()) && code == 7) {
             require(p.length == 4);
             int localCid = le(p, 2);
-            require(localCid == SDP_CLIENT || localCid == RFCOMM);
+            require(localCid == SDP_CLIENT || localCid == RFCOMM || localCid == HEADSET);
             Channel ch = channel(localCid);
             int remoteCid = le(p, 0);
             if (ch.closing == 0 && ch.retiredClosing == id && ch.retiredRemote == remoteCid) {
@@ -277,7 +347,7 @@ final class BluetoothSink {
         } else if (code == 4 || code == 5 || code == 6) {
             require(p.length >= 4);
             Channel ch = channel(le(p, 0));
-            require(ch.remote != 0);
+            require(ch.remote != 0 && (ch.opening == 0 || code == 6));
             boolean ready = ch.ready();
             if (code == 4) { // Configure Request
                 require(le(p, 2) == 0);
@@ -320,8 +390,9 @@ final class BluetoothSink {
                         if (sdpClient.remote == 0 && sdpClient.pending == 0 && sdpClient.closing == 0)
                             client = null;
                     }
-                } else if (ch.local != SDP && ch.local != SDP_CLIENT) reset();
-                ch.remote = ch.pending = ch.closing = 0;
+                } else if (ch.local == HEADSET) headset.close();
+                else if (ch.local != SDP && ch.local != SDP_CLIENT) reset();
+                ch.remote = ch.pending = ch.closing = ch.opening = 0;
                 ch.configured = false;
                 advanceCarPlayRestart();
             }
@@ -359,9 +430,42 @@ final class BluetoothSink {
             bytes(9,1,0, 0x25,12, 'W','i','r','e','l','e','s','s',' ','i','A','P')
     };
 
+    // Control service of Apple and Beats headsets, on a fixed L2CAP channel.
+    private static final byte[] CONTROL_UUID = bytes(
+            0x74,0xec,0x21,0x72, 0x0b,0xad,0x4d,0x01, 0x8f,0x77,0x99,0x7b, 0x2b,0xe0,0x72,0x2a);
+    private static final byte[][] CONTROL = {
+            bytes(9,0,0, 10,0,1,0,4),
+            append(bytes(9,0,1, 0x35,17,0x1c), CONTROL_UUID),
+            bytes(9,0,4, 0x35,8, 0x35,6, 0x19,1,0, 9,HEADSET_PSM >> 8,HEADSET_PSM),
+            bytes(9,0,5, 0x35,3,0x19,0x10,2)
+    };
+
+    private static byte[][] identity(int[] id) {
+        return new byte[][]{
+                bytes(9,0,0, 10,0,1,0,3),
+                bytes(9,0,1, 0x35,3,0x19,0x12,0),
+                bytes(9,0,5, 0x35,3,0x19,0x10,2),
+                bytes(9,2,0, 9,id[0] >> 8,id[0]),
+                bytes(9,2,1, 9,id[2] >> 8,id[2]),
+                bytes(9,2,2, 9,id[3] >> 8,id[3]),
+                bytes(9,2,3, 9,id[4] >> 8,id[4]),
+                bytes(9,2,4, 0x28,1),
+                bytes(9,2,5, 9,id[1] >> 8,id[1])
+        };
+    }
+
+    // A search matches a record that holds the UUID anywhere (Core Vol 3 B, 2.6).
+    private static boolean contains(byte[][] record, byte[] uuid) {
+        if (record == null) return false;
+        for (byte[] attribute : record)
+            for (int i = 3; i + uuid.length <= attribute.length; ++i)
+                if (Arrays.equals(Arrays.copyOfRange(attribute, i, i + uuid.length), uuid)) return true;
+        return false;
+    }
+
     // The guest may read just ProtocolDescriptorList instead of all
     // attributes. Match individual uint16 IDs and ordered uint32 ranges.
-    private static byte[] accessoryAttributes(byte[] request, int start) {
+    private static byte[] select(byte[][] attributes, byte[] request, int start) {
         int end = request.length - 1;
         if (start + 2 >= end || request[start] != 0x35 || (request[start + 1] & 255) != end - start - 2
                 || request[end] != 0) return null;
@@ -374,7 +478,7 @@ final class BluetoothSink {
             if (lo <= previous || hi < lo) return null;
             previous = hi;
             i += kind == 9 ? 2 : 4;
-            for (byte[] attribute : ACCESSORY) {
+            for (byte[] attribute : attributes) {
                 int id = be(attribute, 1);
                 if (lo <= id && id <= hi) record = append(record, attribute);
             }
@@ -383,18 +487,19 @@ final class BluetoothSink {
     }
 
     private static byte[] sequence(byte[] data) {
-        return append(bytes(0x35, data.length), data);
+        return append(data.length < 256 ? bytes(0x35, data.length)
+                : bytes(0x36, data.length >> 8, data.length), data);
     }
 
     private static byte[] response(byte[] p, int op, byte[] body) {
-        return append(bytes(op, p[1], p[2], 0, body.length), body);
+        return append(bytes(op, p[1], p[2], body.length >> 8, body.length), body);
     }
 
     private static byte[] attributes(byte[] p, int op, byte[] list, int limit, int mtu) {
         // Only single-response transactions. Account for the SDP header, byte
         // count and empty continuation state in the peer's L2CAP receive MTU.
         if (list.length > limit || list.length + 8 > mtu) return response(p, 1, bytes(0,6));
-        return response(p, op, append(bytes(0,list.length), append(list, bytes(0))));
+        return response(p, op, append(bytes(list.length >> 8, list.length), append(list, bytes(0))));
     }
 
     private static boolean fullRange(byte[] p, int start) {
@@ -406,22 +511,23 @@ final class BluetoothSink {
     // range. Also handle the combined search/attribute query for iAP2.
     private byte[] service(byte[] p, int mtu) throws IOException {
         require(p.length >= 5 && be(p, 3) == p.length - 5);
+        boolean extra = rfcomm != null || headset != null;
         if (p[0] == 4 && p.length >= 11) {
-            if (be(p, 9) < 7 || (rfcomm == null && be(p, 9) < RECORD.length + 2))
+            if (be(p, 9) < 7 || (!extra && be(p, 9) < RECORD.length + 2))
                 return response(p, 1, bytes(0,3));
-            if (rfcomm != null && be(p, 5) == 1 && be(p, 7) == 2) {
-                byte[] list = accessoryAttributes(p, 11);
+            int handle = be(p, 5) == 1 ? be(p, 7) : 0;
+            byte[][] record = handle == 2 && rfcomm != null ? ACCESSORY
+                    : headset == null ? null : handle == 3 ? identity : handle == 4 ? CONTROL : null;
+            if (record != null) {
+                byte[] list = select(record, p, 11);
                 return list == null ? response(p, 1, bytes(0,3)) : attributes(p, 5, list, be(p, 9), mtu);
             }
             if (!fullRange(p, 11)) return response(p, 1, bytes(0,3));
-            if (be(p, 5) == 1) {
-                int handle = be(p, 7);
-                if (handle == 1 && audio) return attributes(p, 5, sequence(RECORD), be(p, 9), mtu);
-            }
+            if (handle == 1 && audio) return attributes(p, 5, sequence(RECORD), be(p, 9), mtu);
             return response(p, 1, bytes(0,2)); // invalid handle
         }
         boolean search = p[0] == 2;
-        if ((search || (rfcomm != null && p[0] == 6)) && p.length >= 13 && p[5] == 0x35) {
+        if ((search || (extra && p[0] == 6)) && p.length >= 13 && p[5] == 0x35) {
             int end = 7 + (p[6] & 255);
             boolean audio = false, accessory;
             if (end == 10 && p[7] == 0x19) {
@@ -429,24 +535,30 @@ final class BluetoothSink {
                 boolean both = uuid == 0x100 || uuid == 0x1002;
                 audio = this.audio && (both || uuid == 0x110b || uuid == 0x110d || uuid == 0x19);
                 accessory = rfcomm != null && (both || uuid == 3);
-            } else if (rfcomm != null && end == 24 && p.length >= 27 && p[7] == 0x1c) {
-                accessory = Arrays.equals(Arrays.copyOfRange(p, 8, end), ACCESSORY_UUID);
+            } else if (extra && end == 24 && p.length >= 27 && p[7] == 0x1c) {
+                accessory = rfcomm != null && Arrays.equals(Arrays.copyOfRange(p, 8, end), ACCESSORY_UUID);
             } else return response(p, 1, bytes(0,3));
+            byte[] uuid = Arrays.copyOfRange(p, 7, end);
+            byte[][][] records = {accessory ? ACCESSORY : null, contains(identity, uuid) ? identity : null,
+                    headset != null && contains(CONTROL, uuid) ? CONTROL : null};
             int limit = be(p, end);
             if (search && limit != 0 && p.length == end + 3 && p[end + 2] == 0) {
-                if (audio && accessory && limit >= 2)
-                    return response(p, 3, bytes(0,2,0,2, 0,1,0,1, 0,1,0,2, 0));
-                if (audio || accessory) return response(p, 3, bytes(0,1,0,1, 0,1,0,audio ? 1 : 2, 0));
-                return response(p, 3, bytes(0,0,0,0,0));
+                byte[] handles = audio ? bytes(0,1,0,1) : bytes();
+                for (int i = 0; i < records.length; ++i)
+                    if (records[i] != null && handles.length / 4 < limit) handles = append(handles, bytes(0,1,0,i + 2));
+                int count = handles.length / 4;
+                return response(p, 3, append(bytes(0,count,0,count), append(handles, bytes(0))));
             }
-            if (!search && limit >= 7 && ((!audio && accessory) || fullRange(p, end + 2))) {
-                byte[] records = audio ? sequence(RECORD) : bytes();
-                if (accessory) {
-                    byte[] list = accessoryAttributes(p, end + 2);
+            boolean other = accessory || records[1] != null || records[2] != null;
+            if (!search && limit >= 7 && ((!audio && other) || fullRange(p, end + 2))) {
+                byte[] lists = audio ? sequence(RECORD) : bytes();
+                for (byte[][] record : records) {
+                    if (record == null) continue;
+                    byte[] list = select(record, p, end + 2);
                     if (list == null) return response(p, 1, bytes(0,3));
-                    records = append(records, list);
+                    lists = append(lists, list);
                 }
-                return attributes(p, 7, sequence(records), limit, mtu);
+                return attributes(p, 7, sequence(lists), limit, mtu);
             }
         }
         return response(p, 1, bytes(0,3)); // unsupported request syntax

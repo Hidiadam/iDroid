@@ -511,6 +511,18 @@ int main() {
   Bytes frame(11);
   assert(ready(rx) && read(rx, frame.data(), frame.size()) == 11);
   assert(frame == Bytes({2,1,32,6,0,2,0,65,0,2,1}));
+  // A headset's long reply reaches the guest in ACL fragments of 251 bytes.
+  Bytes reply(4 + 600, 7);
+  reply[0] = 600 & 255, reply[1] = 600 >> 8, reply[2] = 69, reply[3] = 1;
+  send_bytes(offer, reply);
+  Bytes joined;
+  for (unsigned size : {251, 251, 102}) {
+    Bytes part(5 + size);
+    assert(ready(rx) && read(rx, part.data(), part.size()) == ssize_t(part.size()));
+    assert(Bytes(part.begin(), part.begin() + 5) == Bytes({2,1,uint8_t(joined.empty() ? 32 : 16),uint8_t(size),0}));
+    joined.insert(joined.end(), part.begin() + 5, part.end());
+  }
+  assert(joined == reply && !ready(rx, 25));
   close(offer);
   assert(event(rx) == down);
   auto resume = [&](bool saved, bool reported = false, bool serial = false) {

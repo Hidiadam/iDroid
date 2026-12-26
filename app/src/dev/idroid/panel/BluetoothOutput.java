@@ -106,13 +106,21 @@ final class BluetoothOutput implements BluetoothSink.Output, Runnable {
     }
 
     @Override public void run() {
-        BluetoothSink sink = car == null ? new BluetoothSink(this) : new BluetoothSink(this, car, false);
+        // Look before the guest searches our records. Its first packets wait
+        // in the socket meanwhile.
+        BluetoothHeadset headset = car == null && !stopped && keySize(context, device) != 0
+                ? BluetoothHeadset.find(context, device) : null;
+        BluetoothSink sink = car != null ? new BluetoothSink(this, car, false)
+                : headset != null ? new BluetoothSink(this, headset) : new BluetoothSink(this);
         if (car != null) car.attachOwner();
         try (LocalSocket owned = socket) {
             StructPollfd p = new StructPollfd();
             p.fd = fd;
             p.events = (short) OsConstants.POLLIN;
-            StructPollfd[] fds = {p};
+            StructPollfd news = new StructPollfd();
+            news.events = (short) OsConstants.POLLIN;
+            if (headset != null) news.fd = headset.wake();
+            StructPollfd[] fds = headset == null ? new StructPollfd[]{p} : new StructPollfd[]{p, news};
             byte[] data = new byte[BluetoothSink.MTU + 5];
             long checkAt = 0;
             long discoverAt = car == null || !CarPlay.enabled(context) ? Long.MAX_VALUE
@@ -141,10 +149,11 @@ final class BluetoothOutput implements BluetoothSink.Output, Runnable {
                     }
                     rfcommLive = car.hasAttachedSocket();
                 }
+                if (headset != null) headset.pump(sink);
                 // Poll at 10 ms only while RFCOMM is actively streaming iAP2; once the head unit
                 // hands off to Wi-Fi CarPlay and drops RFCOMM, drop back to 250 ms to avoid
                 // 100 Hz idle wakeups while the virtual ACL stays open.
-                if (Os.poll(fds, rfcommLive ? 10 : 250) == 0) continue;
+                if (Os.poll(fds, rfcommLive ? 10 : 250) == 0 || p.revents == 0) continue;
                 if (p.revents != OsConstants.POLLIN) break;
                 int n = Os.read(fd, data, 0, data.length);
                 if (n <= 0 || n == data.length || stopped) break;
@@ -154,6 +163,7 @@ final class BluetoothOutput implements BluetoothSink.Output, Runnable {
             // Peer closed, invalid packet or lost permission. Drop the guest link.
         } finally {
             sink.close();
+            if (headset != null) headset.release();
             stop();
         }
     }
