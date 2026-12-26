@@ -541,25 +541,26 @@ Sys location_value(const uint64_t* a, bool blocking_wait, ThreadHost* th) {
   return copy_out(a[3], &sz, sizeof sz) ? Sys::ok() : Sys::fail(d::EFAULT_);
 }
 
-// net.idroid.location.demand: whether any guest client currently wants location fixes (u32 0/1),
-// written by guest/location (entitled via sensors::kReaderEntitlement) and forwarded to the
-// host panel as 'IDSR' sensor kLocation so Android only subscribes to LocationManager on demand.
+// net.idroid.location.demand: guest location demand tier (u32: 0 off, 1 balanced, 2 high
+// accuracy), written by guest/location (entitled via sensors::kReaderEntitlement) and forwarded
+// to the host panel as 'IDSR' sensor kLocation so Android only subscribes to LocationManager
+// on demand with the requested accuracy tier.
 Sys location_demand(const uint64_t* a) {
   if (!location_reader()) return Sys::fail(d::EPERM_);
   if (a[4]) {
     if (a[5] != sizeof(uint32_t)) return Sys::fail(d::EINVAL_);
     uint32_t want = 0;
     if (!copy_in(&want, a[4], sizeof want)) return Sys::fail(d::EFAULT_);
-    uint32_t prev_us = 0;
-    const bool had_prev = hostlink::sensor_interval_of(hostlink::kLocation, &prev_us);
-    const uint32_t next_us = want ? 1000000u : 0u;
-    hostlink::sensor_interval(hostlink::kLocation, next_us);
-    if (!had_prev || (prev_us != 0) != (next_us != 0))
-      logf("ikernel: location: demand -> %u", want ? 1u : 0u);
+    uint32_t prev = 0;
+    const bool had_prev = hostlink::sensor_interval_of(hostlink::kLocation, &prev);
+    const uint32_t next = want > 2u ? 2u : want;
+    hostlink::sensor_interval(hostlink::kLocation, next);
+    if (!had_prev || prev != next)
+      logf("ikernel: location: demand -> %u", next);
   }
   if (!a[3]) return a[2] ? Sys::fail(d::EFAULT_) : Sys::ok();
-  uint32_t cur_us = 0;
-  uint32_t cur = hostlink::sensor_interval_of(hostlink::kLocation, &cur_us) && cur_us != 0 ? 1u : 0u;
+  uint32_t cur = 0;
+  if (!hostlink::sensor_interval_of(hostlink::kLocation, &cur)) cur = 0;
   if (!a[2]) {
     uint64_t sz = sizeof cur;
     return copy_out(a[3], &sz, sizeof sz) ? Sys::ok() : Sys::fail(d::EFAULT_);
