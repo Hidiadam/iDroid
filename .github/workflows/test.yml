@@ -224,7 +224,7 @@ jobs:
             app/src/dev/idroid/panel/BluetoothDiscovery.java tests/android/BluetoothDiscoveryTest.java \
             app/src/dev/idroid/panel/BluetoothAttributes.java tests/android/BluetoothAttributesTest.java \
             app/src/dev/idroid/panel/BluetoothSbc.java app/src/dev/idroid/panel/BluetoothSink.java \
-            app/src/dev/idroid/panel/BluetoothRfcomm.java app/src/dev/idroid/panel/BluetoothRfcommClient.java \
+            app/src/dev/idroid/panel/BluetoothRfcomm.java app/src/dev/idroid/panel/BluetoothRfcommClient.java app/src/dev/idroid/panel/BluetoothPace.java \
             tests/android/BluetoothSinkTest.java tests/android/BluetoothSbcTest.java tests/android/BluetoothRfcommTest.java \
             app/src/dev/idroid/panel/CarPlayRoute.java app/src/dev/idroid/panel/BluetoothHandoff.java tests/android/BluetoothHandoffTest.java \
             app/src/dev/idroid/panel/TorchLinkState.java tests/host/TorchLinkTest.java \

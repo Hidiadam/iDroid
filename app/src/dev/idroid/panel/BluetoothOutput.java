@@ -40,6 +40,8 @@ final class BluetoothOutput implements BluetoothSink.Output, Runnable {
     private volatile boolean stopped;
     private volatile boolean blurred; // the panel has lost its focus since this link opened
     private AudioTrack track;
+    private BluetoothPace pace; // owner thread, as written
+    private int written; // frames, wraps like the playback position
 
     BluetoothOutput(Context context, BluetoothDevice device, LocalSocket socket, BluetoothCarPlay.Session car) {
         this.context = context.getApplicationContext();
@@ -190,8 +192,12 @@ final class BluetoothOutput implements BluetoothSink.Output, Runnable {
                                 .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
                                 .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO)
                                 .setSampleRate(rate).build())
+                        .setBufferSizeInBytes(rate * BluetoothPace.BUFFER_MS / 1000 * 4)
                         .setTransferMode(AudioTrack.MODE_STREAM).build();
                 if (!track.setPreferredDevice(target)) throw new IOException();
+                pace = new BluetoothPace(rate);
+                written = 0;
+                track.setStartThresholdInFrames(pace.keep);
                 track.play();
             }
             player = track;
@@ -199,8 +205,12 @@ final class BluetoothOutput implements BluetoothSink.Output, Runnable {
         // The preferred device is only a hint. Verify the actual routes
         // for every batch, including after the track has started playing.
         List<AudioDeviceInfo> routes = player.getRoutedDevices();
-        if (routes.size() != 1 || !matches(routes.get(0), device) || stopped
-                || player.write(samples, 0, count) != count) throw new IOException();
+        if (routes.size() != 1 || !matches(routes.get(0), device) || stopped) throw new IOException();
+        // Never wait for the player. The guest's next packets would queue up behind it.
+        if (!pace.play(samples, count, written - player.getPlaybackHeadPosition())) return;
+        int n = player.write(samples, 0, count, AudioTrack.WRITE_NON_BLOCKING);
+        if (n < 0) throw new IOException();
+        written += n / 2;
     }
 
     @Override public synchronized void pause() {

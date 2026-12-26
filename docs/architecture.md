@@ -617,6 +617,8 @@ joint-stereo SBC at 44.1 or 48 kHz. Media requires guest encryption.
 The panel decodes the stream to PCM for an Android `AudioTrack` and checks
 its actual routes before each write. Android controls encoding and
 transmission to the physical headset. This covers media playback only.
+The guest sends in real time, also while Android's stream still starts, so
+`BluetoothPace` skips ahead when more than 300 ms are waiting.
 There is no call audio, microphone, AVRCP or LE Audio support.
 
 Apple and Beats headsets also have a control service on L2CAP PSM 0x1001.

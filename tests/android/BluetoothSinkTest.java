@@ -134,6 +134,30 @@ public final class BluetoothSinkTest implements BluetoothSink.Output {
         acceptHeadset(37);
     }
 
+    private static void pace() {
+        BluetoothPace pace = new BluetoothPace(48000);
+        short[] pcm = new short[2 * 1920];
+        Arrays.fill(pcm, (short) 1000);
+        check(pace.play(pcm, pcm.length, 14400) && pcm[pcm.length - 1] == 1000); // 300 ms is fine
+        check(pace.play(pcm, pcm.length, 14401)); // too late: fade out, then skip
+        check(pcm[0] == 1000 && pcm[pcm.length - 1] == 0 && pcm[pcm.length - 100] < 1000);
+        check(!pace.play(pcm, pcm.length, 14000) && !pace.play(pcm, pcm.length, pace.keep + 1));
+        Arrays.fill(pcm, (short) 1000);
+        check(pace.play(pcm, pcm.length, pace.keep)); // fade in again
+        check(pcm[0] == 0 && pcm[1] == 0 && pcm[200] > 0 && pcm[200] < 1000 && pcm[pcm.length - 1] == 1000);
+        check(pace.play(new short[2], 2, 14401)); // shorter than the fade
+
+        // The player starts 2 s late. Afterwards the delay stays short for good.
+        pace = new BluetoothPace(48000);
+        long written = 0, head = 0;
+        for (int ms = 0; ms < 10000; ms += 10) {
+            if (ms >= 2000) head = Math.min(written, head + 480);
+            if (pace.play(new short[960], 960, (int) (written - head))) written += 480;
+            check(written - head <= 24000); // never more than the player holds
+            if (ms > 2500) check(written - head > 0 && written - head <= 14880);
+        }
+    }
+
     @Override public void send(byte[] pdu) { replies.add(pdu); }
     @Override public void pause() { ++pauses; }
     @Override public void play(int hz, short[] pcm, int count) {
@@ -599,6 +623,7 @@ public final class BluetoothSinkTest implements BluetoothSink.Output {
         headset.headsetRecords();
         headset.headsetChannel(real);
         headset.stream();
+        pace();
         BluetoothSinkTest accessory = new BluetoothSinkTest(true);
         accessory.accessoryDiscovery();
         accessory.accessoryStream();
