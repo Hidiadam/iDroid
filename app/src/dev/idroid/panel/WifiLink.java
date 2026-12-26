@@ -2,6 +2,8 @@
 
 package dev.idroid.panel;
 
+import android.app.ActivityManager;
+import android.app.AppOpsManager;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -20,6 +22,8 @@ import android.net.wifi.ScanResult;
 import android.net.wifi.WifiInfo;
 import android.net.wifi.WifiManager;
 import android.os.Build;
+import android.os.SystemClock;
+import android.provider.Settings;
 
 import java.io.EOFException;
 import java.io.File;
@@ -80,6 +84,7 @@ final class WifiLink {
 
     private final Context app;
     private final Object lock = new Object();
+    private final WifiScanGate scanGate = new WifiScanGate();
     private final LinkedHashMap<Network, NetEntry> wifiNetworks = new LinkedHashMap<>();
     // Callbacks can arrive before the initial active-network query returns.
     // Only a committed update or a loss supersedes the seed. A callback
@@ -208,7 +213,7 @@ final class WifiLink {
             @Override
             public void onReceive(Context context, Intent intent) {
                 if (intent != null && WifiManager.SCAN_RESULTS_AVAILABLE_ACTION.equals(intent.getAction())) {
-                    publishScans();
+                    publishScans(false);
                 } else {
                     publish();
                 }
@@ -241,7 +246,7 @@ final class WifiLink {
         // so ikernel's initial wifi::wait_for_report() receives the link state right away.
         publish();
         t.start();
-        publishScans();
+        publishScans(false);
     }
 
     private void shutdown() {
@@ -681,7 +686,7 @@ final class WifiLink {
     }
 
     @SuppressWarnings("deprecation")
-    private void publishScans() {
+    private void publishScans(boolean skipPlatformFallback) {
         final int seq;
         synchronized (lock) {
             if (!started) return;
@@ -689,12 +694,14 @@ final class WifiLink {
         }
         List<ScanResult> raw = useHostPrivilege()
                 ? HostPrivilege.getPrivilegedWifiScanResults() : null;
-        if (raw == null) {
+        if (raw == null && !skipPlatformFallback && canAttemptScan()) {
             WifiManager wm = app.getSystemService(WifiManager.class);
             if (wm != null) {
                 try {
                     raw = wm.getScanResults();
+                    if (raw != null && !raw.isEmpty()) scanGate.onAllowed();
                 } catch (SecurityException ignored) {
+                    scanGate.onDenied(SystemClock.elapsedRealtime());
                     raw = null;
                 }
             }
@@ -764,16 +771,23 @@ final class WifiLink {
         if (op == CMD_APPROVE_CARPLAY) CarPlay.approve(arg);
         if (op == CMD_SCAN) {
             boolean startedScan = useHostPrivilege() && HostPrivilege.startWifiScan();
+            boolean skipFallbackScan = false;
             if (!startedScan) {
-                WifiManager wm = app.getSystemService(WifiManager.class);
-                if (wm != null) {
-                    try {
-                        wm.startScan();
-                    } catch (SecurityException ignored) {
+                if (canAttemptScan()) {
+                    WifiManager wm = app.getSystemService(WifiManager.class);
+                    if (wm != null) {
+                        try {
+                            if (wm.startScan()) scanGate.onAllowed();
+                        } catch (SecurityException ignored) {
+                            scanGate.onDenied(SystemClock.elapsedRealtime());
+                            skipFallbackScan = true;
+                        }
                     }
+                } else {
+                    skipFallbackScan = true;
                 }
             }
-            publishScans();
+            publishScans(skipFallbackScan);
         }
     }
 
@@ -803,15 +817,69 @@ final class WifiLink {
         return out;
     }
 
+    private boolean canAttemptScan() {
+        return scanGate.canQuery(allowPlatformScan(), SystemClock.elapsedRealtime());
+    }
+
+    @SuppressWarnings("deprecation")
+    private boolean isLocationEnabled() {
+        if (Build.VERSION.SDK_INT >= 28) {
+            android.location.LocationManager manager = app.getSystemService(android.location.LocationManager.class);
+            return manager != null && manager.isLocationEnabled();
+        }
+        return Settings.Secure.getInt(
+                app.getContentResolver(),
+                Settings.Secure.LOCATION_MODE,
+                Settings.Secure.LOCATION_MODE_OFF)
+                != Settings.Secure.LOCATION_MODE_OFF;
+    }
+
     private boolean allowDisplayIdentity() {
         try {
-            android.location.LocationManager manager = app.getSystemService(android.location.LocationManager.class);
-            return manager != null && manager.isLocationEnabled()
+            return isLocationEnabled()
                     && app.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)
                     == android.content.pm.PackageManager.PERMISSION_GRANTED;
         } catch (RuntimeException unavailable) {
             return false;
         }
+    }
+
+    @SuppressWarnings("deprecation")
+    private boolean allowPlatformScan() {
+        if (!allowDisplayIdentity()) return false;
+        try {
+            AppOpsManager ops = app.getSystemService(AppOpsManager.class);
+            if (ops != null) {
+                String op = AppOpsManager.OPSTR_FINE_LOCATION;
+                int uid = android.os.Process.myUid();
+                String pkg = app.getPackageName();
+                int mode = Build.VERSION.SDK_INT >= 29
+                        ? ops.unsafeCheckOpNoThrow(op, uid, pkg)
+                        : ops.checkOpNoThrow(op, uid, pkg);
+                if (mode == AppOpsManager.MODE_IGNORED || mode == AppOpsManager.MODE_ERRORED) {
+                    return false;
+                }
+                if (mode == AppOpsManager.MODE_FOREGROUND && !isForegroundForLocation()) {
+                    return false;
+                }
+            }
+            if (Build.VERSION.SDK_INT >= 29
+                    && app.checkSelfPermission(android.Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+                    != android.content.pm.PackageManager.PERMISSION_GRANTED
+                    && !isForegroundForLocation()) {
+                return false;
+            }
+            return true;
+        } catch (RuntimeException unavailable) {
+            return false;
+        }
+    }
+
+    private static boolean isForegroundForLocation() {
+        ActivityManager.RunningAppProcessInfo info = new ActivityManager.RunningAppProcessInfo();
+        ActivityManager.getMyMemoryState(info);
+        return info.importance > 0
+                && info.importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND;
     }
 
     // Permission may have changed since a capabilities callback or between

@@ -30,25 +30,72 @@ STUBS.update({
         static void stop() { display = null; }
     """,
     "android.os.Build": "public static class VERSION { public static final int SDK_INT = 36; }",
-    "android.Manifest": 'public static class permission { public static final String ACCESS_FINE_LOCATION="fine"; }',
+    "android.os.SystemClock": """
+        public static volatile long elapsed = 1_000L;
+        public static long elapsedRealtime() { return elapsed; }
+    """,
+    "android.Manifest": """
+        public static class permission {
+            public static final String ACCESS_FINE_LOCATION = "fine";
+            public static final String ACCESS_BACKGROUND_LOCATION = "background";
+        }
+    """,
     "android.content.pm.PackageManager": "public static final int PERMISSION_GRANTED=0;",
+    "android.content.ContentResolver": "",
+    "android.provider.Settings": """
+        public static class Secure {
+            public static final String LOCATION_MODE = "location_mode";
+            public static final int LOCATION_MODE_OFF = 0;
+            public static volatile int locationMode = 3;
+            public static int getInt(android.content.ContentResolver cr, String name, int def) {
+                return LOCATION_MODE.equals(name) ? locationMode : def;
+            }
+        }
+    """,
+    "android.app.AppOpsManager": """
+        public static final String OPSTR_FINE_LOCATION = "android:fine_location";
+        public static final int MODE_ALLOWED = 0;
+        public static final int MODE_IGNORED = 1;
+        public static final int MODE_ERRORED = 2;
+        public static final int MODE_FOREGROUND = 4;
+        public volatile int mode = MODE_ALLOWED;
+        public int unsafeCheckOpNoThrow(String op, int uid, String pkg) { return mode; }
+        public int checkOpNoThrow(String op, int uid, String pkg) { return mode; }
+    """,
+    "android.app.ActivityManager": """
+        public static class RunningAppProcessInfo {
+            public static final int IMPORTANCE_FOREGROUND = 100;
+            public static final int IMPORTANCE_FOREGROUND_SERVICE = 125;
+            public int importance;
+        }
+        public static volatile int importance = RunningAppProcessInfo.IMPORTANCE_FOREGROUND;
+        public static void getMyMemoryState(RunningAppProcessInfo outState) { outState.importance = importance; }
+    """,
     "android.location.LocationManager": """
         public volatile boolean enabled = true;
         public boolean isLocationEnabled() { return enabled; }
     """,
     "android.content.Context": """
         public volatile boolean fine;
+        public volatile boolean background;
         public int checkSelfPermission(String permission) {
-            return fine && android.Manifest.permission.ACCESS_FINE_LOCATION.equals(permission) ? 0 : -1;
+            if (android.Manifest.permission.ACCESS_FINE_LOCATION.equals(permission)) return fine ? 0 : -1;
+            if (android.Manifest.permission.ACCESS_BACKGROUND_LOCATION.equals(permission)) return background ? 0 : -1;
+            return -1;
         }
         public final android.location.LocationManager location = new android.location.LocationManager();
+        public final android.app.AppOpsManager ops = new android.app.AppOpsManager();
+        public final android.content.ContentResolver resolver = new android.content.ContentResolver();
         public static final int RECEIVER_NOT_EXPORTED = 4;
         public final android.net.ConnectivityManager cm = new android.net.ConnectivityManager();
         public final android.net.wifi.WifiManager wm = new android.net.wifi.WifiManager();
         public BroadcastReceiver receiver;
         public Context getApplicationContext() { return this; }
+        public String getPackageName() { return "dev.idroid.panel"; }
+        public android.content.ContentResolver getContentResolver() { return resolver; }
         public <T> T getSystemService(Class<T> type) {
             if (type.isInstance(location)) return type.cast(location);
+            if (type.isInstance(ops)) return type.cast(ops);
             return type.cast(type.isInstance(cm) ? cm : wm);
         }
         public void registerReceiver(BroadcastReceiver r, IntentFilter f, int... flags) { receiver = r; }
@@ -108,7 +155,18 @@ STUBS.update({
         public static final String SCAN_RESULTS_AVAILABLE_ACTION="scan", WIFI_STATE_CHANGED_ACTION="state",
             RSSI_CHANGED_ACTION="signal", NETWORK_STATE_CHANGED_ACTION="network";
         public boolean isWifiEnabled() { return true; }
-        public boolean startScan() { return true; }
+        public volatile boolean startScanResult = true;
+        public volatile boolean throwOnStartScan;
+        public volatile boolean throwOnGetScanResults;
+        public final java.util.concurrent.atomic.AtomicInteger startScanCalls =
+                new java.util.concurrent.atomic.AtomicInteger();
+        public final java.util.concurrent.atomic.AtomicInteger scanCalls =
+                new java.util.concurrent.atomic.AtomicInteger();
+        public boolean startScan() {
+            startScanCalls.incrementAndGet();
+            if (throwOnStartScan) throw new SecurityException("denied startScan");
+            return startScanResult;
+        }
         public Runnable duringInfo, duringScan;
         public WifiInfo connectionInfo;
         public int level;
@@ -118,6 +176,8 @@ STUBS.update({
             return connectionInfo;
         }
         public java.util.List<ScanResult> getScanResults() {
+            scanCalls.incrementAndGet();
+            if (throwOnGetScanResults) throw new SecurityException("denied getScanResults");
             ScanResult result = new ScanResult(); result.level = level;
             Runnable r = duringScan; duringScan = null;
             if (r != null) r.run();
@@ -157,16 +217,36 @@ STUBS.update({
                 new java.util.concurrent.LinkedBlockingQueue<>();
         public final java.util.concurrent.BlockingQueue<byte[]> packets =
                 new java.util.concurrent.LinkedBlockingQueue<>();
+        public final java.util.concurrent.BlockingQueue<byte[]> inbound =
+                new java.util.concurrent.LinkedBlockingQueue<>();
         private final java.util.concurrent.CountDownLatch closed = new java.util.concurrent.CountDownLatch(1);
         public void connect(LocalSocketAddress a) throws java.io.IOException { opened.add(this); }
         public LocalSocket getPeerCredentials() { return this; }
         public int getUid() { return 42; }
-        public void close() throws java.io.IOException { closed.countDown(); }
+        public void close() throws java.io.IOException { closed.countDown(); inbound.add(new byte[0]); }
         public java.io.InputStream getInputStream() {
             return new java.io.InputStream() {
+                private byte[] cur;
+                private int pos;
                 public int read() {
-                    try { closed.await(); } catch (InterruptedException e) { throw new AssertionError(e); }
-                    return -1;
+                    byte[] b = new byte[1];
+                    int n = read(b, 0, 1);
+                    return n < 0 ? -1 : (b[0] & 0xff);
+                }
+                public int read(byte[] dst, int off, int len) {
+                    if (cur == null || pos >= cur.length) {
+                        try {
+                            cur = inbound.take();
+                            pos = 0;
+                        } catch (InterruptedException e) {
+                            return -1;
+                        }
+                        if (cur.length == 0) return -1;
+                    }
+                    int n = Math.min(len, cur.length - pos);
+                    System.arraycopy(cur, pos, dst, off, n);
+                    pos += n;
+                    return n;
                 }
             };
         }
@@ -329,14 +409,145 @@ public class WifiReplay {
         report(s, true);
     }
 
+    static ByteBuffer scanPacket(LocalSocket s, int expectedCount) throws Exception {
+        ByteBuffer b = ByteBuffer.wrap(take(s.packets)).order(ByteOrder.LITTLE_ENDIAN);
+        if (b.getInt(0) != 0x53574449 || b.getInt(8) != expectedCount)
+            throw new AssertionError("wrong scan count: expected " + expectedCount + " got " + b.getInt(8));
+        if (expectedCount == 1 && b.getInt(12) != app.wm.level)
+            throw new AssertionError("wrong scan signal level");
+        return b;
+    }
+
+    static void sendCmdScan(LocalSocket s, int seq) {
+        ByteBuffer cmd = ByteBuffer.allocate(16).order(ByteOrder.LITTLE_ENDIAN);
+        cmd.putInt(0x43574449); // 'IDWC'
+        cmd.putInt(seq);
+        cmd.putInt(1); // CMD_SCAN
+        cmd.putInt(0);
+        s.inbound.add(cmd.array());
+    }
+
+    static void checkCounts(int startExpected, int scanExpected, String label) {
+        int startGot = app.wm.startScanCalls.get();
+        int scanGot = app.wm.scanCalls.get();
+        if (startGot != startExpected || scanGot != scanExpected)
+            throw new AssertionError(label + ": expected startScan=" + startExpected + " getScanResults="
+                    + scanExpected + ", got startScan=" + startGot + " getScanResults=" + scanGot);
+    }
+
+    static void scanGate() throws Exception {
+        // Foreground-only grant while running as a non-location foreground service (e.g. Dozing).
+        app.fine = true;
+        app.background = false;
+        app.ops.mode = android.app.AppOpsManager.MODE_ALLOWED;
+        android.app.ActivityManager.importance =
+                android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND_SERVICE;
+        android.os.SystemClock.elapsed = 1_000L;
+        WifiLink.start(app);
+        LocalSocket s = take(LocalSocket.opened);
+        report(s, true);
+        scanPacket(s, 0);
+        checkCounts(0, 0, "background startup suppressed");
+
+        sendCmdScan(s, 1);
+        scanPacket(s, 0);
+        checkCounts(0, 0, "background CMD_SCAN suppressed");
+
+        // Returning to foreground immediately permits scans again (no backoff was armed).
+        android.app.ActivityManager.importance =
+                android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND;
+        sendCmdScan(s, 2);
+        scanPacket(s, 1);
+        checkCounts(1, 1, "foreground recovery permits scan");
+
+        // Ordinary throttling (startScan returns false) still reads cached scan results.
+        app.wm.startScanResult = false;
+        sendCmdScan(s, 3);
+        scanPacket(s, 1);
+        checkCounts(2, 2, "throttled startScan keeps cached getScanResults");
+        app.wm.startScanResult = true;
+
+        // AppOps MODE_IGNORED blocks scans even while foreground.
+        app.ops.mode = android.app.AppOpsManager.MODE_IGNORED;
+        sendCmdScan(s, 4);
+        scanPacket(s, 0);
+        checkCounts(2, 2, "MODE_IGNORED suppresses scans");
+
+        // AppOps MODE_FOREGROUND blocks scans when not foreground, even with background permission.
+        app.ops.mode = android.app.AppOpsManager.MODE_FOREGROUND;
+        app.background = true;
+        android.app.ActivityManager.importance =
+                android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND_SERVICE;
+        sendCmdScan(s, 5);
+        scanPacket(s, 0);
+        checkCounts(2, 2, "MODE_FOREGROUND in fg-service suppresses scans");
+
+        // Restore foreground and verify SecurityException triggers a 30s monotonic cooldown
+        // without immediately calling getScanResults().
+        app.ops.mode = android.app.AppOpsManager.MODE_ALLOWED;
+        app.background = false;
+        android.app.ActivityManager.importance =
+                android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND;
+        app.wm.throwOnStartScan = true;
+        sendCmdScan(s, 6);
+        scanPacket(s, 0);
+        checkCounts(3, 2, "startScan SecurityException skips getScanResults");
+
+        // Both CMD_SCAN and broadcast stay suppressed during the 30s cooldown.
+        android.os.SystemClock.elapsed += 29_000L;
+        app.wm.throwOnStartScan = false;
+        sendCmdScan(s, 7);
+        scanPacket(s, 0);
+        app.receiver.onReceive(app, new Intent());
+        scanPacket(s, 0);
+        checkCounts(3, 2, "cooldown suppresses retries at 29s");
+
+        // Once 30s elapses, scans resume and succeed.
+        android.os.SystemClock.elapsed += 1_000L;
+        sendCmdScan(s, 8);
+        scanPacket(s, 1);
+        checkCounts(4, 3, "cooldown expires at 30s");
+
+        // Without location permission, platform calls stay suppressed and emit empty IDWS packets.
+        app.fine = false;
+        sendCmdScan(s, 9);
+        scanPacket(s, 0);
+        checkCounts(4, 3, "revoked permission suppresses scans");
+    }
+
+    static void legacyLocationCheck() throws Exception {
+        // Compiled against SDK_INT = 27 without LocationManager.isLocationEnabled().
+        app.fine = true;
+        android.provider.Settings.Secure.locationMode = 0;
+        WifiLink.start(app);
+        LocalSocket s = take(LocalSocket.opened);
+        report(s, true);
+        scanPacket(s, 0);
+        checkCounts(0, 0, "API 27 location mode off suppresses scans");
+
+        android.provider.Settings.Secure.locationMode = 3;
+        sendCmdScan(s, 1);
+        scanPacket(s, 1);
+        checkCounts(1, 1, "API 27 location mode on permits scans");
+    }
+
     public static void main(String[] args) throws Exception {
         app.cm.active = wifi;
         app.wm.level = -60;
         try {
+            if (args.length == 1 && args[0].equals("scan-gate")) {
+                scanGate();
+                return;
+            }
+            if (args.length == 1 && args[0].equals("legacy-location")) {
+                legacyLocationCheck();
+                return;
+            }
             if (args.length == 3) {
                 displayPrivacy(args[0].equals("cached"), args[1].equals("location"), args[2].equals("reconnect"));
                 return;
             }
+            app.fine = true;
             WifiLink.start(app);
             snapshot(true);
             ConnectivityManager.NetworkCallback old = app.cm.callback;
@@ -421,13 +632,39 @@ class WifiLinkTest(unittest.TestCase):
             base = " extends android.net.TransportInfo" if name == "WifiInfo" else ""
             (folder / (name + ".java")).write_text(f"package {package}; public class {name}{base} {{{body}}}\n")
         (folder / "WifiReplay.java").write_text(DRIVER)
-        sources = [PANEL / name for name in ("WifiLink.java", "LocalSocketInput.java", "BootWait.java")]
+        sources = [PANEL / name for name in ("WifiLink.java", "WifiScanGate.java", "LocalSocketInput.java", "BootWait.java")]
         subprocess.run(["javac", "--release", "8", "-Xlint:-options", "-d", tmp.name,
                         *folder.glob("*.java"), *sources], check=True)
         cls.replay = ["java", "-cp", tmp.name, "dev.idroid.panel.WifiReplay"]
 
     def test_session_callbacks(self):
         subprocess.run(self.replay, check=True, timeout=20)
+
+    def test_scan_gate(self):
+        subprocess.run([*self.replay, "scan-gate"], check=True, timeout=20)
+
+    def test_legacy_api27_location_check(self):
+        # Compile against SDK_INT = 27, then swap in a LocationManager without
+        # isLocationEnabled() at runtime to prove API 26-27 avoids NoSuchMethodError.
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            stubs = dict(STUBS)
+            stubs["android.os.Build"] = "public static class VERSION { public static final int SDK_INT = 27; }"
+            for qualified, body in stubs.items():
+                package, name = qualified.rsplit(".", 1)
+                base = " extends android.net.TransportInfo" if name == "WifiInfo" else ""
+                (folder / (name + ".java")).write_text(f"package {package}; public class {name}{base} {{{body}}}\n")
+            (folder / "WifiReplay.java").write_text(DRIVER)
+            sources = [PANEL / name for name in ("WifiLink.java", "WifiScanGate.java", "LocalSocketInput.java", "BootWait.java")]
+            subprocess.run(["javac", "--release", "8", "-Xlint:-options", "-d", tmp,
+                            *folder.glob("*.java"), *sources], check=True)
+            runtime_stub = folder / "runtime_stub"
+            runtime_stub.mkdir()
+            (runtime_stub / "LocationManager.java").write_text("package android.location; public class LocationManager {}\n")
+            subprocess.run(["javac", "--release", "8", "-Xlint:-options", "-d", str(runtime_stub),
+                            str(runtime_stub / "LocationManager.java")], check=True)
+            subprocess.run(["java", "-cp", f"{runtime_stub}:{tmp}", "dev.idroid.panel.WifiReplay", "legacy-location"],
+                           check=True, timeout=20)
 
     def test_display_privacy(self):
         for source in ("cached", "handoff"):
